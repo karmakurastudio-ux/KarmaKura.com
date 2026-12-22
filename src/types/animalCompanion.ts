@@ -108,7 +108,7 @@ export interface AnimalViewerMetrics {
   loadTimeMs: number;
 }
 
-export const ADMIN_EMAIL = 'karmakurastudio@gmail.com';
+export const SITE_ADMIN_EMAIL = 'karmakurastudio@gmail.com';
 
 export const SPECIES_FALLBACK_PORTRAITS: Record<AnimalSpecies, string> = {
   dog: '/src/assets/images/companion_fallback_dog_1797507408670.jpg',

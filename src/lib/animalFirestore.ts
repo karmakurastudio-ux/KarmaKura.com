@@ -14,7 +14,7 @@ import {
 import type { User } from 'firebase/auth';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import {
-  ADMIN_EMAIL,
+  SITE_ADMIN_EMAIL,
   ALL_PERSONALITIES,
   AnimalBehaviorConfig,
   AnimalCompanionRecord,
@@ -40,7 +40,7 @@ const VALID_POSITIONS: CompanionAnchorPosition[] = [
 
 export function isVerifiedAdminUser(user: User | null): boolean {
   if (!user || !user.email || !user.emailVerified) return false;
-  return user.email.toLowerCase() === ADMIN_EMAIL;
+  return user.email.toLowerCase() === SITE_ADMIN_EMAIL;
 }
 
 function sanitizeDocId(raw: string): string {
@@ -347,7 +347,7 @@ export async function discoverOpenAnimalModels(params: {
   animatedOnly?: boolean;
 }): Promise<{
   items: DiscoverySearchResult[];
-  sources: { openCatalog: boolean; sketchfabPublicSearch: boolean; polyPizzaConfigured: boolean };
+  sources: { openCatalog: boolean; sketchfabPublicSearch: boolean };
 }> {
   const qs = new URLSearchParams();
   if (params.q) qs.set('q', params.q);

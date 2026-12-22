@@ -6,19 +6,14 @@ import { loadUnifiedEcosystemProfile } from './ecosystemProfileStore';
  * Silent In-House Reading Engine
  *
  * Strict 3-tier priority cascade (100% invisible to users, zero error toasts, zero AI labels):
- *  - Tier 1 (Production Primary): Cloudflare Workers AI via CLOUDFLARE_AI_ENDPOINT / VITE_CLOUDFLARE_AI_ENDPOINT (4.5s timeout)
+ *  - Tier 1 (Primary Endpoint): Local placeholder API route `/api/ai` (4.5s timeout)
  *  - Tier 2 (Secondary Fallback): Chrome Built-in AI (`window.LanguageModel` / Gemini Nano) inside user gesture
  *  - Tier 3 (Guaranteed Fallback): Instant local client-side reading engine
  */
 
-export const CLOUDFLARE_AI_ENDPOINT: string = (
-  (typeof import.meta !== 'undefined' &&
-    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-      ?.VITE_CLOUDFLARE_AI_ENDPOINT) ||
-  ''
-).trim();
+export const AI_READING_ENDPOINT = '/api/ai';
 
-const CLOUDFLARE_TIMEOUT_MS = 4500;
+const AI_ENDPOINT_TIMEOUT_MS = 4500;
 const CHROME_AI_TIMEOUT_MS = 5500;
 const MAX_CACHE_ENTRIES = 60;
 
@@ -72,25 +67,8 @@ function normalizeWhitespace(input: string): string {
   return input.replace(/\s+/g, ' ').trim();
 }
 
-function resolveCloudflareEndpoint(): string {
-  const fromEnv = CLOUDFLARE_AI_ENDPOINT;
-  const fromGlobal =
-    typeof globalThis !== 'undefined'
-      ? (
-          (globalThis as unknown as { CLOUDFLARE_AI_ENDPOINT?: string })
-            .CLOUDFLARE_AI_ENDPOINT || ''
-        ).trim()
-      : '';
-  const candidate = fromEnv || fromGlobal;
-  if (!candidate) return '';
-  if (
-    candidate.startsWith('https://') ||
-    candidate.startsWith('http://') ||
-    candidate.startsWith('/')
-  ) {
-    return candidate;
-  }
-  return '';
+function resolveAiEndpoint(): string {
+  return AI_READING_ENDPOINT;
 }
 
 function getChromeLanguageModel(): ChromeLanguageModelAPI | null {
@@ -143,18 +121,18 @@ function storeEnhancement(cacheKey: string, normalizedBase: string, polished: st
 }
 
 /**
- * Tier 1: Production Primary — Cloudflare Workers AI
+ * Tier 1: Primary Endpoint — `/api/ai`
  * POSTs anonymized reading context with a strict 4.5-second timeout.
  */
-async function tryTier1Cloudflare(ctx: AnonymizedReadingContext): Promise<string | null> {
-  const endpoint = resolveCloudflareEndpoint();
+async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string | null> {
+  const endpoint = resolveAiEndpoint();
   if (!endpoint || typeof fetch === 'undefined') return null;
 
   const controller = new AbortController();
   const timeoutId =
     typeof window !== 'undefined'
-      ? window.setTimeout(() => controller.abort(), CLOUDFLARE_TIMEOUT_MS)
-      : setTimeout(() => controller.abort(), CLOUDFLARE_TIMEOUT_MS);
+      ? window.setTimeout(() => controller.abort(), AI_ENDPOINT_TIMEOUT_MS)
+      : setTimeout(() => controller.abort(), AI_ENDPOINT_TIMEOUT_MS);
 
   try {
     const response = await fetch(endpoint, {
@@ -276,13 +254,13 @@ export function armChromeAiGestureListener(): void {
     const lm = getChromeLanguageModel();
     if (!lm) return;
 
-    const hasTier1 = Boolean(resolveCloudflareEndpoint());
+    const hasTier1 = Boolean(resolveAiEndpoint());
     if (!hasTier1) {
       void ensureChromeLanguageModelSession(false);
       return;
     }
 
-    // If Tier 1 is configured, only warm Tier 2 on-device session if already available locally
+    // Warm Tier 2 on-device session if already available locally
     if (typeof lm.availability === 'function') {
       void lm
         .availability()
@@ -398,7 +376,7 @@ export function resolveEnhancedSpeechText(rawSpeechText: string): string {
 
 /**
  * Executes the 3-tier silent reading cascade:
- * Tier 1 (Cloudflare Workers AI, 4.5s timeout)
+ * Tier 1 (`/api/ai` placeholder endpoint, 4.5s timeout)
  * -> Tier 2 (Chrome Built-in AI `window.LanguageModel` inside gesture)
  * -> Tier 3 (Guaranteed Instant Local Engine)
  */
@@ -423,8 +401,8 @@ export async function generateSilentReading(
 
   const runPromise = (async (): Promise<string> => {
     try {
-      // Tier 1: Production Primary — Cloudflare Workers AI (4.5s timeout)
-      const tier1 = await tryTier1Cloudflare(ctx);
+      // Tier 1: Primary Endpoint (`/api/ai`, 4.5s timeout)
+      const tier1 = await tryTier1AiEndpoint(ctx);
       if (tier1) {
         storeEnhancement(cacheKey, normalizedBase, tier1);
         return tier1;

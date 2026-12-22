@@ -79,7 +79,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'karmakurastudio@gmail.com').toLowerCase();
+const SITE_ADMIN_EMAIL = 'karmakurastudio@gmail.com';
 const MAX_GLB_BYTES = 25 * 1024 * 1024; // 25 MB hard ceiling
 
 // Load Firebase projectId from firebase-applet-config.json (never hardcode secrets)
@@ -195,7 +195,7 @@ async function verifyFirebaseAdminToken(idToken: string): Promise<VerifiedAdminC
   if (!payload.sub || !payload.email || payload.email_verified !== true) {
     throw new Error('Verified email address required.');
   }
-  if (payload.email.toLowerCase() !== ADMIN_EMAIL) {
+  if (payload.email.toLowerCase() !== SITE_ADMIN_EMAIL) {
     throw new Error('Admin privileges required.');
   }
 
@@ -575,7 +575,6 @@ async function querySketchfabPublic(
       }[];
     };
 
-    const hasSketchfabToken = Boolean(process.env.SKETCHFAB_API_TOKEN);
     return (data.results || []).map((item) => {
       const species = inferSpecies(`${item.name} ${item.description || ''}`);
       const sortedThumbs = [...(item.thumbnails?.images || [])].sort((a, b) => b.width - a.width);
@@ -598,7 +597,7 @@ async function querySketchfabPublic(
           'Downloadable Creative Commons 3D model from Sketchfab.',
         sourcePlatform: 'Sketchfab',
         sourceUrl: item.viewerUrl || `https://sketchfab.com/3d-models/${item.uid}`,
-        downloadUrl: hasSketchfabToken ? `sketchfab:${item.uid}` : null,
+        downloadUrl: null,
         directImportable: false,
         thumbnailUrl: bestThumb,
         licenseType: licenseLabel,
@@ -611,61 +610,6 @@ async function querySketchfabPublic(
         qualityTier: faceCount >= 12000 ? 'photorealistic' : 'verified-open-rig',
         notes:
           'Download the glTF/GLB archive on Sketchfab with your free account, then drop the .glb file into the Upload tab for automatic rig & license verification.',
-      };
-    });
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function queryPolyPizza(queryStr: string): Promise<Record<string, unknown>[]> {
-  const apiKey = process.env.POLY_PIZZA_API_KEY;
-  if (!apiKey) return [];
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 6000);
-  try {
-    const resp = await fetch(
-      `https://api.poly.pizza/v1.1/search/${encodeURIComponent(queryStr || 'dog')}`,
-      {
-        signal: controller.signal,
-        headers: { 'x-auth-token': apiKey, Accept: 'application/json' },
-      }
-    );
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as {
-      results?: {
-        ID: string;
-        Title: string;
-        Author?: string;
-        Licence?: string;
-        Thumbnail?: string;
-        Download?: string;
-        TriCount?: number;
-      }[];
-    };
-    return (data.results || []).slice(0, 10).map((item) => {
-      const species = inferSpecies(item.Title || '');
-      const license = item.Licence || 'CC-BY 3.0';
-      return {
-        id: `polypizza-${item.ID}`,
-        name: item.Title,
-        species,
-        description: `Openly licensed model from Poly Pizza (${license}).`,
-        sourcePlatform: 'Poly Pizza',
-        sourceUrl: `https://poly.pizza/m/${item.ID}`,
-        downloadUrl: item.Download || null,
-        directImportable: Boolean(item.Download),
-        thumbnailUrl: item.Thumbnail || fallbackThumbnailForSpecies(species),
-        licenseType: license,
-        commercialAllowed: true,
-        author: item.Author || 'Poly Pizza Creator',
-        attributionText: `"${item.Title}" by ${item.Author || 'Creator'} (${license}) via Poly Pizza`,
-        triangleCount: Number(item.TriCount || 0),
-        animationCount: 0,
-        fileSizeBytes: 0,
-        qualityTier: 'verified-open-rig',
       };
     });
   } catch {
@@ -703,6 +647,11 @@ async function startServer() {
   // Public health check & starter catalog
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, service: 'karmakura-companion-server' });
+  });
+
+  // Clean placeholder AI reading endpoint (zero required secrets; client falls back gracefully)
+  app.post('/api/ai', (_req: Request, res: Response) => {
+    res.json({ ok: true, reading: null });
   });
 
   // Multilingual Neural Text-to-Speech (Eco: Gemini 3.8 Flash Lite TTS -> Pro: Gemini 3.8 Flash TTS failover)
@@ -914,18 +863,11 @@ async function startServer() {
         );
       }
 
-      // 3. Optional Poly Pizza API (if user configured free POLY_PIZZA_API_KEY)
-      if ((sourceFilter === 'all' || sourceFilter === 'polypizza') && process.env.POLY_PIZZA_API_KEY) {
-        const ppItems = await queryPolyPizza(q || (speciesFilter !== 'all' ? speciesFilter : 'dog'));
-        results.push(...ppItems);
-      }
-
       res.json({
         items: results,
         sources: {
           openCatalog: true,
           sketchfabPublicSearch: true,
-          polyPizzaConfigured: Boolean(process.env.POLY_PIZZA_API_KEY),
         },
       });
     } catch (err) {
