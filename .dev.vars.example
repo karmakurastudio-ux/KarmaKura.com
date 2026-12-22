@@ -1,0 +1,4 @@
+# Local-only values for `wrangler dev` / `npm run dev`. Copy to .dev.vars (git-ignored).
+# In production these are Cloudflare secrets: `npx wrangler secret put <NAME>`.
+ADMIN_EMAIL="you@example.com"
+POLY_PIZZA_API_KEY=""
