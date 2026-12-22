@@ -159,6 +159,9 @@ async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string
 
     if (contentType.includes('application/json')) {
       const data = (await response.json()) as Record<string, unknown>;
+      // Free-tier / guest responses are server-side formula readings (source: 'formula').
+      // The local engine already produces a richer, fully localized version, so keep that one.
+      if (data.source === 'formula') return null;
       rawOutput =
         data.reading ??
         data.text ??

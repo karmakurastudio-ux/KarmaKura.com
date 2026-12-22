@@ -649,9 +649,15 @@ async function fetchServerNeuralBuffer(
       model?: string;
       voice?: string;
       lang?: string;
+      mode?: 'browser' | 'neural';
+      reason?: string;
     };
 
-    if (data?.fallback === 'browser' || !data?.audioBase64) {
+    if (data?.mode === 'browser' || data?.fallback === 'browser' || !data?.audioBase64) {
+      // Free tier: the server tells us up-front to use the built-in browser voice, so stop asking for a while.
+      if (data?.reason === 'free_tier') {
+        neuralCooldownUntil = Date.now() + 5 * 60 * 1000;
+      }
       if (data?.rateLimited) {
         const rawWait = Number(data.retryAfterMs || 0);
         const clampedMs = Math.min(Math.max(rawWait || 15 * 60 * 1000, 60 * 1000), 6 * 60 * 60 * 1000);

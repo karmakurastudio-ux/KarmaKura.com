@@ -1,4 +1,13 @@
-# Local-only values for `wrangler dev` / `npm run dev`. Copy to .dev.vars (git-ignored).
+# Local-only values for `wrangler dev`. Copy to .dev.vars (git-ignored).
 # In production these are Cloudflare secrets: `npx wrangler secret put <NAME>`.
+SESSION_SECRET="change-me-to-a-long-random-string"
 ADMIN_EMAIL="you@example.com"
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+RESEND_API_KEY=""
 POLY_PIZZA_API_KEY=""
+
+# Dev only: print OTP codes to the Worker log when no RESEND_API_KEY is set. NEVER set in production.
+DEV_LOG_OTP="true"
+# Dev only: override the public origin used for OAuth redirects.
+PUBLIC_ORIGIN="http://localhost:8787"

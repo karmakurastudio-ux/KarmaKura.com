@@ -1,0 +1,75 @@
+# Karmakura production Worker (static Vite build + /api/* on Cloudflare Workers).
+# Domain karmakura.com / www.karmakura.com is attached to this Worker.
+#
+# SECRETS are never stored here. Set them with `wrangler secret put <NAME>`:
+#   SESSION_SECRET       random 32+ byte string; signs session cookies and hashes OTP codes
+#   ADMIN_EMAIL          the only Firebase account allowed on /api/admin/*
+#   GOOGLE_CLIENT_ID     Google OAuth 2.0 web client
+#   GOOGLE_CLIENT_SECRET
+#   RESEND_API_KEY       email provider for OTP codes
+#   POLY_PIZZA_API_KEY   optional – Poly Pizza model discovery (admin only)
+# Local dev: copy .dev.vars.example to .dev.vars (git-ignored).
+
+name = "karmakura-com"
+main = "worker/index.ts"
+compatibility_date = "2026-11-23"
+
+routes = [
+  { pattern = "karmakura.com", custom_domain = true },
+  { pattern = "www.karmakura.com", custom_domain = true },
+]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+# Public, non-secret settings.
+[vars]
+PUBLIC_ORIGIN = "https://karmakura.com"
+MAIL_FROM = "Karmakura <login@karmakura.com>"
+
+# Static Vite build. Only /api/* runs the Worker; everything else is served straight
+# from the asset store (free, unmetered) with SPA fallback to index.html.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Workers AI – used only for paid-tier readings and neural TTS.
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "karmakura-db"
+database_id = "0054a0a4-e8db-4dfc-bd3f-aafd4d20fbaa"
+migrations_dir = "migrations"
+
+# Rate limiting (per Cloudflare location). The Worker applies each limiter to both the client IP
+# and, when signed in, the user id (and the target e-mail for OTP requests).
+[[ratelimits]]
+name = "RL_AUTH"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_OTP_EMAIL"
+namespace_id = "1002"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "RL_AI"
+namespace_id = "1003"
+simple = { limit = 6, period = 60 }
+
+[[ratelimits]]
+name = "RL_TTS"
+namespace_id = "1004"
+simple = { limit = 10, period = 60 }
+
+# Daily housekeeping: purge expired sessions and OTP codes.
+[triggers]
+crons = ["17 3 * * *"]
