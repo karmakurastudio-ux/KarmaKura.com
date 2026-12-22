@@ -1,0 +1,444 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'karmakurastudio@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLang(val) {
+      return val is string && val in ['th', 'ja', 'ko', 'zh', 'vi', 'hi', 'es', 'en'];
+    }
+
+    function isValidTopic(val) {
+      return val is string && val in ['family', 'work', 'financial', 'relationship', 'peace'];
+    }
+
+    function isValidTextScale(val) {
+      return val is string && val in ['standard', 'comfort', 'large'];
+    }
+
+    function isValidPortal(val) {
+      return val is string && val in ['home', 'birthday', 'meridian', 'tarot', 'wisdom', 'dream', 'lottery', 'crystal', 'horoscope', 'ouija', 'community'];
+    }
+
+    function isValidEmpowermentKind(val) {
+      return val is string && val in ['reframe', 'vow', 'breath', 'win'];
+    }
+
+    function isValidGender(val) {
+      return val is string && val in ['male', 'female', 'other', 'unspecified'];
+    }
+
+    function isValidQuestDoor(val) {
+      return val is string && val in ['lantern', 'horizon', 'hearth', 'compass', 'none'];
+    }
+
+    function isValidQuestPulse(val) {
+      return val is string && val in ['quiet_hope', 'steady_balance', 'bold_release', 'deep_bond', 'none'];
+    }
+
+    function isValidElement(val) {
+      return val is string && val in ['fire', 'water', 'air', 'earth', 'none'];
+    }
+
+    function isValidSpecies(val) {
+      return val is string && val in ['dog', 'cat', 'bird', 'fox', 'other'];
+    }
+
+    function isValidPersonality(val) {
+      return val is string && val in ['calm', 'playful', 'curious', 'friendly', 'sleepy'];
+    }
+
+    function isValidRenderQuality(val) {
+      return val is string && val in ['auto', 'high', 'medium', 'low'];
+    }
+
+    function isValidAnchorPosition(val) {
+      return val is string && val in ['bottom-right', 'bottom-left', 'reading-anchor'];
+    }
+
+    // Pillar 2: Standalone Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'avatarId',
+          'preferredLang',
+          'focusTopic',
+          'textScale',
+          'voiceAutoRead',
+          'soundFx',
+          'deepPasses',
+          'checkInStreak',
+          'empowermentCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'nickname',
+          'avatarId',
+          'bio',
+          'dob',
+          'birthTime',
+          'preferredLang',
+          'focusTopic',
+          'textScale',
+          'voiceAutoRead',
+          'soundFx',
+          'deepPasses',
+          'checkInStreak',
+          'lastCheckInDate',
+          'empowermentCount',
+          'birthYear',
+          'gender',
+          'region',
+          'personalizationConsent',
+          'questDoor',
+          'questPulse',
+          'resonanceDepth',
+          'dominantElement',
+          'lastPortalSymbol',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 80
+        && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 40))
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32 && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 200))
+        && (!('dob' in data) || (data.dob is string && data.dob.size() <= 10))
+        && (!('birthTime' in data) || (data.birthTime is string && data.birthTime.size() <= 5))
+        && isValidLang(data.preferredLang)
+        && isValidTopic(data.focusTopic)
+        && isValidTextScale(data.textScale)
+        && data.voiceAutoRead is bool
+        && data.soundFx is bool
+        && data.deepPasses is int && data.deepPasses >= 0 && data.deepPasses <= 500
+        && data.checkInStreak is int && data.checkInStreak >= 0 && data.checkInStreak <= 10000
+        && (!('lastCheckInDate' in data) || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 10))
+        && data.empowermentCount is int && data.empowermentCount >= 0 && data.empowermentCount <= 10000
+        && (!('birthYear' in data) || (data.birthYear is int && data.birthYear >= 1920 && data.birthYear <= 2025))
+        && (!('gender' in data) || isValidGender(data.gender))
+        && (!('region' in data) || (data.region is string && data.region.size() <= 64))
+        && (!('personalizationConsent' in data) || data.personalizationConsent is bool)
+        && (!('questDoor' in data) || isValidQuestDoor(data.questDoor))
+        && (!('questPulse' in data) || isValidQuestPulse(data.questPulse))
+        && (!('resonanceDepth' in data) || (data.resonanceDepth is int && data.resonanceDepth >= 0 && data.resonanceDepth <= 1000))
+        && (!('dominantElement' in data) || isValidElement(data.dominantElement))
+        && (!('lastPortalSymbol' in data) || (data.lastPortalSymbol is string && data.lastPortalSymbol.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedReading(data) {
+      return data.keys().hasAll(['userId', 'portal', 'title', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'portal', 'title', 'summary', 'hint', 'numbers', 'isDeep', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidPortal(data.portal)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1200
+        && (!('hint' in data) || (data.hint is string && data.hint.size() <= 400))
+        && (!('numbers' in data) || (
+          data.numbers is list
+          && data.numbers.size() <= 10
+          && (data.numbers.size() == 0 || (data.numbers[0] is string && data.numbers[0].size() <= 16))
+        ))
+        && (!('isDeep' in data) || data.isDeep is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmpowermentLog(data) {
+      return data.keys().hasAll(['userId', 'kind', 'topic', 'prompt', 'note', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'kind', 'topic', 'prompt', 'note', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidEmpowermentKind(data.kind)
+        && isValidTopic(data.topic)
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 240
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnimalCompanion(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'species',
+          'published',
+          'qualityTier',
+          'modelUrl',
+          'fileFormat',
+          'fileSizeBytes',
+          'triangleCount',
+          'boneCount',
+          'availableClips',
+          'animationMap',
+          'personality',
+          'behaviorConfig',
+          'license',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'species',
+          'description',
+          'published',
+          'qualityTier',
+          'modelUrl',
+          'localFileName',
+          'thumbnailUrl',
+          'fileFormat',
+          'fileSizeBytes',
+          'triangleCount',
+          'boneCount',
+          'availableClips',
+          'animationMap',
+          'personality',
+          'behaviorConfig',
+          'license',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidSpecies(data.species)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 320))
+        && data.published is bool
+        && data.qualityTier is string && data.qualityTier in ['photorealistic', 'verified-open-rig']
+        && data.modelUrl is string && data.modelUrl.size() >= 1 && data.modelUrl.size() <= 500
+        && (!('localFileName' in data) || (data.localFileName is string && data.localFileName.size() <= 128 && data.localFileName.matches('^[a-zA-Z0-9_\\-]+\\.glb$')))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500))
+        && data.fileFormat is string && data.fileFormat in ['glb', 'gltf']
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 50000000
+        && data.triangleCount is int && data.triangleCount >= 0 && data.triangleCount <= 5000000
+        && data.boneCount is int && data.boneCount >= 0 && data.boneCount <= 1000
+        && data.availableClips is list && data.availableClips.size() <= 40
+        && (data.availableClips.size() == 0 || (data.availableClips[0] is string && data.availableClips[0].size() <= 120))
+        && data.animationMap is map
+        && isValidPersonality(data.personality)
+        && data.behaviorConfig is map
+        && data.license is map
+        && data.license.licenseType is string && data.license.licenseType.size() >= 1 && data.license.licenseType.size() <= 80
+        && data.license.author is string && data.license.author.size() >= 1 && data.license.author.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalCompanionSettings(data) {
+      return data.keys().hasAll([
+          'activeCompanionId',
+          'enabledByDefault',
+          'defaultPosition',
+          'defaultQuality',
+          'soundEnabledByDefault',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'activeCompanionId',
+          'enabledByDefault',
+          'defaultPosition',
+          'defaultQuality',
+          'soundEnabledByDefault',
+          'updatedAt'
+        ])
+        && isValidId(data.activeCompanionId)
+        && data.enabledByDefault is bool
+        && isValidAnchorPosition(data.defaultPosition)
+        && isValidRenderQuality(data.defaultQuality)
+        && data.soundEnabledByDefault is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Strictly private user sanctuary profiles (PII, DOB & silent resonance isolated)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'nickname',
+          'avatarId',
+          'bio',
+          'dob',
+          'birthTime',
+          'preferredLang',
+          'focusTopic',
+          'textScale',
+          'voiceAutoRead',
+          'soundFx',
+          'deepPasses',
+          'checkInStreak',
+          'lastCheckInDate',
+          'empowermentCount',
+          'birthYear',
+          'gender',
+          'region',
+          'personalizationConsent',
+          'questDoor',
+          'questPulse',
+          'resonanceDepth',
+          'dominantElement',
+          'lastPortalSymbol',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId);
+
+      // Subcollection 2: Private saved readings (Master Gate verifies parent user doc exists)
+      match /readings/{readingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(readingId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(readingId)
+          && isValidSavedReading(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(readingId);
+      }
+
+      // Subcollection 3: Private self-empowerment reflection logs (Master Gate verifies parent user doc exists)
+      match /empowermentLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidEmpowermentLog(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+
+    // Collection 4: Managed 3D Virtual Animal Companions (Public read only for published; strictly Admin writes)
+    match /animalCompanions/{companionId} {
+      allow get: if isValidId(companionId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(companionId)
+        && isValidAnimalCompanion(incoming())
+        && incoming().id == companionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(companionId)
+        && isValidAnimalCompanion(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'species',
+          'description',
+          'published',
+          'qualityTier',
+          'modelUrl',
+          'localFileName',
+          'thumbnailUrl',
+          'fileFormat',
+          'fileSizeBytes',
+          'triangleCount',
+          'boneCount',
+          'availableClips',
+          'animationMap',
+          'personality',
+          'behaviorConfig',
+          'license',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(companionId);
+    }
+
+    // Collection 5: Global Site Companion Settings (Public read for 'global' doc; strictly Admin writes)
+    match /animalSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidGlobalCompanionSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidGlobalCompanionSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'activeCompanionId',
+          'enabledByDefault',
+          'defaultPosition',
+          'defaultQuality',
+          'soundEnabledByDefault',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

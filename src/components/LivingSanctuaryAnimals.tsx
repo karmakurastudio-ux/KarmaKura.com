@@ -1,0 +1,1275 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Footprints, Heart, Moon, Sparkles } from 'lucide-react';
+import { Language } from '../types';
+import { jungleAudioEngine } from '../lib/jungleAudioEngine';
+import {
+  AnimalRigPose,
+  ArticulatedAnimalRig,
+  ArticulatedAnimalSpecies,
+  ArticulatedBirdRig,
+  BirdFlightPhase,
+  BirdRigPose,
+  CompanionGaitMode,
+} from './ArticulatedCompanionRigs';
+
+export type LivingAnimalKind = ArticulatedAnimalSpecies | 'none';
+export type LivingBirdKind = 'robin' | 'mystic_bird' | 'none';
+
+export interface LivingAnimalSpec {
+  id: ArticulatedAnimalSpecies;
+  companionId: string;
+  label: string;
+  labels: Record<Language, string>;
+  speedPx: number;
+  /** Radians of gait cycle per pixel traveled so paws/feet never glide on ice */
+  stridePerPx: number;
+  widthPx: number;
+  heightPx: number;
+  sfx: 'dog_sigh' | 'purr' | 'leaf_rustle' | 'bird_chirp';
+  swatch: string;
+}
+
+export const LIVING_ANIMAL_ROSTER: LivingAnimalSpec[] = [
+  {
+    id: 'golden',
+    companionId: 'golden',
+    label: 'Golden Retriever',
+    labels: {
+      en: 'Golden Retriever',
+      th: 'โกลเด้นรีทรีฟเวอร์',
+      ja: 'ゴールデン・レトリバー',
+      ko: '골든 리트리버',
+      zh: '金毛寻回犬',
+      vi: 'Chó Golden',
+      hi: 'गोल्डन रिट्रीवर',
+      es: 'Golden Retriever',
+    },
+    speedPx: 62,
+    stridePerPx: 0.165,
+    widthPx: 102,
+    heightPx: 72,
+    sfx: 'dog_sigh',
+    swatch: '#D4AF6A',
+  },
+  {
+    id: 'wolf',
+    companionId: 'husky',
+    label: 'Silver Wolf',
+    labels: {
+      en: 'Silver Wolf',
+      th: 'หมาป่าสีเงิน',
+      ja: '銀の狼',
+      ko: '은빛 늑대',
+      zh: '银狼',
+      vi: 'Sói Bạc',
+      hi: 'रजत भेड़िया',
+      es: 'Lobo Plateado',
+    },
+    speedPx: 68,
+    stridePerPx: 0.155,
+    widthPx: 100,
+    heightPx: 70,
+    sfx: 'dog_sigh',
+    swatch: '#94A3B8',
+  },
+  {
+    id: 'fox',
+    companionId: 'fox',
+    label: 'Forest Fox',
+    labels: {
+      en: 'Forest Fox',
+      th: 'จิ้งจอกป่า',
+      ja: '森の狐',
+      ko: '숲속 여우',
+      zh: '森林狐',
+      vi: 'Cáo Rừng',
+      hi: 'वन लोमड़ी',
+      es: 'Zorro del Bosque',
+    },
+    speedPx: 70,
+    stridePerPx: 0.175,
+    widthPx: 94,
+    heightPx: 66,
+    sfx: 'leaf_rustle',
+    swatch: '#C97B4B',
+  },
+  {
+    id: 'cat',
+    companionId: 'cat',
+    label: 'Temple Cat',
+    labels: {
+      en: 'Temple Cat',
+      th: 'แมวแห่งวิหาร',
+      ja: '神殿の猫',
+      ko: '신전 고양이',
+      zh: '神殿灵猫',
+      vi: 'Mèo Đền Thờ',
+      hi: 'मंदिर बिल्ली',
+      es: 'Gato del Templo',
+    },
+    speedPx: 50,
+    stridePerPx: 0.185,
+    widthPx: 90,
+    heightPx: 62,
+    sfx: 'purr',
+    swatch: '#D49A6A',
+  },
+  {
+    id: 'shepherd',
+    companionId: 'shepherd',
+    label: 'Guardian Hound',
+    labels: {
+      en: 'Guardian Hound',
+      th: 'สุนัขผู้พิทักษ์',
+      ja: '守護犬',
+      ko: '수호견',
+      zh: '守护灵犬',
+      vi: 'Chó Hộ Mệnh',
+      hi: 'संरक्षक श्वान',
+      es: 'Sabueso Guardián',
+    },
+    speedPx: 64,
+    stridePerPx: 0.16,
+    widthPx: 98,
+    heightPx: 68,
+    sfx: 'dog_sigh',
+    swatch: '#A68358',
+  },
+  {
+    id: 'rabbit',
+    companionId: 'rabbit',
+    label: 'Moon Rabbit',
+    labels: {
+      en: 'Moon Rabbit',
+      th: 'กระต่ายจันทร์',
+      ja: '月のうさぎ',
+      ko: '달토끼',
+      zh: '月兔',
+      vi: 'Thỏ Ngọc',
+      hi: 'चंद्र खरगोश',
+      es: 'Conejo Lunar',
+    },
+    speedPx: 54,
+    stridePerPx: 0.19,
+    widthPx: 74,
+    heightPx: 58,
+    sfx: 'leaf_rustle',
+    swatch: '#E5DFD3',
+  },
+  {
+    id: 'capybara',
+    companionId: 'capybara',
+    label: 'Calm Capybara',
+    labels: {
+      en: 'Calm Capybara',
+      th: 'คาปิบาราสงบ',
+      ja: '穏やかなカピバラ',
+      ko: '평온한 카피바라',
+      zh: '静心水豚',
+      vi: 'Chuột Lang Nước',
+      hi: 'शांत कैपीबारा',
+      es: 'Capibara Sereno',
+    },
+    speedPx: 36,
+    stridePerPx: 0.15,
+    widthPx: 88,
+    heightPx: 60,
+    sfx: 'leaf_rustle',
+    swatch: '#9B7B5C',
+  },
+  {
+    id: 'turtle',
+    companionId: 'turtle',
+    label: 'Sacred Turtle',
+    labels: {
+      en: 'Sacred Turtle',
+      th: 'เต่าศักดิ์สิทธิ์',
+      ja: '神聖な亀',
+      ko: '신성한 거북',
+      zh: '神龟',
+      vi: 'Rùa Linh',
+      hi: 'पवित्र कछुआ',
+      es: 'Tortuga Sagrada',
+    },
+    speedPx: 22,
+    stridePerPx: 0.21,
+    widthPx: 82,
+    heightPx: 54,
+    sfx: 'leaf_rustle',
+    swatch: '#64A99A',
+  },
+  {
+    id: 'snail',
+    companionId: 'snail',
+    label: 'Stillness Snail',
+    labels: {
+      en: 'Stillness Snail',
+      th: 'หอยทากแห่งความนิ่ง',
+      ja: '静寂のカタツムリ',
+      ko: '고요한 달팽이',
+      zh: '静谧蜗牛',
+      vi: 'Ốc Sên Tĩnh Lặng',
+      hi: 'शांति घोंघा',
+      es: 'Caracol Sereno',
+    },
+    speedPx: 14,
+    stridePerPx: 0.24,
+    widthPx: 68,
+    heightPx: 46,
+    sfx: 'leaf_rustle',
+    swatch: '#B39362',
+  },
+];
+
+const COMPANION_UI_COPY: Record<
+  Language,
+  {
+    roam: string;
+    sit: string;
+    sleep: string;
+    pet: string;
+    birdTitle: string;
+    birdAria: string;
+    tapToPet: string;
+  }
+> = {
+  en: {
+    roam: 'Roam',
+    sit: 'Sit',
+    sleep: 'Sleep',
+    pet: 'Pet',
+    birdTitle: 'Sanctuary Songbird',
+    birdAria: 'Songbird perched on navigation tab — tap to flutter',
+    tapToPet: 'tap to pet',
+  },
+  th: {
+    roam: 'เดินเล่น',
+    sit: 'นั่งพัก',
+    sleep: 'นอนหลับ',
+    pet: 'ลูบหัว',
+    birdTitle: 'นกน้อยแห่งวิหาร',
+    birdAria: 'นกน้อยเกาะอยู่บนแถบนำทาง — แตะเพื่อให้บิน',
+    tapToPet: 'แตะเพื่อลูบหัว',
+  },
+  ja: {
+    roam: '散歩',
+    sit: 'おすわり',
+    sleep: '眠る',
+    pet: 'なでる',
+    birdTitle: '聖域の小鳥',
+    birdAria: 'タブに止まる小鳥 — タップして羽ばたく',
+    tapToPet: 'タップしてなでる',
+  },
+  ko: {
+    roam: '산책',
+    sit: '앉기',
+    sleep: '낮잠',
+    pet: '쓰다듬기',
+    birdTitle: '성소의 작은 새',
+    birdAria: '탭에 앉은 새 — 탭하여 날개짓하기',
+    tapToPet: '탭하여 쓰다듬기',
+  },
+  zh: {
+    roam: '漫步',
+    sit: '坐下',
+    sleep: '小憩',
+    pet: '轻抚',
+    birdTitle: '圣殿鸣鸟',
+    birdAria: '停驻在标签上的小鸟 — 点击飞舞',
+    tapToPet: '点击轻抚',
+  },
+  vi: {
+    roam: 'Đi dạo',
+    sit: 'Ngồi',
+    sleep: 'Ngủ',
+    pet: 'Vuốt ve',
+    birdTitle: 'Chim Hót Đền Thiêng',
+    birdAria: 'Chú chim nhỏ đậu trên thanh điều hướng — chạm để bay',
+    tapToPet: 'chạm để vuốt ve',
+  },
+  hi: {
+    roam: 'घूमना',
+    sit: 'बैठना',
+    sleep: 'सोना',
+    pet: 'दुलार',
+    birdTitle: 'पवित्र चिड़िया',
+    birdAria: 'नेविगेशन पर बैठी चिड़िया — उड़ने के लिए टैप करें',
+    tapToPet: 'दुलार करने के लिए टैप करें',
+  },
+  es: {
+    roam: 'Pasear',
+    sit: 'Sentar',
+    sleep: 'Dormir',
+    pet: 'Acariciar',
+    birdTitle: 'Pájaro del Santuario',
+    birdAria: 'Pájaro posado en la pestaña — toca para volar',
+    tapToPet: 'toca para acariciar',
+  },
+};
+
+export function mapCompanionIdToLivingAnimal(companionId: string): LivingAnimalKind {
+  const id = (companionId || '').toLowerCase();
+  if (!id || id === 'none') return 'none';
+  if (id.includes('golden')) return 'golden';
+  if (id.includes('wolf') || id.includes('husky')) return 'wolf';
+  if (id.includes('fox') || id.includes('shiba')) return 'fox';
+  if (id.includes('cat')) return 'cat';
+  if (id.includes('rabbit') || id.includes('bunny')) return 'rabbit';
+  if (id.includes('capybara')) return 'capybara';
+  if (id.includes('turtle') || id.includes('tortoise')) return 'turtle';
+  if (id.includes('snail')) return 'snail';
+  if (
+    id.includes('shepherd') ||
+    id.includes('labrador') ||
+    id.includes('corgi') ||
+    id.includes('beagle') ||
+    id.includes('poodle') ||
+    id.includes('pug') ||
+    id.includes('dachshund') ||
+    id.includes('pomeranian') ||
+    id.includes('frenchie')
+  ) {
+    return 'shepherd';
+  }
+  return 'golden';
+}
+
+/**
+ * Failure guard: If an articulated companion rig ever throws an error,
+ * hide that companion cleanly (return null) rather than falling back to a cropped photo.
+ */
+class CompanionRigGuard extends React.Component<
+  { children: React.ReactNode; resetKey?: string },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; resetKey?: string }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { resetKey?: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  componentDidCatch() {
+    // Silently hide broken rig cleanly without noisy fallback frames
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+export interface LivingSanctuaryAnimalsProps {
+  animalKind: LivingAnimalKind;
+  birdKind: LivingBirdKind;
+  activePortal?: string;
+  lang?: Language;
+  reducedMotion?: boolean;
+}
+
+interface SafeRailSpan {
+  minX: number;
+  maxX: number;
+}
+
+interface GroundRailLayout {
+  spans: SafeRailSpan[];
+  liftedAboveDock: boolean;
+}
+
+/**
+ * Computes safe horizontal ground rails along the bottom viewport edge,
+ * keeping companions clear of the centered floating dock so they never
+ * overlap interactive dock buttons or clip past viewport edges.
+ */
+function computeSafeGroundRails(companionWidth: number): GroundRailLayout {
+  if (typeof window === 'undefined') {
+    return { spans: [{ minX: 16, maxX: 280 }], liftedAboveDock: false };
+  }
+  const vw = window.innerWidth || 1024;
+  const pad = 14;
+  const maxRight = Math.max(pad, vw - companionWidth - pad);
+
+  const dockEl = document.querySelector('[data-sanctuary-dock="true"]');
+  if (dockEl) {
+    const rect = dockEl.getBoundingClientRect();
+    if (rect.width > 40 && rect.height > 20) {
+      const clearance = 14;
+      const leftSpanMax = Math.floor(rect.left - companionWidth - clearance);
+      const rightSpanMin = Math.ceil(rect.right + clearance);
+      const spans: SafeRailSpan[] = [];
+      if (leftSpanMax - pad >= 24) {
+        spans.push({ minX: pad, maxX: Math.min(maxRight, leftSpanMax) });
+      }
+      if (maxRight - rightSpanMin >= 24) {
+        spans.push({ minX: Math.max(pad, rightSpanMin), maxX: maxRight });
+      }
+      if (spans.length > 0) {
+        return { spans, liftedAboveDock: false };
+      }
+      // Narrow viewport: no side rail beside centered dock -> lift companion cleanly above dock
+      return { spans: [{ minX: pad, maxX: maxRight }], liftedAboveDock: true };
+    }
+  }
+
+  return { spans: [{ minX: pad, maxX: maxRight }], liftedAboveDock: false };
+}
+
+function clampToNearestRail(x: number, spans: SafeRailSpan[]): number {
+  let best = x;
+  let bestDist = Infinity;
+  for (const span of spans) {
+    const clamped = Math.max(span.minX, Math.min(span.maxX, x));
+    const d = Math.abs(clamped - x);
+    if (d < bestDist) {
+      bestDist = d;
+      best = clamped;
+    }
+  }
+  return Number.isFinite(best) ? best : 16;
+}
+
+interface BirdFlightSim {
+  phase: BirdFlightPhase;
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  pitchDeg: number;
+  bankFactor: number;
+  wingPhase: number;
+  hopTimer: number;
+  targetTabId: string | null;
+  p0x: number;
+  p0y: number;
+  p1x: number;
+  p1y: number;
+  p2x: number;
+  p2y: number;
+  p3x: number;
+  p3y: number;
+  progress: number;
+  durationSec: number;
+  nextBlinkIn: number;
+  blink: number;
+  headTurnDeg: number;
+  targetHeadTurnDeg: number;
+  nextHeadMoveIn: number;
+}
+
+/**
+ * Behavior-Driven Articulated Sanctuary Companions:
+ * - Zero flat sliding photos: multi-part articulated SVG rigs with real procedural gait & wingbeat physics
+ * - Species-specific locomotion (Birds: flapping climb, banking turns, gliding arcs, landing hops & perch pauses;
+ *   Cat: edge-prowling stride, tail flicks, crouch-and-settle idle & ear twitches;
+ *   Turtle: slow alternating leg gait; Dogs: trotting bounce + tail wag with natural start/stop easing)
+ * - Environmental awareness: safe viewport rails clear of active dock/buttons & clean tab-change transitions
+ * - Failure guard: cleanly hides a companion if any rig fails rather than showing a cropped square photo
+ */
+export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
+  animalKind,
+  birdKind,
+  activePortal,
+  lang = 'en',
+  reducedMotion = false,
+}) => {
+  const uiCopy = COMPANION_UI_COPY[lang] || COMPANION_UI_COPY.en;
+  const spec =
+    animalKind !== 'none'
+      ? LIVING_ANIMAL_ROSTER.find((a) => a.id === animalKind) || LIVING_ANIMAL_ROSTER[0]
+      : null;
+
+  const [sysReduced, setSysReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setSysReduced(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setSysReduced(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const isReduced = reducedMotion || sysReduced;
+
+  // =========================================================================
+  // 1. ARTICULATED GROUND COMPANION ENGINE (GAIT-COUPLED PHYSICS)
+  // =========================================================================
+  const animalNodeRef = useRef<HTMLDivElement | null>(null);
+  const animalSimRef = useRef({
+    x: 24,
+    vx: 0,
+    targetX: 160,
+    facing: 1 as 1 | -1,
+    mode: 'sit' as CompanionGaitMode,
+    stridePhase: 0,
+    timeSec: 0,
+    happyPulse: 0,
+    blink: 0,
+    nextBlinkIn: 2.8,
+    earTwitch: 0,
+    nextEarTwitchIn: 3.4,
+    modeTimerSec: 2.2,
+  });
+
+  const [animalPose, setAnimalPose] = useState<AnimalRigPose>({
+    mode: 'sit',
+    stridePhase: 0,
+    speedNorm: 0,
+    timeSec: 0,
+    happyPulse: 0,
+    blink: 0,
+    earTwitch: 0,
+  });
+  const [animalFacing, setAnimalFacing] = useState<1 | -1>(1);
+  const [hearts, setHearts] = useState<number[]>([]);
+  const [liftedAboveDock, setLiftedAboveDock] = useState(false);
+  const [actionAlign, setActionAlign] = useState<'left' | 'center' | 'right'>('left');
+
+  const pickSafeGroundTarget = useCallback(
+    (currentX: number, companionWidth: number, isCat: boolean): number => {
+      const { spans } = computeSafeGroundRails(companionWidth);
+      // Keep companion within its active clear rail so it never walks over the centered dock
+      const currentSpan =
+        spans.find((s) => currentX >= s.minX - 18 && currentX <= s.maxX + 18) || spans[0];
+      const range = Math.max(8, currentSpan.maxX - currentSpan.minX);
+
+      // Cats prefer sleek edge-prowling toward outer rail edges
+      if (isCat && range > 36) {
+        const nearLeft = currentX - currentSpan.minX < range * 0.45;
+        return nearLeft
+          ? currentSpan.maxX - Math.random() * Math.min(28, range * 0.2)
+          : currentSpan.minX + Math.random() * Math.min(28, range * 0.2);
+      }
+
+      let target = currentSpan.minX + Math.random() * range;
+      if (Math.abs(target - currentX) < Math.min(72, range * 0.4)) {
+        target =
+          currentX > currentSpan.minX + range * 0.5
+            ? currentSpan.minX + Math.random() * range * 0.35
+            : currentSpan.maxX - Math.random() * range * 0.35;
+      }
+      return Math.max(currentSpan.minX, Math.min(currentSpan.maxX, target));
+    },
+    []
+  );
+
+  // Settle cleanly and clamp to safe rails when tab changes
+  useEffect(() => {
+    if (!spec) return;
+    const s = animalSimRef.current;
+    const { spans, liftedAboveDock: lifted } = computeSafeGroundRails(spec.widthPx);
+    setLiftedAboveDock(lifted);
+    s.x = clampToNearestRail(s.x, spans);
+    s.targetX = clampToNearestRail(s.targetX, spans);
+    if (s.mode === 'roam') {
+      s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
+      s.modeTimerSec = 2.6 + Math.random() * 2.2;
+    }
+  }, [activePortal, spec]);
+
+  useEffect(() => {
+    if (!spec) return;
+    const s = animalSimRef.current;
+    const { spans, liftedAboveDock: lifted } = computeSafeGroundRails(spec.widthPx);
+    setLiftedAboveDock(lifted);
+    s.x = clampToNearestRail(s.x, spans);
+    s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+
+    if (animalNodeRef.current) {
+      animalNodeRef.current.style.transform = `translate3d(${Math.round(s.x)}px, 0, 0)`;
+    }
+
+    if (isReduced) {
+      s.mode = 'sit';
+      s.vx = 0;
+      setAnimalPose({
+        mode: 'sit',
+        stridePhase: 0,
+        speedNorm: 0,
+        timeSec: 0,
+        happyPulse: 0,
+        blink: 0,
+        earTwitch: 0,
+      });
+      return;
+    }
+
+    let disposed = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let uiAccum = 0;
+
+    const tick = (now: number) => {
+      if (disposed) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      s.timeSec += dt;
+
+      // Natural blinking
+      s.nextBlinkIn -= dt;
+      if (s.nextBlinkIn <= 0) {
+        s.blink = 1;
+        s.nextBlinkIn = 2.6 + Math.random() * 3.8;
+      } else if (s.blink > 0) {
+        s.blink = Math.max(0, s.blink - dt * 7.5);
+      }
+
+      // Expressive ear twitch (especially frequent & crisp for cat & fox)
+      s.nextEarTwitchIn -= dt;
+      if (s.nextEarTwitchIn <= 0) {
+        s.earTwitch = 1;
+        s.nextEarTwitchIn = spec.id === 'cat' ? 2.2 + Math.random() * 3.2 : 4.2 + Math.random() * 5.0;
+      } else if (s.earTwitch > 0) {
+        s.earTwitch = Math.max(0, s.earTwitch - dt * 8.5);
+      }
+
+      if (s.happyPulse > 0) {
+        s.happyPulse = Math.max(0, s.happyPulse - dt * 1.15);
+      }
+
+      const railLayout = computeSafeGroundRails(spec.widthPx);
+      const activeSpans = railLayout.spans;
+      const activeSpan =
+        activeSpans.find((sp) => s.x >= sp.minX - 18 && s.x <= sp.maxX + 18) || activeSpans[0];
+
+      const maxSpeed = window.innerWidth < 640 ? spec.speedPx * 0.78 : spec.speedPx;
+
+      if (s.mode === 'roam') {
+        s.targetX = Math.max(activeSpan.minX, Math.min(activeSpan.maxX, s.targetX));
+        const dx = s.targetX - s.x;
+        const absDx = Math.abs(dx);
+
+        if (absDx < 3.5 && Math.abs(s.vx) < 8) {
+          s.vx = 0;
+          if (spec.id === 'cat') {
+            s.mode = 'crouch';
+            s.modeTimerSec = 3.4 + Math.random() * 2.8;
+          } else if (spec.id === 'turtle' || spec.id === 'snail') {
+            s.mode = 'sit';
+            s.modeTimerSec = 4.6 + Math.random() * 3.5;
+          } else {
+            s.mode = 'sniff';
+            s.modeTimerSec = 2.0 + Math.random() * 1.2;
+          }
+        } else {
+          const dir: 1 | -1 = dx >= 0 ? 1 : -1;
+          if (dir !== s.facing) {
+            s.facing = dir;
+            setAnimalFacing(dir);
+          }
+          // Smooth natural start/stop deceleration ramp within 46px of target
+          const decelFactor = Math.min(1, Math.max(0.18, absDx / 46));
+          const desiredVx = dir * maxSpeed * decelFactor;
+          const accelLerp = Math.min(1, dt * (spec.id === 'turtle' ? 3.2 : 5.2));
+          s.vx += (desiredVx - s.vx) * accelLerp;
+
+          const prevX = s.x;
+          s.x = Math.max(activeSpan.minX, Math.min(activeSpan.maxX, s.x + s.vx * dt));
+          const moved = Math.abs(s.x - prevX);
+          // Gait phase advances strictly with real ground distance (zero ice-skating!)
+          s.stridePhase += moved * spec.stridePerPx;
+        }
+      } else {
+        // Gentle velocity decay when halting
+        s.vx *= Math.max(0, 1 - dt * 10);
+        if (Math.abs(s.vx) < 0.5) s.vx = 0;
+
+        s.modeTimerSec -= dt;
+        if (s.modeTimerSec <= 0) {
+          if (s.mode === 'sniff') {
+            s.mode = 'sit';
+            s.modeTimerSec = 4.2 + Math.random() * 3.0;
+          } else if (s.mode === 'crouch') {
+            s.mode = Math.random() < 0.42 ? 'sleep' : 'roam';
+            s.modeTimerSec = s.mode === 'sleep' ? 8.5 + Math.random() * 4.5 : 0;
+            if (s.mode === 'roam') {
+              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, true);
+            }
+          } else if (s.mode === 'sit') {
+            if (Math.random() < 0.36) {
+              s.mode = 'sleep';
+              s.modeTimerSec = 9.0 + Math.random() * 5.0;
+            } else {
+              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+              s.mode = 'roam';
+            }
+          } else if (s.mode === 'sleep') {
+            s.mode = spec.id === 'turtle' || spec.id === 'snail' ? 'sit' : 'stretch';
+            s.modeTimerSec = 2.4;
+          } else if (s.mode === 'stretch') {
+            s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+            s.mode = 'roam';
+          }
+        }
+      }
+
+      if (animalNodeRef.current) {
+        animalNodeRef.current.style.transform = `translate3d(${s.x.toFixed(1)}px, 0, 0)`;
+      }
+
+      // 30fps articulated React pose commit for ultra-smooth limbs with minimal CPU overhead
+      uiAccum += dt;
+      if (uiAccum >= 0.032) {
+        uiAccum = 0;
+        const speedNorm = maxSpeed > 0 ? Math.min(1, Math.abs(s.vx) / maxSpeed) : 0;
+        const vw = window.innerWidth || 1024;
+        const nextAlign: 'left' | 'center' | 'right' =
+          s.x < 120 ? 'left' : s.x + spec.widthPx > vw - 120 ? 'right' : 'center';
+        setActionAlign((prev) => (prev === nextAlign ? prev : nextAlign));
+        setLiftedAboveDock((prev) =>
+          prev === railLayout.liftedAboveDock ? prev : railLayout.liftedAboveDock
+        );
+        setAnimalPose({
+          mode: s.mode,
+          stridePhase: s.stridePhase,
+          speedNorm,
+          timeSec: s.timeSec,
+          happyPulse: s.happyPulse,
+          blink: s.blink,
+          earTwitch: s.earTwitch,
+        });
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    const onResize = () => {
+      const nextLayout = computeSafeGroundRails(spec.widthPx);
+      setLiftedAboveDock(nextLayout.liftedAboveDock);
+      s.x = clampToNearestRail(s.x, nextLayout.spans);
+      s.targetX = clampToNearestRail(s.targetX, nextLayout.spans);
+      if (animalNodeRef.current) {
+        animalNodeRef.current.style.transform = `translate3d(${Math.round(s.x)}px, 0, 0)`;
+      }
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [spec, isReduced, pickSafeGroundTarget]);
+
+  const handlePetAnimal = () => {
+    if (!spec) return;
+    jungleAudioEngine.playSfx(spec.sfx);
+    const s = animalSimRef.current;
+    s.happyPulse = 1;
+    s.vx = 0;
+    s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
+    s.modeTimerSec = 4.5;
+    const id = Date.now();
+    setHearts((prev) => [...prev.slice(-2), id]);
+    window.setTimeout(() => {
+      setHearts((prev) => prev.filter((item) => item !== id));
+    }, 1300);
+  };
+
+  const handleCommandRoam = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!spec || isReduced) return;
+    const s = animalSimRef.current;
+    s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+    s.mode = s.mode === 'sleep' ? 'stretch' : 'roam';
+    s.modeTimerSec = 1.8;
+  };
+
+  const handleCommandSit = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!spec) return;
+    const s = animalSimRef.current;
+    s.vx = 0;
+    s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
+    s.modeTimerSec = 7.5;
+  };
+
+  const handleCommandSleep = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!spec) return;
+    const s = animalSimRef.current;
+    s.vx = 0;
+    s.mode = 'sleep';
+    s.modeTimerSec = 12.0;
+  };
+
+  const localizedAnimalName = spec ? spec.labels[lang] || spec.label : '';
+
+  // =========================================================================
+  // 2. ARTICULATED SONGBIRD ENGINE (CLIMB · BANK · GLIDE · LANDING HOP · PERCH)
+  // =========================================================================
+  const birdNodeRef = useRef<HTMLDivElement | null>(null);
+  const birdSimRef = useRef<BirdFlightSim>({
+    phase: 'perched',
+    x: 240,
+    y: 4,
+    facing: 1,
+    pitchDeg: 0,
+    bankFactor: 0,
+    wingPhase: 0,
+    hopTimer: 0,
+    targetTabId: null,
+    p0x: 240,
+    p0y: 4,
+    p1x: 280,
+    p1y: 36,
+    p2x: 340,
+    p2y: 28,
+    p3x: 380,
+    p3y: 4,
+    progress: 1,
+    durationSec: 1.5,
+    nextBlinkIn: 3.1,
+    blink: 0,
+    headTurnDeg: 0,
+    targetHeadTurnDeg: 0,
+    nextHeadMoveIn: 2.2,
+  });
+
+  const [birdReady, setBirdReady] = useState(false);
+  const birdReadyRef = useRef(false);
+  const [birdFacing, setBirdFacing] = useState<1 | -1>(1);
+  const [birdPose, setBirdPose] = useState<BirdRigPose>({
+    phase: 'perched',
+    timeSec: 0,
+    wingPhase: 0,
+    pitchDeg: 0,
+    bankFactor: 0,
+    hopOffset: 0,
+    blink: 0,
+    headTurnDeg: 0,
+  });
+
+  const getTabPerchPoint = useCallback((tabEl: Element): { x: number; y: number } => {
+    const rect = tabEl.getBoundingClientRect();
+    const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ? window.innerHeight : 768;
+    const birdW = vw < 640 ? 44 : 52;
+    const birdH = vw < 640 ? 35 : 42;
+    const rawX = rect.left + rect.width * 0.5 - birdW * 0.5;
+    const rawY = rect.top - birdH * 0.62;
+    return {
+      x: Number.isFinite(rawX) ? Math.max(12, Math.min(Math.max(12, vw - birdW - 12), rawX)) : 48,
+      y: Number.isFinite(rawY) ? Math.max(6, Math.min(Math.max(8, vh * 0.22), rawY)) : 6,
+    };
+  }, []);
+
+  const launchBirdFlight = useCallback(
+    (preferTabId?: string | null) => {
+      const tabs = Array.from(document.querySelectorAll('[data-nav-tab]')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 16 && r.height > 16 && r.left >= 4 && r.right <= window.innerWidth - 4;
+      });
+      if (tabs.length === 0) return;
+
+      const s = birdSimRef.current;
+      let chosen: Element | undefined;
+      if (preferTabId) {
+        chosen = tabs.find((el) => el.getAttribute('data-nav-tab') === preferTabId);
+      }
+      if (!chosen) {
+        const pool =
+          tabs.length > 1
+            ? tabs.filter((el) => el.getAttribute('data-nav-tab') !== s.targetTabId)
+            : tabs;
+        chosen = pool[Math.floor(Math.random() * pool.length)] || tabs[0];
+      }
+
+      const nextId = chosen.getAttribute('data-nav-tab');
+      const end = getTabPerchPoint(chosen);
+
+      if (!birdReadyRef.current || isReduced) {
+        s.x = end.x;
+        s.y = end.y;
+        s.p3x = end.x;
+        s.p3y = end.y;
+        s.targetTabId = nextId;
+        s.phase = 'perched';
+        s.progress = 1;
+        birdReadyRef.current = true;
+        setBirdReady(true);
+        if (birdNodeRef.current) {
+          birdNodeRef.current.style.transform = `translate3d(${Math.round(end.x)}px, ${Math.round(end.y)}px, 0)`;
+        }
+        return;
+      }
+
+      const dist = Math.hypot(end.x - s.x, end.y - s.y);
+      if (dist < 16) return;
+
+      // Sweeping cubic Bezier arc: climb out -> graceful banking dip -> gliding swoop -> soft upward flare landing
+      const dir: 1 | -1 = end.x >= s.x ? 1 : -1;
+      const dipDepth = Math.min(92, Math.max(36, dist * 0.22));
+      const maxArcY = Math.min(window.innerHeight * 0.28, Math.max(s.y, end.y) + dipDepth);
+
+      s.p0x = s.x;
+      s.p0y = s.y;
+      s.p1x = s.x + (end.x - s.x) * 0.24;
+      s.p1y = Math.max(2, s.y - 12); // slight energetic upward takeoff hop
+      s.p2x = s.x + (end.x - s.x) * 0.72;
+      s.p2y = maxArcY; // banking/gliding swoop arc
+      s.p3x = end.x;
+      s.p3y = end.y;
+      s.facing = dir;
+      s.targetTabId = nextId;
+      s.progress = 0;
+      s.durationSec = Math.max(1.05, Math.min(2.15, 0.85 + dist * 0.0024));
+      s.phase = 'climb';
+      s.hopTimer = 0;
+
+      setBirdFacing(dir);
+      jungleAudioEngine.playSfx('wingbeat');
+    },
+    [getTabPerchPoint, isReduced]
+  );
+
+  // Smooth bird transition on tab change
+  useEffect(() => {
+    if (birdKind === 'none' || !activePortal || !birdReadyRef.current) return;
+    launchBirdFlight(activePortal);
+  }, [activePortal, birdKind, launchBirdFlight]);
+
+  useEffect(() => {
+    if (birdKind === 'none') return;
+
+    const initTimer = window.setTimeout(() => {
+      launchBirdFlight(activePortal || null);
+    }, 320);
+
+    const wanderInterval = window.setInterval(() => {
+      if (isReduced) return;
+      if (birdSimRef.current.phase === 'perched') {
+        launchBirdFlight(null);
+      }
+    }, 12500);
+
+    let disposed = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let uiAccum = 0;
+    let timeSec = 0;
+
+    const tick = (now: number) => {
+      if (disposed) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      timeSec += dt;
+
+      const s = birdSimRef.current;
+
+      // Blinking & perched head-turn curiosity
+      s.nextBlinkIn -= dt;
+      if (s.nextBlinkIn <= 0) {
+        s.blink = 1;
+        s.nextBlinkIn = 2.4 + Math.random() * 3.6;
+      } else if (s.blink > 0) {
+        s.blink = Math.max(0, s.blink - dt * 8);
+      }
+
+      if (s.phase === 'perched') {
+        s.nextHeadMoveIn -= dt;
+        if (s.nextHeadMoveIn <= 0) {
+          s.targetHeadTurnDeg = (Math.random() - 0.5) * 18;
+          s.nextHeadMoveIn = 1.8 + Math.random() * 2.8;
+        }
+        s.headTurnDeg += (s.targetHeadTurnDeg - s.headTurnDeg) * Math.min(1, dt * 5);
+        s.pitchDeg += (0 - s.pitchDeg) * Math.min(1, dt * 8);
+        s.bankFactor *= 0.88;
+      } else if (s.phase === 'land_hop') {
+        s.hopTimer += dt;
+        s.pitchDeg += (0 - s.pitchDeg) * Math.min(1, dt * 10);
+        if (s.hopTimer >= 0.48) {
+          s.phase = 'perched';
+          s.hopTimer = 0;
+        }
+      } else {
+        // Cubic Bezier flight integration with natural ease-in/out deceleration
+        s.progress = Math.min(1, s.progress + dt / s.durationSec);
+        const u = s.progress;
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        const inv = 1 - ease;
+
+        const nextX =
+          inv * inv * inv * s.p0x +
+          3 * inv * inv * ease * s.p1x +
+          3 * inv * ease * ease * s.p2x +
+          ease * ease * ease * s.p3x;
+        const nextY =
+          inv * inv * inv * s.p0y +
+          3 * inv * inv * ease * s.p1y +
+          3 * inv * ease * ease * s.p2y +
+          ease * ease * ease * s.p3y;
+
+        // Real travel vector tangent for facing & pitch
+        const vx = (nextX - s.x) / dt;
+        const vy = (nextY - s.y) / dt;
+        const speed = Math.hypot(vx, vy);
+
+        if (Math.abs(vx) > 6) {
+          const nextFace: 1 | -1 = vx >= 0 ? 1 : -1;
+          if (nextFace !== s.facing) {
+            s.facing = nextFace;
+            setBirdFacing(nextFace);
+          }
+        }
+
+        const rawPitch = speed > 10 ? (Math.atan2(vy, Math.abs(vx) + 12) * 180) / Math.PI : 0;
+        s.pitchDeg += (Math.max(-28, Math.min(28, rawPitch)) - s.pitchDeg) * Math.min(1, dt * 9);
+
+        // Flight phases: flapping climb -> banking turn -> gliding arc -> braking flare -> landing hop
+        if (u < 0.34) {
+          s.phase = 'climb';
+          s.wingPhase += dt * 28;
+          s.bankFactor = 0.2;
+        } else if (u < 0.56) {
+          s.phase = 'bank';
+          s.wingPhase += dt * 21;
+          s.bankFactor = Math.sin(((u - 0.34) / 0.22) * Math.PI);
+        } else if (u < 0.84) {
+          s.phase = 'glide';
+          s.wingPhase += dt * 4;
+          s.bankFactor = 0.25;
+        } else {
+          s.phase = 'climb'; // braking flutter before touching down
+          s.wingPhase += dt * 25;
+          s.bankFactor = 0;
+        }
+
+        const vw = window.innerWidth || 1024;
+        const vh = window.innerHeight || 768;
+        s.x = Number.isFinite(nextX) ? Math.max(10, Math.min(vw - 58, nextX)) : s.p3x;
+        s.y = Number.isFinite(nextY) ? Math.max(6, Math.min(vh - 48, nextY)) : s.p3y;
+
+        if (birdNodeRef.current) {
+          birdNodeRef.current.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
+        }
+
+        if (s.progress >= 1) {
+          s.phase = 'land_hop';
+          s.hopTimer = 0;
+        }
+      }
+
+      uiAccum += dt;
+      if (uiAccum >= 0.032) {
+        uiAccum = 0;
+        const hopOffset =
+          s.phase === 'land_hop'
+            ? Math.abs(Math.sin((s.hopTimer / 0.48) * Math.PI * 2)) * (1 - s.hopTimer / 0.48)
+            : 0;
+        setBirdPose({
+          phase: s.phase,
+          timeSec,
+          wingPhase: s.wingPhase,
+          pitchDeg: s.pitchDeg,
+          bankFactor: s.bankFactor,
+          hopOffset,
+          blink: s.blink,
+          headTurnDeg: s.headTurnDeg,
+        });
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    if (!isReduced) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    const onResize = () => {
+      const s = birdSimRef.current;
+      if (s.phase !== 'perched' || !s.targetTabId) return;
+      const el = document.querySelector(`[data-nav-tab="${s.targetTabId}"]`);
+      if (!el) return;
+      const pt = getTabPerchPoint(el);
+      s.x = pt.x;
+      s.y = pt.y;
+      if (birdNodeRef.current) {
+        birdNodeRef.current.style.transform = `translate3d(${Math.round(pt.x)}px, ${Math.round(pt.y)}px, 0)`;
+      }
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(wanderInterval);
+      window.removeEventListener('resize', onResize);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [birdKind, isReduced, activePortal, getTabPerchPoint, launchBirdFlight]);
+
+  const handleTapBird = () => {
+    jungleAudioEngine.playSfx('bird_chirp');
+    launchBirdFlight(null);
+  };
+
+  return (
+    <>
+      {/* 1. ARTICULATED GROUND COMPANION (SAFE VIEWPORT RAILS, GAIT-COUPLED LIMBS) */}
+      {spec && (
+        <CompanionRigGuard resetKey={spec.id}>
+          <div
+            ref={animalNodeRef}
+            style={{ willChange: 'transform', transform: 'translate3d(24px, 0, 0)' }}
+            className={`fixed left-0 z-30 pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
+              liftedAboveDock ? 'bottom-[68px]' : 'bottom-1.5'
+            }`}
+          >
+            {/* Compact localized hover/focus action strip (edge-clamped so it never clips off-screen) */}
+            <div
+              className={`pointer-events-auto absolute -top-9 opacity-0 translate-y-1 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0 transition-all duration-200 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-white/95 dark:bg-[#0D1326]/95 border border-[#C59B43]/50 shadow-lg backdrop-blur-md whitespace-nowrap ${
+                actionAlign === 'left'
+                  ? 'left-0'
+                  : actionAlign === 'right'
+                    ? 'right-0'
+                    : 'left-1/2 -translate-x-1/2'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={handleCommandRoam}
+                title={uiCopy.roam}
+                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                  animalPose.mode === 'roam'
+                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
+                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
+                }`}
+              >
+                <Footprints className="w-3 h-3" />
+                <span>{uiCopy.roam}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCommandSit}
+                title={uiCopy.sit}
+                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                  animalPose.mode === 'sit' || animalPose.mode === 'crouch'
+                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
+                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{uiCopy.sit}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCommandSleep}
+                title={uiCopy.sleep}
+                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                  animalPose.mode === 'sleep'
+                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
+                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
+                }`}
+              >
+                <Moon className="w-3 h-3" />
+                <span>{uiCopy.sleep}</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handlePetAnimal();
+                }}
+                title={uiCopy.pet}
+                className="visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#8B5E1A] dark:text-[#F0CF85] hover:bg-[#D4AF6A]/20 cursor-pointer"
+              >
+                <Heart className="w-3 h-3" />
+                <span>{uiCopy.pet}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handlePetAnimal}
+              aria-label={`${localizedAnimalName} — ${uiCopy.tapToPet}`}
+              title={localizedAnimalName}
+              style={{ width: spec.widthPx, height: spec.heightPx }}
+              className="pointer-events-auto relative block focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-xl cursor-pointer"
+            >
+              <div
+                style={{
+                  transform: `scaleX(${animalFacing})`,
+                  transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+                className="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
+              >
+                <ArticulatedAnimalRig species={spec.id} pose={animalPose} />
+              </div>
+
+              {/* Drifting golden Z motes while curled up sleeping */}
+              {animalPose.mode === 'sleep' && !isReduced && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 right-2 pointer-events-none select-none font-serif font-bold text-[#D4AF6A] dark:text-[#F3D48B]"
+                >
+                  <span className="sleep-z-drift inline-block text-[11px]">z</span>
+                  <span
+                    className="sleep-z-drift inline-block text-[13px] ml-0.5"
+                    style={{ animationDelay: '0.85s' }}
+                  >
+                    Z
+                  </span>
+                </span>
+              )}
+
+              {/* Floating golden hearts when petted */}
+              {hearts.map((id) => (
+                <span
+                  key={id}
+                  aria-hidden="true"
+                  className="absolute -top-4 left-1/2 -translate-x-1/2 text-[#D4AF6A] animate-bounce pointer-events-none"
+                >
+                  <Heart className="w-3.5 h-3.5 fill-[#D4AF6A]" />
+                </span>
+              ))}
+            </button>
+          </div>
+        </CompanionRigGuard>
+      )}
+
+      {/* 2. ARTICULATED SONGBIRD (FLAPPING CLIMB · BANKING · GLIDE · LANDING HOP · PERCH) */}
+      {birdKind !== 'none' && birdReady && (
+        <CompanionRigGuard resetKey={birdKind}>
+          <div
+            ref={birdNodeRef}
+            style={{
+              willChange: 'transform',
+              transform: `translate3d(${Math.round(birdSimRef.current.x)}px, ${Math.round(birdSimRef.current.y)}px, 0)`,
+            }}
+            className="fixed top-0 left-0 z-40 pointer-events-none select-none"
+          >
+            <div
+              style={{
+                transform: `scaleX(${birdFacing})`,
+                transition: 'transform 160ms ease-out',
+              }}
+              className="relative w-[44px] h-[35px] sm:w-[52px] sm:h-[42px] drop-shadow-[0_3px_6px_rgba(0,0,0,0.28)]"
+            >
+              <ArticulatedBirdRig species={birdKind} pose={birdPose} />
+              {birdPose.phase === 'perched' && (
+                <button
+                  type="button"
+                  onClick={handleTapBird}
+                  aria-label={uiCopy.birdAria}
+                  title={uiCopy.birdTitle}
+                  className="pointer-events-auto absolute inset-0 rounded-full cursor-pointer"
+                />
+              )}
+            </div>
+          </div>
+        </CompanionRigGuard>
+      )}
+    </>
+  );
+};

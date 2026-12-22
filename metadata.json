@@ -1,0 +1,6 @@
+{
+  "name": "Karmakura – Authentic Tarot, Dream, Lottery, Crystal, Horoscope & Ouija Sanctuary",
+  "description": "Multilingual Thai, Japanese, and Korean divination portal on karmakura.com offering authentic free tarot spreads, dream interpretation, lucky numbers, crystal lithomancy, birth-date horoscopes, and an interactive spirit board.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

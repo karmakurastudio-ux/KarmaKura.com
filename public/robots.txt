@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://karmakura.com/sitemap.xml
+Sitemap: https://birthday.karmakura.com/sitemap.xml
+Sitemap: https://tarot.karmakura.com/sitemap.xml
+Sitemap: https://dream.karmakura.com/sitemap.xml
+Sitemap: https://lottery.karmakura.com/sitemap.xml
+Sitemap: https://crystal.karmakura.com/sitemap.xml
+Sitemap: https://horoscope.karmakura.com/sitemap.xml
+Sitemap: https://ouija.karmakura.com/sitemap.xml
+Sitemap: https://community.karmakura.com/sitemap.xml

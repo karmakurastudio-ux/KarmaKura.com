@@ -1,0 +1,359 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private sanctuary user profile synchronized via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "avatarId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dob": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "birthTime": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "preferredLang": {
+          "type": "string",
+          "enum": ["th", "ja", "ko", "zh", "vi", "hi", "es", "en"]
+        },
+        "focusTopic": {
+          "type": "string",
+          "enum": ["family", "work", "financial", "relationship", "peace"]
+        },
+        "textScale": {
+          "type": "string",
+          "enum": ["standard", "comfort", "large"]
+        },
+        "voiceAutoRead": {
+          "type": "boolean"
+        },
+        "soundFx": {
+          "type": "boolean"
+        },
+        "deepPasses": {
+          "type": "integer"
+        },
+        "checkInStreak": {
+          "type": "integer"
+        },
+        "lastCheckInDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "empowermentCount": {
+          "type": "integer"
+        },
+        "birthYear": {
+          "type": "integer"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "other", "unspecified"]
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "personalizationConsent": {
+          "type": "boolean"
+        },
+        "questDoor": {
+          "type": "string",
+          "enum": ["lantern", "horizon", "hearth", "compass", "none"]
+        },
+        "questPulse": {
+          "type": "string",
+          "enum": ["quiet_hope", "steady_balance", "bold_release", "deep_bond", "none"]
+        },
+        "resonanceDepth": {
+          "type": "integer"
+        },
+        "dominantElement": {
+          "type": "string",
+          "enum": ["fire", "water", "air", "earth", "none"]
+        },
+        "lastPortalSymbol": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "avatarId",
+        "preferredLang",
+        "focusTopic",
+        "textScale",
+        "voiceAutoRead",
+        "soundFx",
+        "deepPasses",
+        "checkInStreak",
+        "empowermentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedReading": {
+      "title": "SavedReading",
+      "description": "A divination reading saved to the authenticated user's private journal.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "portal": {
+          "type": "string",
+          "enum": ["home", "birthday", "meridian", "tarot", "wisdom", "dream", "lottery", "crystal", "horoscope", "ouija", "community"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "hint": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "numbers": {
+          "type": "array"
+        },
+        "isDeep": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "portal", "title", "summary", "createdAt"]
+    },
+    "EmpowermentLog": {
+      "title": "EmpowermentLog",
+      "description": "A private self-empowerment reflection, reframing note, or daily vow saved by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["reframe", "vow", "breath", "win"]
+        },
+        "topic": {
+          "type": "string",
+          "enum": ["family", "work", "financial", "relationship", "peace"]
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "kind", "topic", "prompt", "note", "createdAt"]
+    },
+    "AnimalCompanion": {
+      "title": "AnimalCompanion",
+      "description": "A managed 3D virtual animal companion with verified glTF/GLB asset reference, animation mappings, personality config, and license attribution.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "species": {
+          "type": "string",
+          "enum": ["dog", "cat", "bird", "fox", "other"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "qualityTier": {
+          "type": "string",
+          "enum": ["photorealistic", "verified-open-rig"]
+        },
+        "modelUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "localFileName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fileFormat": {
+          "type": "string",
+          "enum": ["glb", "gltf"]
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "triangleCount": {
+          "type": "integer"
+        },
+        "boneCount": {
+          "type": "integer"
+        },
+        "availableClips": {
+          "type": "array"
+        },
+        "animationMap": {
+          "type": "object"
+        },
+        "personality": {
+          "type": "string",
+          "enum": ["calm", "playful", "curious", "friendly", "sleepy"]
+        },
+        "behaviorConfig": {
+          "type": "object"
+        },
+        "license": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "species",
+        "published",
+        "qualityTier",
+        "modelUrl",
+        "fileFormat",
+        "fileSizeBytes",
+        "triangleCount",
+        "boneCount",
+        "availableClips",
+        "animationMap",
+        "personality",
+        "behaviorConfig",
+        "license",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlobalCompanionSettings": {
+      "title": "GlobalCompanionSettings",
+      "description": "Site-wide default configuration for the active virtual animal companion.",
+      "type": "object",
+      "properties": {
+        "activeCompanionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enabledByDefault": {
+          "type": "boolean"
+        },
+        "defaultPosition": {
+          "type": "string",
+          "enum": ["bottom-right", "bottom-left", "reading-anchor"]
+        },
+        "defaultQuality": {
+          "type": "string",
+          "enum": ["auto", "high", "medium", "low"]
+        },
+        "soundEnabledByDefault": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "activeCompanionId",
+        "enabledByDefault",
+        "defaultPosition",
+        "defaultQuality",
+        "soundEnabledByDefault",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user sanctuary settings, DOB, preferences, and streak data owned strictly by userId."
+    },
+    "/users/{userId}/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/SavedReading" },
+      "description": "User's private saved Tarot, Dream, Horoscope, Crystal, Lottery, Wisdom, and Ouija readings."
+    },
+    "/users/{userId}/empowermentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmpowermentLog" },
+      "description": "User's private self-empowerment reframings, vows, and micro-win entries."
+    },
+    "/animalCompanions/{companionId}": {
+      "schema": { "$ref": "#/entities/AnimalCompanion" },
+      "description": "Managed 3D animal companion catalog; published entries readable by visitors, all writes strictly admin-only."
+    },
+    "/animalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/GlobalCompanionSettings" },
+      "description": "Global site companion defaults (global doc); public read, strictly admin-only write."
+    }
+  }
+}

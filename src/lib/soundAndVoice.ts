@@ -1,0 +1,1116 @@
+import { Language } from '../types';
+import { jungleAudioEngine } from './jungleAudioEngine';
+import { readOnboardingState } from './onboardingStore';
+import { resolveEnhancedSpeechText } from './inHouseReadingEngine';
+
+export type VoicePersona = 'woman' | 'man' | 'wizard';
+export type VoiceSpeed = 'slow' | 'natural' | 'brisk';
+export type VoiceEngineMode = 'idle' | 'loading_neural' | 'neural' | 'system';
+
+export const VOICE_SPEED_MULTIPLIER: Record<VoiceSpeed, number> = {
+  slow: 0.85,
+  natural: 1.0,
+  brisk: 1.15,
+};
+
+export interface SpeakOptions {
+  persona?: VoicePersona;
+  /** Play the 432Hz/648Hz sacred singing-bowl intro chime (auto-enabled for Wizard & Sacred Traditions) */
+  playBowlChime?: boolean;
+  /** Speak at a calm, slow-and-steady deliberate cadence synced with live writing */
+  steadySlow?: boolean;
+  /** Optional explicit user display name for personalized narration */
+  userName?: string;
+}
+
+export function formatPersonalizedSpeech(
+  text: string,
+  userName: string | undefined,
+  lang: Language
+): string {
+  const clean = text.trim();
+  if (!clean) return '';
+  const name = (userName || '').trim();
+  if (!name) return clean;
+  if (clean.toLowerCase().includes(name.toLowerCase())) return clean;
+
+  const prefixes: Record<Language, string> = {
+    th: `สำหรับคุณ${name} `,
+    ja: `${name}さんへ。`,
+    ko: `${name}님을 위한 메시지입니다. `,
+    zh: `獻給${name}：`,
+    vi: `Dành riêng cho ${name}. `,
+    hi: `${name} के लिए। `,
+    es: `Para ${name}. `,
+    en: `For ${name}. `,
+  };
+  return `${prefixes[lang] ?? prefixes.en}${clean}`;
+}
+
+const STORAGE_PERSONA_KEY = 'karmakura_voice_persona_v1';
+const STORAGE_SPEED_KEY = 'karmakura_voice_speed_v1';
+
+const LANG_TO_BCP47: Record<string, string> = {
+  th: 'th-TH',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  zh: 'zh-TW',
+  vi: 'vi-VN',
+  hi: 'hi-IN',
+  es: 'es-ES',
+  en: 'en-US',
+  he: 'he-IL',
+  ar: 'ar-SA',
+  fr: 'fr-FR',
+};
+
+export function getSpeechLocaleForLang(lang?: string): string {
+  const base = (lang || 'en').toLowerCase().split(/[-_]/)[0];
+  return LANG_TO_BCP47[base] || 'en-US';
+}
+
+const FEMALE_VOICE_HINTS = [
+  'samantha', 'kanya', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'zira',
+  'aria', 'jenny', 'natasha', 'kyoko', 'yuna', 'mei-jia', 'tingting', 'lekha',
+  'monica', 'paulina', 'carmit', 'female', 'woman', 'google us english', 'premwadee', 'achara',
+];
+
+const MALE_VOICE_HINTS = [
+  'daniel', 'alex', 'fred', 'david', 'mark', 'guy', 'ryan', 'arthur', 'oliver',
+  'otoya', 'jorge', 'diego', 'thomas', 'male', 'man', 'narat', 'niwat', 'asaf',
+];
+
+export interface SpeechSyncState {
+  active: boolean;
+  text: string;
+  charIndex: number;
+  charLength?: number;
+  progress: number; // 0..1
+  persona: VoicePersona;
+  engine: VoiceEngineMode;
+  activeLang: string;
+  provider?: 'gemini-tts' | 'browser-speechSynthesis';
+  tier?: 'eco' | 'pro' | 'system';
+  model?: string;
+  voice?: string;
+}
+
+type SyncListener = (state: SpeechSyncState) => void;
+type PersonaListener = (persona: VoicePersona) => void;
+type SpeedListener = (speed: VoiceSpeed) => void;
+
+const syncListeners = new Set<SyncListener>();
+const personaListeners = new Set<PersonaListener>();
+const speedListeners = new Set<SpeedListener>();
+
+function loadInitialPersona(): VoicePersona {
+  if (typeof window === 'undefined') return 'woman';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_PERSONA_KEY);
+    if (saved === 'woman' || saved === 'man' || saved === 'wizard') return saved;
+  } catch {
+    // ignore
+  }
+  return 'woman';
+}
+
+function loadInitialSpeed(): VoiceSpeed {
+  if (typeof window === 'undefined') return 'natural';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_SPEED_KEY);
+    if (saved === 'slow' || saved === 'natural' || saved === 'brisk') return saved;
+  } catch {
+    // ignore
+  }
+  return 'natural';
+}
+
+let activePersona: VoicePersona = loadInitialPersona();
+let activeSpeed: VoiceSpeed = loadInitialSpeed();
+
+let currentSyncState: SpeechSyncState = {
+  active: false,
+  text: '',
+  charIndex: 0,
+  progress: 0,
+  persona: activePersona,
+  engine: 'idle',
+  activeLang: 'en',
+};
+
+let fallbackProgressTimer: number | null = null;
+let pendingChimeTimer: number | null = null;
+let activeAudioCtx: AudioContext | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
+let activeFetchController: AbortController | null = null;
+let speakSessionId = 0;
+
+interface DecodedNeuralEntry {
+  buffer: AudioBuffer;
+  model: string;
+  tier: 'eco' | 'pro';
+  voice: string;
+  lang: string;
+}
+
+interface NeuralFetchOutcome {
+  entry: DecodedNeuralEntry | null;
+  cached?: boolean;
+  failureReason?: string;
+}
+
+// Fast in-memory client cache of decoded WAV AudioBuffers (instant replay, zero lag)
+const decodedBufferCache = new Map<string, DecodedNeuralEntry>();
+const MAX_DECODED_CACHE = 24;
+let neuralCooldownUntil = 0;
+
+/**
+ * Reusable Parallel Dry / Wet Studio-Grade Mystic Chamber Graph:
+ *
+ * - Dry Path (100% Clean Voice): voiceInput -> dryGain (1.0) -> destination
+ * - Wet Mystic Chamber Path:
+ *     chamberInput -> preDelay (35ms) -> HPF (280 Hz) -> LPF (4500 Hz)
+ *     -> parallel:
+ *          1) Synthetic Stereo Impulse Response ConvolverNode (1.4s smooth exponential decay)
+ *          2) Subtle single slapback feedback tap (DelayNode at 0.18s, feedback 0.15)
+ *     -> chamberOut -> destination
+ * - Voice Wet Send: voiceInput -> voiceWetSend -> chamberInput
+ *     - Woman / Man: voiceWetSend = 0 (bypassed cleanly)
+ *     - Wizard: smoothly ramps to 0.20 over 0.1s via linearRampToValueAtTime
+ * - Singing Bowl Chime Send: chime -> chimeWetSend (~0.22) -> chamberInput
+ */
+interface MysticChamberAudioGraph {
+  ctx: AudioContext;
+  voiceInput: GainNode;
+  dryGain: GainNode;
+  voiceWetSend: GainNode;
+  chamberInput: GainNode;
+}
+
+let mysticChamberGraph: MysticChamberAudioGraph | null = null;
+
+function emitSyncState(next: SpeechSyncState) {
+  currentSyncState = next;
+  syncListeners.forEach((fn) => fn(next));
+}
+
+export function subscribeSpeechSync(listener: SyncListener): () => void {
+  syncListeners.add(listener);
+  listener(currentSyncState);
+  return () => {
+    syncListeners.delete(listener);
+  };
+}
+
+export function getVoicePersona(): VoicePersona {
+  return activePersona;
+}
+
+export function setVoicePersona(next: VoicePersona): void {
+  if (activePersona === next) return;
+  activePersona = next;
+  try {
+    window.localStorage.setItem(STORAGE_PERSONA_KEY, next);
+  } catch {
+    // ignore
+  }
+  applyPersonaReverbSend(next);
+  personaListeners.forEach((fn) => fn(next));
+  emitSyncState({ ...currentSyncState, persona: next });
+}
+
+export function subscribeVoicePersona(listener: PersonaListener): () => void {
+  personaListeners.add(listener);
+  listener(activePersona);
+  return () => {
+    personaListeners.delete(listener);
+  };
+}
+
+export function getVoiceSpeed(): VoiceSpeed {
+  return activeSpeed;
+}
+
+export function setVoiceSpeed(next: VoiceSpeed): void {
+  if (activeSpeed === next) return;
+  activeSpeed = next;
+  try {
+    window.localStorage.setItem(STORAGE_SPEED_KEY, next);
+  } catch {
+    // ignore
+  }
+  speedListeners.forEach((fn) => fn(next));
+}
+
+export function subscribeVoiceSpeed(listener: SpeedListener): () => void {
+  speedListeners.add(listener);
+  listener(activeSpeed);
+  return () => {
+    speedListeners.delete(listener);
+  };
+}
+
+function clearFallbackTimer() {
+  if (fallbackProgressTimer !== null) {
+    window.clearInterval(fallbackProgressTimer);
+    fallbackProgressTimer = null;
+  }
+}
+
+function clearPendingChimeTimer() {
+  if (pendingChimeTimer !== null) {
+    window.clearTimeout(pendingChimeTimer);
+    pendingChimeTimer = null;
+  }
+}
+
+function stopNeuralAudio() {
+  if (activeFetchController) {
+    try {
+      activeFetchController.abort();
+    } catch {
+      // ignore
+    }
+    activeFetchController = null;
+  }
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // ignore
+    }
+    activeBufferSource = null;
+  }
+}
+
+function ensureVoiceAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!activeAudioCtx) {
+    activeAudioCtx = new AudioCtx();
+  }
+  if (activeAudioCtx.state === 'suspended') {
+    void activeAudioCtx.resume().catch(() => {});
+  }
+  return activeAudioCtx;
+}
+
+function createSyntheticChamberImpulseResponse(
+  ctx: AudioContext,
+  durationSec = 1.4
+): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const length = Math.floor(sampleRate * durationSec);
+  const impulse = ctx.createBuffer(2, length, sampleRate);
+  const attackSamples = Math.max(1, Math.floor(sampleRate * 0.008));
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    let lpState = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const onset = i < attackSamples ? i / attackSamples : 1;
+      const decay = Math.exp(-5.4 * t) * Math.pow(1 - t, 0.7);
+      const white = Math.random() * 2 - 1;
+      lpState = lpState * 0.32 + white * 0.68;
+      data[i] = lpState * onset * decay * 0.75;
+    }
+  }
+  return impulse;
+}
+
+function ensureMysticChamberGraph(): MysticChamberAudioGraph | null {
+  const ctx = ensureVoiceAudioContext();
+  if (!ctx) return null;
+
+  if (mysticChamberGraph && mysticChamberGraph.ctx === ctx) {
+    return mysticChamberGraph;
+  }
+
+  const voiceInput = ctx.createGain();
+  voiceInput.gain.value = 1.0;
+
+  // 1. Dry Path (100% Clean Voice untouched directly to output)
+  const dryGain = ctx.createGain();
+  dryGain.gain.value = 1.0;
+  voiceInput.connect(dryGain);
+  dryGain.connect(ctx.destination);
+
+  // 2. Wet Mystic Chamber Bus
+  const chamberInput = ctx.createGain();
+  chamberInput.gain.value = 1.0;
+
+  const voiceWetSend = ctx.createGain();
+  voiceWetSend.gain.value = 0;
+  voiceInput.connect(voiceWetSend);
+  voiceWetSend.connect(chamberInput);
+
+  // Pre-Delay: 35ms (0.035s)
+  const preDelay = ctx.createDelay(0.25);
+  preDelay.delayTime.value = 0.035;
+
+  // Wet-only Band Limiting: HPF 280 Hz + LPF 4500 Hz
+  const wetHPF = ctx.createBiquadFilter();
+  wetHPF.type = 'highpass';
+  wetHPF.frequency.value = 280;
+  wetHPF.Q.value = 0.707;
+
+  const wetLPF = ctx.createBiquadFilter();
+  wetLPF.type = 'lowpass';
+  wetLPF.frequency.value = 4500;
+  wetLPF.Q.value = 0.707;
+
+  chamberInput.connect(preDelay);
+  preDelay.connect(wetHPF);
+  wetHPF.connect(wetLPF);
+
+  // Parallel A: 1.4s Smooth Exponential Decay Chamber Convolver
+  const convolver = ctx.createConvolver();
+  convolver.buffer = createSyntheticChamberImpulseResponse(ctx, 1.4);
+  const convolverMix = ctx.createGain();
+  convolverMix.gain.value = 0.85;
+  wetLPF.connect(convolver);
+  convolver.connect(convolverMix);
+  convolverMix.connect(ctx.destination);
+
+  // Parallel B: Subtle Single Slapback Feedback Tap (0.18s delay, 0.15 feedback)
+  const slapDelay = ctx.createDelay(0.5);
+  slapDelay.delayTime.value = 0.18;
+  const slapFeedback = ctx.createGain();
+  slapFeedback.gain.value = 0.15;
+  const slapMix = ctx.createGain();
+  slapMix.gain.value = 0.34;
+
+  wetLPF.connect(slapDelay);
+  slapDelay.connect(slapFeedback);
+  slapFeedback.connect(slapDelay);
+  slapDelay.connect(slapMix);
+  slapMix.connect(ctx.destination);
+
+  mysticChamberGraph = {
+    ctx,
+    voiceInput,
+    dryGain,
+    voiceWetSend,
+    chamberInput,
+  };
+
+  return mysticChamberGraph;
+}
+
+function applyPersonaReverbSend(persona: VoicePersona): void {
+  if (!mysticChamberGraph) return;
+  const { ctx, voiceWetSend } = mysticChamberGraph;
+  const now = ctx.currentTime;
+  voiceWetSend.gain.cancelScheduledValues(now);
+  voiceWetSend.gain.setValueAtTime(voiceWetSend.gain.value, now);
+  if (persona === 'wizard') {
+    voiceWetSend.gain.linearRampToValueAtTime(0.20, now + 0.1);
+  } else {
+    voiceWetSend.gain.linearRampToValueAtTime(0, now + 0.04);
+  }
+}
+
+/**
+ * Plays a gentle, sacred singing-bowl / temple-chime intro tone:
+ * 432 Hz fundamental + 648 Hz fifth overtone (~30%), 0.02s attack, 1.8s smooth decay,
+ * lightly routed (~0.22) through the Mystic Chamber reverb.
+ */
+function playSacredBowlChime(): void {
+  const graph = ensureMysticChamberGraph();
+  if (!graph) return;
+  const { ctx, chamberInput } = graph;
+  const now = ctx.currentTime;
+
+  const masterChime = ctx.createGain();
+  masterChime.gain.setValueAtTime(0.0001, now);
+  masterChime.gain.linearRampToValueAtTime(0.145, now + 0.02);
+  masterChime.gain.exponentialRampToValueAtTime(0.0001, now + 1.82);
+
+  const oscFundSine = ctx.createOscillator();
+  oscFundSine.type = 'sine';
+  oscFundSine.frequency.setValueAtTime(432, now);
+  const fundSineGain = ctx.createGain();
+  fundSineGain.gain.value = 0.82;
+
+  const oscFundTri = ctx.createOscillator();
+  oscFundTri.type = 'triangle';
+  oscFundTri.frequency.setValueAtTime(432, now);
+  const fundTriLP = ctx.createBiquadFilter();
+  fundTriLP.type = 'lowpass';
+  fundTriLP.frequency.value = 920;
+  const fundTriGain = ctx.createGain();
+  fundTriGain.gain.value = 0.18;
+
+  const oscFifth = ctx.createOscillator();
+  oscFifth.type = 'sine';
+  oscFifth.frequency.setValueAtTime(648, now);
+  const fifthGain = ctx.createGain();
+  fifthGain.gain.setValueAtTime(0.30, now);
+  fifthGain.gain.exponentialRampToValueAtTime(0.06, now + 1.5);
+
+  oscFundSine.connect(fundSineGain);
+  fundSineGain.connect(masterChime);
+
+  oscFundTri.connect(fundTriLP);
+  fundTriLP.connect(fundTriGain);
+  fundTriGain.connect(masterChime);
+
+  oscFifth.connect(fifthGain);
+  fifthGain.connect(masterChime);
+
+  const chimeDry = ctx.createGain();
+  chimeDry.gain.value = 1.0;
+  masterChime.connect(chimeDry);
+  chimeDry.connect(ctx.destination);
+
+  const chimeWet = ctx.createGain();
+  chimeWet.gain.value = 0.22;
+  masterChime.connect(chimeWet);
+  chimeWet.connect(chamberInput);
+
+  oscFundSine.start(now);
+  oscFundTri.start(now);
+  oscFifth.start(now);
+
+  const stopAt = now + 1.9;
+  oscFundSine.stop(stopAt);
+  oscFundTri.stop(stopAt);
+  oscFifth.stop(stopAt);
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+function playDecodedAudioBufferWithPersona(
+  entry: DecodedNeuralEntry,
+  cached: boolean,
+  persona: VoicePersona,
+  cleanText: string,
+  langCode: string,
+  sessionId: number,
+  onStart?: () => void,
+  onEnd?: () => void
+) {
+  const graph = ensureMysticChamberGraph();
+  if (!graph) {
+    jungleAudioEngine.setVoiceDucking(false);
+    onEnd?.();
+    return;
+  }
+  const { ctx, voiceInput } = graph;
+  const { buffer: audioBuffer, model, tier, voice, lang: resolvedLocale } = entry;
+
+  console.info(
+    `[Karmakura TTS] Playing neural narration | engine=gemini-tts | tier=${tier} | model=${model} | voice=${voice} | persona=${persona} | lang=${resolvedLocale} | cached=${cached}`
+  );
+
+  // Apply persona-specific wet chamber send (0 for Woman/Man; 0.1s ramp to 0.20 for Wizard)
+  applyPersonaReverbSend(persona);
+
+  const src = ctx.createBufferSource();
+  src.buffer = audioBuffer;
+  // Combine persona gravitas with user-selected reading pace
+  const baseRate = persona === 'wizard' ? 0.94 : 1.0;
+  const speedMul = VOICE_SPEED_MULTIPLIER[activeSpeed] ?? 1.0;
+  src.playbackRate.value = Number((baseRate * speedMul).toFixed(3));
+  activeBufferSource = src;
+
+  src.connect(voiceInput);
+
+  const durationMs = Math.max(850, (audioBuffer.duration / src.playbackRate.value) * 1000);
+  const startMs = Date.now();
+
+  jungleAudioEngine.setVoiceDucking(true);
+  emitSyncState({
+    active: true,
+    text: cleanText,
+    charIndex: 0,
+    progress: 0,
+    persona,
+    engine: 'neural',
+    activeLang: langCode,
+    provider: 'gemini-tts',
+    tier,
+    model,
+    voice,
+  });
+  onStart?.();
+
+  clearFallbackTimer();
+  fallbackProgressTimer = window.setInterval(() => {
+    if (sessionId !== speakSessionId) return;
+    const ratio = Math.min(0.995, (Date.now() - startMs) / durationMs);
+    emitSyncState({
+      active: true,
+      text: cleanText,
+      charIndex: Math.floor(ratio * cleanText.length),
+      progress: ratio,
+      persona,
+      engine: 'neural',
+      activeLang: langCode,
+      provider: 'gemini-tts',
+      tier,
+      model,
+      voice,
+    });
+  }, 55);
+
+  src.onended = () => {
+    if (sessionId !== speakSessionId) return;
+    clearFallbackTimer();
+    activeBufferSource = null;
+    jungleAudioEngine.setVoiceDucking(false);
+    emitSyncState({
+      active: false,
+      text: '',
+      charIndex: 0,
+      progress: 0,
+      persona,
+      engine: 'neural',
+      activeLang: langCode,
+      provider: 'gemini-tts',
+      tier,
+      model,
+      voice,
+    });
+    onEnd?.();
+  };
+
+  src.start();
+}
+
+async function fetchServerNeuralBuffer(
+  cleanText: string,
+  langCode: string,
+  persona: VoicePersona,
+  steadySlow: boolean,
+  signal: AbortSignal
+): Promise<NeuralFetchOutcome> {
+  const cacheKey = `${langCode}::${persona}::${steadySlow ? 's' : 'n'}::${cleanText}`;
+  const cached = decodedBufferCache.get(cacheKey);
+  if (cached) {
+    return { entry: cached, cached: true };
+  }
+
+  if (Date.now() < neuralCooldownUntil) {
+    return { entry: null, failureReason: 'neural quota cooldown' };
+  }
+
+  const graph = ensureMysticChamberGraph();
+  if (!graph) {
+    return { entry: null, failureReason: 'Web Audio API unavailable for decoding neural TTS' };
+  }
+
+  try {
+    const resp = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: cleanText,
+        lang: langCode,
+        persona,
+        steadySlow,
+      }),
+      signal,
+    });
+
+    if (!resp.ok) {
+      if (resp.status === 429) {
+        neuralCooldownUntil = Date.now() + 15 * 60 * 1000;
+      }
+      let detail = `HTTP ${resp.status}`;
+      try {
+        const errBody = (await resp.json()) as { error?: string };
+        if (errBody?.error) detail = `${detail}: ${errBody.error}`;
+      } catch {
+        // ignore JSON parse error on non-JSON error body
+      }
+      return { entry: null, failureReason: detail };
+    }
+
+    const data = (await resp.json()) as {
+      audioBase64?: string;
+      fallback?: string;
+      rateLimited?: boolean;
+      retryAfterMs?: number;
+      cached?: boolean;
+      tier?: 'eco' | 'pro';
+      model?: string;
+      voice?: string;
+      lang?: string;
+    };
+
+    if (data?.fallback === 'browser' || !data?.audioBase64) {
+      if (data?.rateLimited) {
+        const rawWait = Number(data.retryAfterMs || 0);
+        const clampedMs = Math.min(Math.max(rawWait || 15 * 60 * 1000, 60 * 1000), 6 * 60 * 60 * 1000);
+        neuralCooldownUntil = Date.now() + clampedMs;
+      }
+      return {
+        entry: null,
+        failureReason: data?.rateLimited ? 'neural quota cooldown' : 'browser fallback',
+      };
+    }
+
+    const wavBytes = base64ToArrayBuffer(data.audioBase64);
+    const decoded = await graph.ctx.decodeAudioData(wavBytes.slice(0));
+
+    const entry: DecodedNeuralEntry = {
+      buffer: decoded,
+      model: data.model || 'gemini-3.8-flash-lite-tts',
+      tier: data.tier === 'pro' ? 'pro' : 'eco',
+      voice:
+        data.voice ||
+        (persona === 'wizard' ? 'Fenrir' : persona === 'man' ? 'Charon' : 'Kore'),
+      lang: data.lang || getSpeechLocaleForLang(langCode),
+    };
+
+    if (decodedBufferCache.size >= MAX_DECODED_CACHE) {
+      const oldestKey = decodedBufferCache.keys().next().value;
+      if (oldestKey) decodedBufferCache.delete(oldestKey);
+    }
+    decodedBufferCache.set(cacheKey, entry);
+    return { entry, cached: Boolean(data.cached) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { entry: null, failureReason: msg };
+  }
+}
+
+function pickBestSystemVoice(
+  voices: SpeechSynthesisVoice[],
+  langCode: string,
+  targetBcp47: string,
+  persona: VoicePersona
+): SpeechSynthesisVoice | undefined {
+  const langLower = langCode.toLowerCase();
+  const bcpLower = targetBcp47.toLowerCase();
+  const matching = voices.filter(
+    (v) =>
+      v.lang.toLowerCase() === bcpLower ||
+      v.lang.toLowerCase().startsWith(`${langLower}-`) ||
+      v.lang.toLowerCase() === langLower
+  );
+  if (matching.length === 0) return undefined;
+
+  const hints = persona === 'woman' ? FEMALE_VOICE_HINTS : MALE_VOICE_HINTS;
+  const preferred = matching.find((v) => {
+    const name = v.name.toLowerCase();
+    return hints.some((h) => name.includes(h));
+  });
+  return preferred || matching[0];
+}
+
+function getSystemVoicesReady(): Promise<SpeechSynthesisVoice[]> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return Promise.resolve([]);
+  }
+  const existing = window.speechSynthesis.getVoices();
+  if (existing.length > 0) return Promise.resolve(existing);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.speechSynthesis.onvoiceschanged = null;
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.onvoiceschanged = done;
+    window.setTimeout(done, 250);
+  });
+}
+
+async function speakWithSystemSynthesis(
+  cleanText: string,
+  langCode: string,
+  persona: VoicePersona,
+  sessionId: number,
+  onStart?: () => void,
+  onEnd?: () => void,
+  steadySlow = false,
+  fallbackReason?: string
+): Promise<boolean> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    console.info(
+      `[Karmakura TTS] Last-resort fallback unavailable (no browser speechSynthesis) | lang=${langCode} | reason=${fallbackReason || 'neural unavailable'}`
+    );
+    jungleAudioEngine.setVoiceDucking(false);
+    emitSyncState({
+      active: false,
+      text: '',
+      charIndex: 0,
+      progress: 0,
+      persona,
+      engine: 'idle',
+      activeLang: langCode,
+    });
+    onEnd?.();
+    return false;
+  }
+
+  try {
+    const voices = await getSystemVoicesReady();
+    if (sessionId !== speakSessionId) return false;
+
+    const targetBcp47 = LANG_TO_BCP47[langCode] || langCode || 'en-US';
+    const bestVoice = pickBestSystemVoice(voices, langCode, targetBcp47, persona);
+
+    // STRICT LANGUAGE SAFETY: Never feed Thai/CJK/Hindi/Vietnamese text to an English system voice
+    // (which produces unreadable gibberish). Only speak natively when a matching language voice exists.
+    if (!bestVoice && langCode !== 'en') {
+      console.info(
+        `[Karmakura TTS] Skipped last-resort fallback (no native browser voice for ${targetBcp47}) | persona=${persona} | reason=${fallbackReason || 'neural unavailable'}`
+      );
+      jungleAudioEngine.setVoiceDucking(false);
+      emitSyncState({
+        active: false,
+        text: '',
+        charIndex: 0,
+        progress: 0,
+        persona,
+        engine: 'idle',
+        activeLang: langCode,
+      });
+      onEnd?.();
+      return false;
+    }
+
+    const voiceLabel = bestVoice?.name || `default(${targetBcp47})`;
+    console.info(
+      `[Karmakura TTS] Playing last-resort fallback | engine=browser-speechSynthesis | voice=${voiceLabel} | persona=${persona} | lang=${targetBcp47} | reason=${fallbackReason || 'neural TTS unavailable'}`
+    );
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = targetBcp47;
+
+    const speedMul = VOICE_SPEED_MULTIPLIER[activeSpeed] ?? 1.0;
+    if (persona === 'woman') {
+      const base = steadySlow ? 0.88 : langCode === 'th' || langCode === 'he' ? 0.94 : 0.96;
+      utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
+      utterance.pitch = 1.03;
+    } else if (persona === 'man') {
+      const base = steadySlow ? 0.85 : 0.92;
+      utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
+      utterance.pitch = 0.86;
+    } else {
+      const base = steadySlow ? 0.8 : 0.86;
+      utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
+      utterance.pitch = 0.76;
+    }
+
+    if (bestVoice) {
+      utterance.voice = bestVoice;
+    }
+
+    let boundaryFired = false;
+    const startTime = Date.now();
+    const charsPerSec =
+      langCode === 'en' || langCode === 'es' || langCode === 'fr'
+        ? 13.5 * utterance.rate
+        : langCode === 'vi' || langCode === 'hi' || langCode === 'he'
+          ? 11.5 * utterance.rate
+          : langCode === 'th'
+            ? 10.5 * utterance.rate
+            : 7.5 * utterance.rate;
+    const estDurationMs = Math.max(1600, (cleanText.length / Math.max(4, charsPerSec)) * 1000);
+
+    utterance.onstart = () => {
+      if (sessionId !== speakSessionId) return;
+      jungleAudioEngine.setVoiceDucking(true);
+      emitSyncState({
+        active: true,
+        text: cleanText,
+        charIndex: 0,
+        progress: 0,
+        persona,
+        engine: 'system',
+        activeLang: langCode,
+        provider: 'browser-speechSynthesis',
+        tier: 'system',
+        model: 'speechSynthesis',
+        voice: voiceLabel,
+      });
+      onStart?.();
+
+      clearFallbackTimer();
+      fallbackProgressTimer = window.setInterval(() => {
+        if (boundaryFired || sessionId !== speakSessionId) return;
+        const ratio = Math.min(0.995, (Date.now() - startTime) / estDurationMs);
+        emitSyncState({
+          active: true,
+          text: cleanText,
+          charIndex: Math.floor(ratio * cleanText.length),
+          progress: ratio,
+          persona,
+          engine: 'system',
+          activeLang: langCode,
+          provider: 'browser-speechSynthesis',
+          tier: 'system',
+          model: 'speechSynthesis',
+          voice: voiceLabel,
+        });
+      }, 55);
+    };
+
+    utterance.onboundary = (event) => {
+      if (sessionId !== speakSessionId) return;
+      if (typeof event.charIndex === 'number') {
+        boundaryFired = true;
+        const idx = Math.min(cleanText.length, Math.max(0, event.charIndex));
+        const charLength =
+          typeof event.charLength === 'number' && event.charLength > 0
+            ? event.charLength
+            : undefined;
+        emitSyncState({
+          active: true,
+          text: cleanText,
+          charIndex: idx,
+          charLength,
+          progress: cleanText.length > 0 ? idx / cleanText.length : 0,
+          persona,
+          engine: 'system',
+          activeLang: langCode,
+          provider: 'browser-speechSynthesis',
+          tier: 'system',
+          model: 'speechSynthesis',
+          voice: voiceLabel,
+        });
+      }
+    };
+
+    const finish = () => {
+      if (sessionId !== speakSessionId) return;
+      clearFallbackTimer();
+      jungleAudioEngine.setVoiceDucking(false);
+      emitSyncState({
+        active: false,
+        text: '',
+        charIndex: 0,
+        progress: 0,
+        persona,
+        engine: 'system',
+        activeLang: langCode,
+        provider: 'browser-speechSynthesis',
+        tier: 'system',
+        model: 'speechSynthesis',
+        voice: voiceLabel,
+      });
+      onEnd?.();
+    };
+
+    utterance.onend = finish;
+    utterance.onerror = finish;
+
+    window.speechSynthesis.speak(utterance);
+    return true;
+  } catch {
+    clearFallbackTimer();
+    jungleAudioEngine.setVoiceDucking(false);
+    emitSyncState({
+      active: false,
+      text: '',
+      charIndex: 0,
+      progress: 0,
+      persona,
+      engine: 'system',
+      activeLang: langCode,
+      provider: 'browser-speechSynthesis',
+      tier: 'system',
+      model: 'speechSynthesis',
+    });
+    onEnd?.();
+    return false;
+  }
+}
+
+/**
+ * Legacy synthetic sound effects remain intentionally silent.
+ */
+export function playSanctuaryTone(
+  _kind: 'chime' | 'card' | 'wood' | 'crystal' | 'bell',
+  _enabled: boolean
+): void {
+  // Intentionally silent
+}
+
+/**
+ * Speaks text aloud in 100% native pronunciation for the active language using
+ * server-side Gemini 3.8 Flash Lite TTS routed through the parallel Dry/Wet
+ * Mystic Chamber Web Audio graph (zero browser WASM freeze, zero Thai gibberish).
+ *
+ * - Dry Path (1.0) + Wet Mystic Chamber Path (Wizard ramps to 0.20 over 0.1s; Woman/Man 0).
+ * - 432Hz/648Hz sacred singing-bowl chime + 0.65s lead-in for Wizard & Sacred Traditions.
+ * - Smooth Jungle ASMR ducking (to 22% over 0.45s; swells back over 1.1s after 0.35s breath).
+ */
+export function speakText(
+  text: string,
+  lang: Language | 'he' | 'fr' | string,
+  onStart?: () => void,
+  onEnd?: () => void,
+  personaOrOptions?: VoicePersona | SpeakOptions
+): boolean {
+  if (typeof window === 'undefined') {
+    onEnd?.();
+    return false;
+  }
+
+  const opts: SpeakOptions =
+    typeof personaOrOptions === 'string'
+      ? { persona: personaOrOptions }
+      : personaOrOptions || {};
+
+  const persona = opts.persona || activePersona;
+  const shouldPlayBowlChime = persona === 'wizard' || Boolean(opts.playBowlChime);
+  const steadySlow = Boolean(opts.steadySlow);
+  const rawText = resolveEnhancedSpeechText(text.replace(/\s+/g, ' ').trim());
+  const langCode = String(lang || 'en').toLowerCase().slice(0, 2);
+  const resolvedUserName = (opts.userName ?? readOnboardingState().name ?? '').trim();
+  const supportedLang: Language = (
+    ['th', 'ja', 'ko', 'zh', 'vi', 'hi', 'es', 'en'].includes(langCode) ? langCode : 'en'
+  ) as Language;
+  const cleanText = formatPersonalizedSpeech(rawText, resolvedUserName, supportedLang);
+
+  stopSpeaking();
+  const sessionId = ++speakSessionId;
+
+  if (!cleanText) {
+    onEnd?.();
+    return false;
+  }
+
+  // Unlock AudioContext immediately on user gesture
+  ensureMysticChamberGraph();
+  // Smoothly duck Jungle ASMR ambience to 22%
+  jungleAudioEngine.setVoiceDucking(true);
+
+  const controller = new AbortController();
+  activeFetchController = controller;
+
+  let startedNotified = false;
+  const notifyStartOnce = () => {
+    if (startedNotified) return;
+    startedNotified = true;
+    onStart?.();
+  };
+
+  // Start fetching native neural audio IMMEDIATELY in parallel with the 0.65s singing bowl chime
+  // so there is zero perceived wait after the bowl finishes ringing!
+  const neuralPromise = fetchServerNeuralBuffer(
+    cleanText,
+    langCode,
+    persona,
+    steadySlow,
+    controller.signal
+  );
+
+  const launchVoice = () => {
+    if (sessionId !== speakSessionId) return;
+
+    emitSyncState({
+      active: true,
+      text: cleanText,
+      charIndex: 0,
+      progress: 0,
+      persona,
+      engine: 'loading_neural',
+      activeLang: langCode,
+    });
+    notifyStartOnce();
+
+    void neuralPromise.then((outcome) => {
+      if (sessionId !== speakSessionId) return;
+      if (outcome.entry) {
+        playDecodedAudioBufferWithPersona(
+          outcome.entry,
+          Boolean(outcome.cached),
+          persona,
+          cleanText,
+          langCode,
+          sessionId,
+          notifyStartOnce,
+          onEnd
+        );
+      } else {
+        void speakWithSystemSynthesis(
+          cleanText,
+          langCode,
+          persona,
+          sessionId,
+          notifyStartOnce,
+          onEnd,
+          steadySlow,
+          outcome.failureReason
+        );
+      }
+    });
+  };
+
+  if (shouldPlayBowlChime) {
+    playSacredBowlChime();
+    emitSyncState({
+      active: true,
+      text: cleanText,
+      charIndex: 0,
+      progress: 0,
+      persona,
+      engine: 'neural',
+      activeLang: langCode,
+    });
+    notifyStartOnce();
+
+    clearPendingChimeTimer();
+    pendingChimeTimer = window.setTimeout(() => {
+      pendingChimeTimer = null;
+      launchVoice();
+    }, 650);
+    return true;
+  }
+
+  launchVoice();
+  return true;
+}
+
+export function stopSpeaking(): void {
+  speakSessionId += 1;
+  clearPendingChimeTimer();
+  clearFallbackTimer();
+  try {
+    stopNeuralAudio();
+  } catch {
+    // ignore Web Audio stop errors
+  }
+  try {
+    jungleAudioEngine.setVoiceDucking(false);
+  } catch {
+    // ignore audio ducking errors
+  }
+  emitSyncState({
+    active: false,
+    text: '',
+    charIndex: 0,
+    progress: 0,
+    persona: activePersona,
+    engine: currentSyncState.engine === 'idle' ? 'idle' : currentSyncState.engine,
+    activeLang: currentSyncState.activeLang,
+  });
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {
+    // ignore SpeechSynthesis cancel errors
+  }
+}
