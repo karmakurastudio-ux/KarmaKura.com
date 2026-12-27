@@ -13,16 +13,14 @@ import {
   TAROT_DECK_THEMES,
   TarotDeckTheme,
 } from '../lib/tarotDeckManifest';
-import { SacredGeometryFigure } from '../components/BrandVisuals';
 import { TarotDeckCardBack, TarotDeckCardFace } from '../components/TarotDeckCardArtwork';
-import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
-import { CollapsibleInsightSection } from '../components/ProgressiveReadingReveal';
 import { renderTarotShareCard } from '../lib/tarotCardCanvas';
-import tarotBannerDarkImg from '../assets/images/tarot_banner_dark_1797755524331.jpg';
+import tarotBannerDarkImg from '../assets/images/tarot-reading-sanctuary-banner.jpg';
 import type { JourneyTarotData } from '../lib/journeyEngine';
 
 interface DrawnCard {
@@ -104,6 +102,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [shuffleNonce, setShuffleNonce] = useState(0);
+  const [dealNonce, setDealNonce] = useState(0);
   const [setupOverrideOpen, setSetupOverrideOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
@@ -167,6 +166,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
 
     if (nextDrawn.length === spreadSize) {
       setSetupOverrideOpen(false);
+      setDealNonce((n) => n + 1);
       playSanctuaryTone('chime', profile.soundFx);
       const leadCard = nextDrawn[nextDrawn.length - 1]?.card;
       if (leadCard) {
@@ -211,6 +211,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
     setDrawn(nextDrawn);
     setActiveCardIdx(0);
     setSetupOverrideOpen(false);
+    setDealNonce((n) => n + 1);
     setIsSaved(false);
     const leadCard = nextDrawn[0]?.card;
     if (leadCard) {
@@ -581,432 +582,361 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
       </div>
       }
       stageContent={
-        <div className="space-y-6">
-          {/* Interactive Swipe / Click / Keyboard Deck Fan with Smooth Enter/Exit (Scoped Gothic Card-Stage Only) */}
-          <AnimatePresence initial={false}>
-        {!isComplete && (
-          <motion.div
-            key={`deck-${spreadSize}-${shuffleNonce}`}
-            initial={{ opacity: 0, y: 14, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.96 }}
-            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-            className={`space-y-4 transition-colors duration-300 ${
-              isGothicStage
-                ? 'rounded-2xl p-4 sm:p-6 bg-gradient-to-b from-[#140E18] via-[#0D0911] to-[#120C15] border border-[#8A293B]/40 shadow-xl text-[#EAE0D2]'
-                : ''
-            }`}
-            onTouchStart={(e) => {
-              touchStartX.current = e.touches[0].clientX;
-            }}
-            onTouchEnd={(e) => {
-              if (touchStartX.current === null) return;
-              const delta = e.changedTouches[0].clientX - touchStartX.current;
-              touchStartX.current = null;
-              if (Math.abs(delta) > 30) {
-                setFocusedIdx((p) =>
-                  delta < 0 ? (p + 2) % deckOrder.length : (p - 2 + deckOrder.length) % deckOrder.length
-                );
-              }
-            }}
-          >
-            <div
-              className={`flex items-center justify-between text-sm ${
-                isGothicStage ? 'text-[#D6C9BA]' : 'text-stone-600 dark:text-stone-400'
-              }`}
-            >
-              <p className="text-xs font-semibold tracking-wide">
-                {t(lang, {
-                  th: `เลือกไพ่ใบที่ ${drawn.length + 1} / ${spreadSize}`,
-                  ja: `カード ${drawn.length + 1} / ${spreadSize}`,
-                  ko: `카드 ${drawn.length + 1} / ${spreadSize}`,
-                  zh: `第 ${drawn.length + 1} / ${spreadSize} 張牌`,
-                  vi: `Lá bài ${drawn.length + 1} / ${spreadSize}`,
-                  hi: `कार्ड ${drawn.length + 1} / ${spreadSize}`,
-                  es: `Carta ${drawn.length + 1} / ${spreadSize}`,
-                  en: `Draw card ${drawn.length + 1} of ${spreadSize}`,
-                })}
-              </p>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  aria-label="Previous cards"
-                  onClick={() => setFocusedIdx((p) => (p - 1 + deckOrder.length) % deckOrder.length)}
-                  className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
-                    isGothicStage
-                      ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
-                      : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
-                  }`}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next cards"
-                  onClick={() => setFocusedIdx((p) => (p + 1) % deckOrder.length)}
-                  className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
-                    isGothicStage
-                      ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
-                      : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
-                  }`}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+        isStageFocused && activeDrawn ? (
+          <ChamberRevealStage
+            revealKey={`tarot-${dealNonce}-${activeDrawn.card.id}-${activeCardIdx}`}
+            variant="tarot"
+            accentHex={deckTheme === 'gothic' ? '#C73A4E' : '#A855F7'}
+            lang={lang}
+            darkSurface={isGothicStage}
+            eyebrow={
+              <>
+                <span>Arcana {activeDrawn.card.numeral}</span>
+                <span aria-hidden="true"> · </span>
+                <span>
+                  {activeDrawn.reversed
+                    ? t(lang, { th: 'ไพ่หัวกลับ', ja: '逆位置', ko: '역방향', zh: '逆位牌', vi: 'Lá Ngược', hi: 'उल्टा कार्ड', es: 'Carta Invertida', en: 'Reversed' })
+                    : t(lang, { th: 'ไพ่หัวตั้ง', ja: '正位置', ko: '정방향', zh: '正位牌', vi: 'Lá Xuôi', hi: 'सीधा कार्ड', es: 'Carta al Derecho', en: 'Upright' })}
+                </span>
+                <span aria-hidden="true"> · </span>
+                <span>{activeDrawn.card.planet}</span>
+              </>
+            }
+            title={activeDrawn.card.name[lang]}
+            subtitle={
+              activeDrawn.reversed
+                ? activeDrawn.card.reversedKeywords[lang]
+                : activeDrawn.card.uprightKeywords[lang]
+            }
+            narrativeText={`${
+              activeDrawn.reversed
+                ? activeDrawn.card.reversedMeaning[lang]
+                : activeDrawn.card.uprightMeaning[lang]
+            } ${activeDrawn.card.actionHint[lang]}`}
+            onSpeechChange={setIsSpeaking}
+            heroVisual={
+              <div className="w-[200px] sm:w-[235px] lg:w-[255px] rounded-2xl overflow-hidden border border-[#D4AF6A]/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+                <TarotDeckCardFace
+                  deck={deckTheme}
+                  card={activeDrawn.card}
+                  reversed={activeDrawn.reversed}
+                  lang={lang}
+                  positionLabel={spreadSize === 3 ? SPREAD_POSITIONS[activeCardIdx][lang] : undefined}
+                />
               </div>
-            </div>
-
-            <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-4 px-2">
-              {deckOrder.map((cardId, idx) => {
-                const alreadyPicked = drawn.some((d) => d.card.id === cardId);
-                const isFocused = idx === focusedIdx;
-                return (
-                  <motion.button
-                    key={cardId}
-                    type="button"
-                    disabled={alreadyPicked}
-                    initial={{ opacity: 0, y: 18, rotate: -2 }}
-                    animate={{
-                      opacity: alreadyPicked ? 0.22 : 1,
-                      y: alreadyPicked ? 4 : isFocused ? -8 : 0,
-                      scale: alreadyPicked ? 0.93 : isFocused ? 1.03 : 1,
-                      rotate: 0,
-                    }}
-                    whileHover={alreadyPicked ? undefined : { y: -10, scale: 1.04 }}
-                    whileTap={alreadyPicked ? undefined : { scale: 0.95 }}
-                    transition={{
-                      duration: 0.34,
-                      delay: Math.min(idx * 0.015, 0.22),
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                    onClick={() => {
-                      setFocusedIdx(idx);
-                      pickCardByDeckIndex(idx);
-                    }}
-                    className={`relative shrink-0 w-24 sm:w-28 aspect-[2/3] rounded-xl overflow-hidden transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                      alreadyPicked
-                        ? 'cursor-default'
-                        : isFocused
-                          ? deckTheme === 'gothic'
-                            ? 'ring-2 ring-[#C73A4E] shadow-lg shadow-[#C73A4E]/20'
-                            : deckTheme === 'cute'
-                              ? 'ring-2 ring-[#E39BB9] shadow-lg'
-                              : 'ring-2 ring-[#C6A052] shadow-lg'
-                          : 'shadow-sm'
-                    }`}
-                  >
-                    <TarotDeckCardBack deck={deckTheme} slotNumber={idx + 1} compact />
-                  </motion.button>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Revealed Reading Stage with 3D Card-Turn & Reading Panel Enter/Exit */}
-      <AnimatePresence initial={false}>
-        {drawn.length > 0 && activeDrawn && (
-          <motion.div
-            key={`reading-stage-${spreadSize}-${shuffleNonce}`}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -14, scale: 0.985 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start min-w-0 min-h-0"
-          >
-            {/* Left: Card Visual Showcase with 3D Flip Reveal & Scoped Gothic Stage Framing */}
-            <div
-              className={`${
-                spreadSize === 3 ? 'lg:col-span-6' : 'lg:col-span-4'
-              } space-y-4 min-w-0 min-h-0 perspective-1200 transition-colors duration-300 ${
-                isGothicStage
-                  ? 'rounded-2xl p-4 sm:p-5 bg-gradient-to-b from-[#140E18] via-[#0D0911] to-[#120C15] border border-[#8A293B]/45 shadow-xl'
-                  : ''
-              }`}
-            >
-              <div
-                className={`grid gap-4 ${
-                  spreadSize === 3
-                    ? 'grid-cols-1 sm:grid-cols-3 max-w-sm sm:max-w-none mx-auto lg:max-w-none'
-                    : 'grid-cols-1 max-w-xs mx-auto lg:mx-0'
-                }`}
-              >
-                <AnimatePresence mode="popLayout">
-                  {Array.from({ length: spreadSize }).map((_, idx) => {
-                    const item = drawn[idx];
-                    if (!item) {
-                      return (
-                        <TarotCardBackSlot
-                          key={`undrawn-slot-${spreadSize}-${idx}`}
-                          deck={deckTheme}
-                          slotNumber={idx + 1}
-                          positionLabel={spreadSize === 3 ? SPREAD_POSITIONS[idx][lang] : undefined}
-                          tapHint={t(lang, {
-                            th: 'แตะเพื่อเปิดไพ่ใบนี้',
-                            ja: 'タップして引く',
-                            ko: '탭하여 카드 뽑기',
-                            zh: '輕點翻開此牌',
-                            vi: 'Chạm để mở lá bài',
-                            hi: 'कार्ड खोलने हेतु टैप करें',
-                            es: 'Toca para revelar',
-                            en: 'Tap to draw card',
-                          })}
-                          onDrawSlot={() => {
-                            const nextAvailableIdx = deckOrder.findIndex(
-                              (id) => !drawn.some((d) => d.card.id === id)
-                            );
-                            if (nextAvailableIdx >= 0) pickCardByDeckIndex(nextAvailableIdx);
-                          }}
-                        />
-                      );
-                    }
-
+            }
+            dockedVisual={
+              <div className="w-[74px] sm:w-[86px] lg:w-[196px] xl:w-[216px] rounded-xl overflow-hidden border border-[#D4AF6A]/55 shadow-lg">
+                <TarotDeckCardFace
+                  deck={deckTheme}
+                  card={activeDrawn.card}
+                  reversed={activeDrawn.reversed}
+                  lang={lang}
+                  positionLabel={spreadSize === 3 ? SPREAD_POSITIONS[activeCardIdx][lang] : undefined}
+                />
+              </div>
+            }
+            dockedExtra={
+              spreadSize === 3 ? (
+                <div className="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                  {drawn.map((item, idx) => {
                     const selected = idx === activeCardIdx;
                     return (
-                      <motion.button
+                      <button
                         key={item.card.id}
-                        layout
                         type="button"
-                        initial={{ opacity: 0, y: 26, rotateY: -86, scale: 0.88 }}
-                        animate={{
-                          opacity: selected ? 1 : 0.84,
-                          y: 0,
-                          rotateY: 0,
-                          scale: selected ? 1.015 : 0.985,
-                        }}
-                        exit={{ opacity: 0, y: -18, rotateY: 72, scale: 0.9 }}
-                        whileHover={{ y: -4, opacity: 1 }}
-                        whileTap={{ scale: 0.97 }}
-                        transition={{
-                          duration: 0.52,
-                          delay: idx * 0.08,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
                         onClick={() => {
                           if (idx !== activeCardIdx) {
                             stopSpeaking();
                             setActiveCardIdx(idx);
+                            setDealNonce((n) => n + 1);
                           }
                         }}
-                        style={{ transformStyle: 'preserve-3d' }}
-                        className={`group relative text-left rounded-xl overflow-hidden border transition-shadow duration-200 ${
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors min-h-[34px] ${
                           selected
-                            ? deckTheme === 'gothic'
-                              ? 'border-[#C73A4E] ring-1 ring-[#C73A4E]/55 shadow-lg shadow-[#C73A4E]/20'
-                              : deckTheme === 'cute'
-                                ? 'border-[#E198B8] ring-1 ring-[#E198B8]/50 shadow-lg'
-                                : 'border-[#1E3A8A] dark:border-[#C6A052] ring-1 ring-[#1E3A8A]/40 dark:ring-[#C6A052]/50 shadow-lg'
-                            : deckTheme === 'gothic'
-                              ? 'border-[#6A2433]/50 hover:shadow-md'
-                              : 'border-stone-200 dark:border-stone-800 hover:shadow-md'
+                            ? 'bg-[#A855F7]/22 border-[#A855F7] text-[#581C87] dark:text-[#E9D5FF]'
+                            : 'border-black/12 dark:border-white/15 opacity-75 hover:opacity-100'
                         }`}
                       >
-                        <TarotDeckCardFace
-                          deck={deckTheme}
-                          card={item.card}
-                          reversed={item.reversed}
-                          lang={lang}
-                          positionLabel={spreadSize === 3 ? SPREAD_POSITIONS[idx][lang] : undefined}
-                        />
-                        {/* Soft ethereal light sweep as the card reveals */}
-                        <motion.div
-                          aria-hidden="true"
-                          initial={{ opacity: 0.65, x: '-110%' }}
-                          animate={{ opacity: 0, x: '120%' }}
-                          transition={{ duration: 0.85, delay: 0.14 + idx * 0.08, ease: 'easeOut' }}
-                          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent ${
-                            deckTheme === 'gothic'
-                              ? 'via-[#C73A4E]/35'
-                              : deckTheme === 'cute'
-                                ? 'via-white/60'
-                                : 'via-[#E5C878]/45'
-                          } to-transparent -skew-x-12`}
-                        />
+                        {idx + 1}. {SPREAD_POSITIONS[idx][lang].split('·')[0].trim()}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : undefined
+            }
+            footerActions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => reshuffle()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-black/12 dark:border-white/15 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  <span>{copy.reset}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold transition-colors ${
+                    isSaved
+                      ? 'bg-[#64A99A]/20 border-[#64A99A] text-[#14532D] dark:text-[#9BE3D3]'
+                      : 'border-black/12 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/8'
+                  }`}
+                >
+                  <span>{isSaved ? copy.saved : copy.saveReading}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={shareCardBusy}
+                  onClick={() => void handleOpenTarotShareCard()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-[#B88A3B]/45 text-xs font-bold text-[#7A5413] dark:text-[#E8C97E] hover:bg-[#D4AF6A]/12 transition-colors disabled:opacity-50"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{shareCardBusy ? '...' : '9:16'}</span>
+                </button>
+              </>
+            }
+            drawerTitle={`${activeDrawn.card.name[lang]} · ${copy.yourHint}`}
+            drawerContent={
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/8 dark:border-white/10 space-y-1.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#8A6D3B] dark:text-[#E8C574]">
+                    {copy.yourHint}
+                  </div>
+                  <p className="text-sm leading-relaxed">{activeDrawn.card.actionHint[lang]}</p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/8 dark:border-white/10 space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#8A6D3B] dark:text-[#E8C574]">
+                    {copy.luckyNumbers}
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 font-mono-tabular text-lg font-bold text-[#1E3A8A] dark:text-[#E5C878]">
+                      {luckySeedNumbers.map((n, i) => (
+                        <span key={`${n}-${i}`}>{n}</span>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSeedLottery(luckySeedNumbers)}
+                      className="inline-flex items-center gap-1 text-xs font-bold underline underline-offset-4"
+                    >
+                      <span>{copy.tryInLottery}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {isDeepUnlocked && (
+                  <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
+                    <div className="text-xs font-bold text-[#1E3A8A] dark:text-[#E5C878]">
+                      {copy.deepInsightUnlocked}
+                    </div>
+                    <p className="text-sm leading-relaxed">{activeDrawn.card.deepLayer[lang]}</p>
+                    <p className="text-sm leading-relaxed pt-1">
+                      {buildDeepDobSynthesis(profile.dob, lang, activeDrawn.card.name[lang])}
+                    </p>
+                  </div>
+                )}
+
+                <ReadingActionsBar
+                  lang={lang}
+                  isSpeaking={isSpeaking}
+                  isSaved={isSaved}
+                  isDeepUnlocked={isDeepUnlocked}
+                  deepPasses={profile.deepPasses}
+                  onToggleSpeak={handleToggleSpeak}
+                  onSave={handleSave}
+                  onUnlockDeep={handleUnlockDeep}
+                  onOpenPasses={onOpenPasses}
+                />
+
+                <ArchetypeLensBox
+                  moduleId="tarot"
+                  lang={lang}
+                  readingTitle={`${activeDrawn.card.name[lang]}${activeDrawn.reversed ? ' (R)' : ''}`}
+                  readingSummary={
+                    activeDrawn.reversed
+                      ? activeDrawn.card.reversedMeaning[lang]
+                      : activeDrawn.card.uprightMeaning[lang]
+                  }
+                  readingHighlight={activeDrawn.card.name[lang]}
+                  numbers={luckySeedNumbers}
+                />
+              </div>
+            }
+          />
+        ) : (
+        <div className="space-y-5">
+          {/* Interactive Swipe / Click / Keyboard Deck Fan */}
+          <AnimatePresence initial={false}>
+            {!isComplete && (
+              <motion.div
+                key={`deck-${spreadSize}-${shuffleNonce}`}
+                initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -16, scale: 0.96 }}
+                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                className={`space-y-4 transition-colors duration-300 ${
+                  isGothicStage
+                    ? 'rounded-2xl p-4 sm:p-6 bg-gradient-to-b from-[#140E18] via-[#0D0911] to-[#120C15] border border-[#8A293B]/40 shadow-xl text-[#EAE0D2]'
+                    : ''
+                }`}
+                onTouchStart={(e) => {
+                  touchStartX.current = e.touches[0].clientX;
+                }}
+                onTouchEnd={(e) => {
+                  if (touchStartX.current === null) return;
+                  const delta = e.changedTouches[0].clientX - touchStartX.current;
+                  touchStartX.current = null;
+                  if (Math.abs(delta) > 30) {
+                    setFocusedIdx((p) =>
+                      delta < 0 ? (p + 2) % deckOrder.length : (p - 2 + deckOrder.length) % deckOrder.length
+                    );
+                  }
+                }}
+              >
+                <div
+                  className={`flex items-center justify-between text-sm ${
+                    isGothicStage ? 'text-[#D6C9BA]' : 'text-stone-600 dark:text-stone-400'
+                  }`}
+                >
+                  <p className="text-xs font-semibold tracking-wide">
+                    {t(lang, {
+                      th: `เลือกไพ่ใบที่ ${drawn.length + 1} / ${spreadSize}`,
+                      ja: `カード ${drawn.length + 1} / ${spreadSize}`,
+                      ko: `카드 ${drawn.length + 1} / ${spreadSize}`,
+                      zh: `第 ${drawn.length + 1} / ${spreadSize} 張牌`,
+                      vi: `Lá bài ${drawn.length + 1} / ${spreadSize}`,
+                      hi: `कार्ड ${drawn.length + 1} / ${spreadSize}`,
+                      es: `Carta ${drawn.length + 1} / ${spreadSize}`,
+                      en: `Draw card ${drawn.length + 1} of ${spreadSize}`,
+                    })}
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Previous cards"
+                      onClick={() => setFocusedIdx((p) => (p - 1 + deckOrder.length) % deckOrder.length)}
+                      className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
+                        isGothicStage
+                          ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
+                          : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next cards"
+                      onClick={() => setFocusedIdx((p) => (p + 1) % deckOrder.length)}
+                      className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
+                        isGothicStage
+                          ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
+                          : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-4 px-2">
+                  {deckOrder.map((cardId, idx) => {
+                    const alreadyPicked = drawn.some((d) => d.card.id === cardId);
+                    const isFocused = idx === focusedIdx;
+                    return (
+                      <motion.button
+                        key={cardId}
+                        type="button"
+                        disabled={alreadyPicked}
+                        initial={{ opacity: 0, y: 18, rotate: -2 }}
+                        animate={{
+                          opacity: alreadyPicked ? 0.22 : 1,
+                          y: alreadyPicked ? 4 : isFocused ? -8 : 0,
+                          scale: alreadyPicked ? 0.93 : isFocused ? 1.03 : 1,
+                          rotate: 0,
+                        }}
+                        whileHover={alreadyPicked ? undefined : { y: -10, scale: 1.04 }}
+                        whileTap={alreadyPicked ? undefined : { scale: 0.95 }}
+                        transition={{
+                          duration: 0.34,
+                          delay: Math.min(idx * 0.015, 0.22),
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        onClick={() => {
+                          setFocusedIdx(idx);
+                          pickCardByDeckIndex(idx);
+                        }}
+                        className={`relative shrink-0 w-24 sm:w-28 aspect-[2/3] rounded-xl overflow-hidden transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                          alreadyPicked
+                            ? 'cursor-default'
+                            : isFocused
+                              ? deckTheme === 'gothic'
+                                ? 'ring-2 ring-[#C73A4E] shadow-lg shadow-[#C73A4E]/20'
+                                : deckTheme === 'cute'
+                                  ? 'ring-2 ring-[#E39BB9] shadow-lg'
+                                  : 'ring-2 ring-[#C6A052] shadow-lg'
+                              : 'shadow-sm'
+                        }`}
+                      >
+                        <TarotDeckCardBack deck={deckTheme} slotNumber={idx + 1} compact />
                       </motion.button>
                     );
                   })}
-                </AnimatePresence>
-              </div>
-            </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-            {/* Right: Editorial Written Interpretation & Voice Talk-Back with Cross-Fade */}
-            <div
-              data-reading-anchor="true"
-              className={`${
-                spreadSize === 3 ? 'lg:col-span-6' : 'lg:col-span-8'
-              } min-w-0 min-h-0 p-6 sm:p-8 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 overflow-hidden`}
-            >
-              <AnimatePresence initial={false}>
-                <motion.div
-                  key={`${activeDrawn.card.id}-${activeDrawn.reversed}-${activeCardIdx}`}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-6"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <div className="text-xs text-stone-500 dark:text-stone-400">
-                        <span>Arcana {activeDrawn.card.numeral}</span>
-                        <span aria-hidden="true"> · </span>
-                        <span>
-                          {activeDrawn.reversed
-                            ? t(lang, { th: 'ไพ่หัวกลับ', ja: '逆位置', ko: '역방향', zh: '逆位牌', vi: 'Lá Ngược', hi: 'उल्टा कार्ड', es: 'Carta Invertida', en: 'Reversed' })
-                            : t(lang, { th: 'ไพ่หัวตั้ง', ja: '正位置', ko: '정방향', zh: '正位牌', vi: 'Lá Xuôi', hi: 'सीधा कार्ड', es: 'Carta al Derecho', en: 'Upright' })}
-                        </span>
-                        <span aria-hidden="true"> · </span>
-                        <span>{activeDrawn.card.planet}</span>
-                      </div>
-                      <h2 className="text-2xl sm:text-3xl font-display font-semibold text-stone-900 dark:text-stone-50">
-                        {activeDrawn.card.name[lang]}
-                      </h2>
-                      <p className="text-sm text-[#1E3A8A] dark:text-[#E5C878]">
-                        {activeDrawn.reversed
-                          ? activeDrawn.card.reversedKeywords[lang]
-                          : activeDrawn.card.uprightKeywords[lang]}
-                      </p>
-                    </div>
-                    <SacredGeometryFigure
-                      variant={activeDrawn.card.element}
-                      className="w-12 h-12 text-[#1E3A8A] dark:text-[#C6A052] shrink-0"
+          {/* Mid-spread progress preview when picking 3 cards one by one */}
+          {drawn.length > 0 && !isComplete && (
+            <div className="grid grid-cols-3 gap-3 max-w-lg mx-auto">
+              {Array.from({ length: spreadSize }).map((_, idx) => {
+                const item = drawn[idx];
+                if (!item) {
+                  return (
+                    <TarotCardBackSlot
+                      key={`undrawn-slot-${spreadSize}-${idx}`}
+                      deck={deckTheme}
+                      slotNumber={idx + 1}
+                      positionLabel={SPREAD_POSITIONS[idx][lang]}
+                      tapHint={t(lang, {
+                        th: 'แตะเพื่อเปิดไพ่ใบนี้',
+                        ja: 'タップして引く',
+                        ko: '탭하여 카드 뽑기',
+                        zh: '輕點翻開此牌',
+                        vi: 'Chạm để mở lá bài',
+                        hi: 'कार्ड खोलने हेतु टैप करें',
+                        es: 'Toca para revelar',
+                        en: 'Tap to draw',
+                      })}
+                      onDrawSlot={() => {
+                        const nextAvailableIdx = deckOrder.findIndex(
+                          (id) => !drawn.some((d) => d.card.id === id)
+                        );
+                        if (nextAvailableIdx >= 0) pickCardByDeckIndex(nextAvailableIdx);
+                      }}
                     />
-                  </div>
-
-                  <div className="space-y-4 text-base leading-relaxed text-stone-700 dark:text-stone-300 max-w-prose">
-                    <TypewriterText
-                      key={`${activeDrawn.card.id}-${activeDrawn.reversed}-${lang}`}
-                      text={
-                        activeDrawn.reversed
-                          ? activeDrawn.card.reversedMeaning[lang]
-                          : activeDrawn.card.uprightMeaning[lang]
-                      }
+                  );
+                }
+                return (
+                  <div key={item.card.id} className="rounded-xl overflow-hidden border border-[#D4AF6A]/45">
+                    <TarotDeckCardFace
+                      deck={deckTheme}
+                      card={item.card}
+                      reversed={item.reversed}
                       lang={lang}
+                      positionLabel={SPREAD_POSITIONS[idx][lang]}
                     />
                   </div>
-
-                  {/* Key Action Hint & Connected Lucky Digits — Progressive Reveal on Mobile */}
-                  <CollapsibleInsightSection
-                    lang={lang}
-                    title={`${copy.yourHint} · ${copy.luckyNumbers}`}
-                    preview={activeDrawn.card.actionHint[lang]}
-                    className="pt-2"
-                  >
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-3 md:pt-5 md:border-t border-stone-200 dark:border-stone-800">
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-medium text-stone-500 dark:text-stone-400">
-                          {copy.yourHint}
-                        </div>
-                        <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200">
-                          {activeDrawn.card.actionHint[lang]}
-                        </p>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-stone-500 dark:text-stone-400">
-                          {copy.luckyNumbers}
-                        </div>
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 font-mono-tabular text-lg font-semibold text-[#1E3A8A] dark:text-[#E5C878]">
-                            {luckySeedNumbers.map((n, i) => (
-                              <span key={`${n}-${i}`}>{n}</span>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onSeedLottery(luckySeedNumbers)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 dark:text-stone-300 hover:text-[#1E3A8A] dark:hover:text-[#E5C878] underline underline-offset-4 whitespace-nowrap"
-                          >
-                            <span>{copy.tryInLottery}</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </CollapsibleInsightSection>
-
-                  {/* Optional Deep Tailored DOB Layer */}
-                  <AnimatePresence initial={false}>
-                    {isDeepUnlocked && (
-                      <motion.div
-                        key="tarot-deep-layer"
-                        initial={{ opacity: 0, height: 0, y: 8 }}
-                        animate={{ opacity: 1, height: 'auto', y: 0 }}
-                        exit={{ opacity: 0, height: 0, y: -6 }}
-                        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="p-5 rounded-lg bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
-                          <div className="text-xs font-medium text-[#1E3A8A] dark:text-[#E5C878]">
-                            {copy.deepInsightUnlocked}
-                          </div>
-                          <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-                            {activeDrawn.card.deepLayer[lang]}
-                          </p>
-                          <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300 pt-1">
-                            {buildDeepDobSynthesis(profile.dob, lang, activeDrawn.card.name[lang])}
-                          </p>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <div className="space-y-3">
-                    <ReadingActionsBar
-                      lang={lang}
-                      isSpeaking={isSpeaking}
-                      isSaved={isSaved}
-                      isDeepUnlocked={isDeepUnlocked}
-                      deepPasses={profile.deepPasses}
-                      onToggleSpeak={handleToggleSpeak}
-                      onSave={handleSave}
-                      onUnlockDeep={handleUnlockDeep}
-                      onOpenPasses={onOpenPasses}
-                    />
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={shareCardBusy}
-                        onClick={() => void handleOpenTarotShareCard()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-[#B88A3B]/40 text-[#7A5413] dark:text-[#E8C97E] hover:bg-[#D4AF6A]/12 transition-colors min-h-[38px] disabled:opacity-50"
-                      >
-                        <Share2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {shareCardBusy
-                            ? '...'
-                            : t(lang, {
-                                th: 'สร้างการ์ดแชร์ 9:16',
-                                ja: '9:16 シェアカード',
-                                ko: '9:16 공유 카드',
-                                zh: '生成 9:16 分享卡',
-                                vi: 'Thẻ Chia Sẻ 9:16',
-                                hi: '9:16 शेयर कार्ड',
-                                es: 'Tarjeta 9:16',
-                                en: 'Share 9:16 Card',
-                              })}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <ArchetypeLensBox
-                    moduleId="tarot"
-                    lang={lang}
-                    readingTitle={`${activeDrawn.card.name[lang]}${activeDrawn.reversed ? ' (R)' : ''}`}
-                    readingSummary={
-                      activeDrawn.reversed
-                        ? activeDrawn.card.reversedMeaning[lang]
-                        : activeDrawn.card.uprightMeaning[lang]
-                    }
-                    readingHighlight={activeDrawn.card.name[lang]}
-                    numbers={luckySeedNumbers}
-                  />
-                </motion.div>
-              </AnimatePresence>
+                );
+              })}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
         </div>
+        )
       }
     />
 

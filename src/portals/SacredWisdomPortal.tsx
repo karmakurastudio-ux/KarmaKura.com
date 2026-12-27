@@ -34,8 +34,9 @@ import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { TraditionGuideSilhouette } from '../components/TraditionGuideSilhouette';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import type { JourneyWisdomData } from '../lib/journeyEngine';
-import sacredTempleHallImg from '../assets/images/mystic_sacred_temple_hall_1797539966626.jpg';
+import sacredTempleHallImg from '../assets/images/sacred-wisdom-temple-hall.jpg';
 
 interface SacredWisdomPortalProps {
   lang: Language;
@@ -44,6 +45,9 @@ interface SacredWisdomPortalProps {
   onChangeTradition: (next: SacredTraditionId) => void;
   onSaveReading: (reading: Omit<SavedReading, 'id' | 'createdAt'>) => void;
   onJourneyCapture?: (data: JourneyWisdomData) => void;
+  cloudStreak?: { count: number; lastDate: string } | null;
+  cloudBookmarks?: string[] | null;
+  onSyncWisdomState?: (streak: { count: number; lastDate: string }, bookmarks: string[]) => void;
 }
 
 const STORAGE_STREAK_KEY = 'karmakura_sacred_streak_v1';
@@ -193,6 +197,9 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
   onChangeTradition,
   onSaveReading,
   onJourneyCapture,
+  cloudStreak,
+  cloudBookmarks,
+  onSyncWisdomState,
 }) => {
   const rtlMode = isRtlLanguage(lang);
   const autoDir = getLanguageDirection(lang);
@@ -204,6 +211,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
   const [copiedQuote, setCopiedQuote] = useState(false);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [setupOverrideOpen, setSetupOverrideOpen] = useState(false);
+  const [revealNonce, setRevealNonce] = useState(0);
 
   // Story Card Generator modal state
   const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
@@ -259,16 +267,41 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
     }
   }, [bookmarks]);
 
+  // Merge cloud streak & bookmarks when signed-in data arrives (never bounces back)
+  useEffect(() => {
+    if (!cloudStreak) return;
+    setStreak((prev) => {
+      const cloudNewer = cloudStreak.lastDate > prev.lastDate;
+      const cloudHigher = cloudStreak.lastDate === prev.lastDate && cloudStreak.count > prev.count;
+      const localEmpty = !prev.lastDate && cloudStreak.count > 0;
+      if (cloudNewer || cloudHigher || localEmpty) {
+        return { count: cloudStreak.count, lastDate: cloudStreak.lastDate };
+      }
+      return prev;
+    });
+  }, [cloudStreak]);
+
+  useEffect(() => {
+    if (!cloudBookmarks || cloudBookmarks.length === 0) return;
+    setBookmarks((prev) => {
+      const merged = Array.from(new Set([...prev, ...cloudBookmarks])).slice(0, 40);
+      if (merged.length === prev.length && merged.every((id, i) => id === prev[i])) {
+        return prev;
+      }
+      return merged;
+    });
+  }, [cloudBookmarks]);
+
   const tx = (en: string, th: string, he: string) =>
     pickSacredText({ en, th, he }, lang, rtlMode);
 
   const advanceDailyStreak = () => {
+    if (streak.lastDate === todayStr) return;
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    setStreak((prev) => {
-      if (prev.lastDate === todayStr) return prev;
-      const nextCount = prev.lastDate === yesterday ? prev.count + 1 : 1;
-      return { count: nextCount, lastDate: todayStr };
-    });
+    const nextCount = streak.lastDate === yesterday ? streak.count + 1 : 1;
+    const next = { count: nextCount, lastDate: todayStr };
+    setStreak(next);
+    onSyncWisdomState?.(next, bookmarks);
   };
 
   const reportWisdomToJourney = (verse: SacredVerseEntry, tradId: SacredTraditionId) => {
@@ -304,6 +337,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
     window.setTimeout(() => {
       setRitualPhase('revealed');
       setSetupOverrideOpen(false);
+      setRevealNonce((n) => n + 1);
       advanceDailyStreak();
       reportWisdomToJourney(activeVerse, activeTradition);
     }, 620);
@@ -314,6 +348,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
     setFocus(dailyVerse.focus);
     setRitualPhase('revealed');
     setSetupOverrideOpen(false);
+    setRevealNonce((n) => n + 1);
     setPracticeCompleted(false);
     setSavedToJournal(false);
     advanceDailyStreak();
@@ -321,9 +356,11 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
   };
 
   const handleToggleBookmark = (verseId: string) => {
-    setBookmarks((prev) =>
-      prev.includes(verseId) ? prev.filter((id) => id !== verseId) : [verseId, ...prev]
-    );
+    const next = bookmarks.includes(verseId)
+      ? bookmarks.filter((id) => id !== verseId)
+      : [verseId, ...bookmarks].slice(0, 40);
+    setBookmarks(next);
+    onSyncWisdomState?.(streak, next);
   };
 
   const handleSaveToJournal = () => {
@@ -700,7 +737,205 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
           </>
         }
         stageContent={
-          <div className={`space-y-6 ${isStageFocused ? 'max-w-4xl mx-auto w-full' : ''}`}>
+          isStageFocused && ritualPhase === 'revealed' ? (
+            <ChamberRevealStage
+              revealKey={`wisdom-${activeVerse.id}-${revealNonce}`}
+              variant="wisdom"
+              accentHex={trad.colors.primary || '#D4AF6A'}
+              lang={lang}
+              playBowlChime
+              heroVisual={
+                <div
+                  className="w-full max-w-md rounded-2xl border px-5 py-6 text-center space-y-3 bg-[#FAF6EE] dark:bg-[#141312] shadow-xl"
+                  style={{
+                    borderColor: `${trad.colors.primary}66`,
+                    boxShadow: `0 0 38px ${trad.colors.primary}30`,
+                  }}
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <span style={{ color: trad.colors.primary }}>
+                      <TraditionGeometryEmblem tradition={activeTradition} className="w-7 h-7" />
+                    </span>
+                    <span className="text-xs font-semibold text-stone-600 dark:text-stone-300">
+                      {pickSacredText(trad.title, lang, rtlMode)}
+                    </span>
+                  </div>
+                  {showOriginalScript && activeVerse.originalScript && (
+                    <p
+                      dir={activeVerse.originalScriptDir}
+                      className="text-base sm:text-lg text-stone-700 dark:text-amber-100/90 leading-relaxed"
+                    >
+                      {activeVerse.originalScript}
+                    </p>
+                  )}
+                  <p className="font-display italic text-lg sm:text-2xl font-medium text-stone-900 dark:text-stone-50 leading-snug">
+                    “{pickSacredText(activeVerse.quote, lang, rtlMode)}”
+                  </p>
+                  <div className="text-xs font-semibold text-stone-600 dark:text-stone-400">
+                    — {pickSacredText(activeVerse.citation, lang, rtlMode)}
+                  </div>
+                </div>
+              }
+              dockedVisual={
+                <div
+                  className="w-full max-w-2xl rounded-xl border px-3.5 py-2 flex items-center gap-2.5 bg-[#FBF8F1] dark:bg-[#191714]"
+                  style={{ borderColor: `${trad.colors.primary}45` }}
+                >
+                  <span style={{ color: trad.colors.primary }} className="shrink-0">
+                    <TraditionGeometryEmblem tradition={activeTradition} className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 text-left">
+                    <p className="font-display italic text-xs sm:text-sm font-medium text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">
+                      “{pickSacredText(activeVerse.quote, lang, rtlMode)}”
+                    </p>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {pickSacredText(activeVerse.citation, lang, rtlMode)}
+                    </div>
+                  </div>
+                </div>
+              }
+              eyebrow={`${pickSacredText(trad.title, lang, rtlMode)} · ${pickSacredText(activeVerse.methodName, lang, rtlMode)}`}
+              title={pickSacredText(trad.mentorVoiceLabel, lang, rtlMode)}
+              subtitle={`${pickSacredText(activeVerse.citation, lang, rtlMode)} · ${pickSacredText(activeVerse.sageAttribution, lang, rtlMode)}`}
+              narrativeText={`${pickSacredText(activeVerse.mentorReflection, lang, rtlMode)} ${pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}: ${pickSacredText(activeVerse.dailyPracticeSteps, lang, rtlMode)}`}
+              footerActions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPracticeCompleted(true);
+                      advanceDailyStreak();
+                    }}
+                    style={practiceCompleted ? { backgroundColor: trad.colors.primary } : undefined}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold min-h-[38px] transition-colors ${
+                      practiceCompleted
+                        ? 'text-white'
+                        : 'border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {practiceCompleted
+                        ? tx('Practiced', 'ปฏิบัติแล้ว', 'בוצע')
+                        : tx('Complete Practice', 'บันทึกการปฏิบัติ', 'סמן תרגול')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateStoryCard}
+                    style={{ backgroundColor: trad.colors.primary }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white hover:opacity-95 min-h-[38px] transition-opacity"
+                  >
+                    <Share2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tx('9:16 Card', 'การ์ด 9:16', 'כרטיס 9:16')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBookmark(activeVerse.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 min-h-[38px] transition-colors"
+                  >
+                    {isBookmarked ? (
+                      <BookmarkCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    ) : (
+                      <Bookmark className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{isBookmarked ? tx('Saved', 'คั่นแล้ว', 'נשמר') : tx('Bookmark', 'คั่นไว้', 'שמור')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveToJournal}
+                    disabled={savedToJournal}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-65 min-h-[38px] transition-colors"
+                  >
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>{savedToJournal ? tx('Journaled', 'ลงสมุดแล้ว', 'ביומן') : tx('Journal', 'ลงสมุด', 'ליומן')}</span>
+                  </button>
+                </>
+              }
+              drawerTitle={tx('Scripture, Context & Practice', 'ต้นฉบับ บริบท & แนวปฏิบัติ', 'מקור, הקשר ותרגול יומי')}
+              drawerContent={
+                <div className="space-y-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowOriginalScript((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 min-h-[38px]"
+                    >
+                      <Languages className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {showOriginalScript
+                          ? tx(`Hide ${activeVerse.originalScriptLabel}`, 'ซ่อนอักษรต้นฉบับ', `הסתר מקור`)
+                          : tx(`Show ${activeVerse.originalScriptLabel}`, 'แสดงอักษรต้นฉบับ', `הצג מקור`)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyQuote()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 min-h-[38px]"
+                    >
+                      <Copy className="w-3.5 h-3.5 shrink-0" />
+                      <span>{copiedQuote ? tx('Copied', 'คัดลอกแล้ว', 'הועתק') : tx('Copy', 'คัดลอก', 'העתק')}</span>
+                    </button>
+                  </div>
+
+                  {showOriginalScript && (
+                    <div
+                      dir={activeVerse.originalScriptDir}
+                      className="py-3.5 px-4 rounded-2xl bg-stone-100/75 dark:bg-[#1E1B18] space-y-1.5 text-center"
+                    >
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {activeVerse.originalScriptLabel}
+                      </div>
+                      <p className="text-lg sm:text-xl leading-relaxed text-stone-900 dark:text-amber-100/95">
+                        {activeVerse.originalScript}
+                      </p>
+                      <p dir="ltr" className="text-xs italic text-stone-500 dark:text-stone-400">
+                        {activeVerse.transliteration}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="p-4 rounded-2xl bg-stone-100/70 dark:bg-[#1C1A17] border border-stone-200 dark:border-stone-800 space-y-1.5">
+                    <div className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                      {tx('Historical & Scriptural Context', 'บริบททางประวัติศาสตร์และคัมภีร์', 'הקשר היסטורי ופרשני')}
+                    </div>
+                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                      {pickSacredText(activeVerse.scripturalContext, lang, rtlMode)}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-[#F4F0E7]/75 dark:bg-[#1C1A17] space-y-2.5">
+                    <div className="text-xs text-stone-500 dark:text-stone-400">
+                      {tx('One Simple Daily Practice', 'แนวทางปฏิบัติเรียบง่ายประจำวัน', 'תרגול יומי פשוט')}
+                    </div>
+                    <h4 className="text-base font-display font-semibold text-stone-900 dark:text-stone-50">
+                      {pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}
+                    </h4>
+                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                      {pickSacredText(activeVerse.dailyPracticeSteps, lang, rtlMode)}
+                    </p>
+                  </div>
+
+                  <ArchetypeLensBox
+                    moduleId="wisdom"
+                    lang={lang}
+                    readingTitle={`${pickSacredText(trad.title, lang, rtlMode)} · ${pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}`}
+                    readingSummary={`${pickSacredText(activeVerse.quote, lang, rtlMode)} ${pickSacredText(activeVerse.mentorReflection, lang, rtlMode)}`}
+                    readingHighlight={pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}
+                  />
+
+                  <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+                    {tx(
+                      'Boundary Note: Classical scripture citations and contemplative reflections are offered for personal inspiration—not formal religious rulings or sacraments.',
+                      'หมายเหตุด้วยความเคารพ: ข้อธรรมและคัมภีร์คลาสสิกจัดทำขึ้นเพื่อการใคร่ครวญและดูแลใจส่วนบุคคล มิใช่คำวินิจฉัยทางศาสนา',
+                      'הערת כבוד: מדור המסורות מציע פסוקים מאומתים והתבוננות אישית להשראה יומיומית ואינו מהווה פסיקה דתית.'
+                    )}
+                  </p>
+                </div>
+              }
+            />
+          ) : (
+          <div className="space-y-6">
             {/* STEP 2 & 3 — Sacred Draw Ritual Stage -> Illuminated Reading Card */}
             <section
               data-reading-anchor="true"
@@ -1029,6 +1264,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
         </p>
       </footer>
           </div>
+          )
         }
       />
 

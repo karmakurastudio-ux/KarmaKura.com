@@ -6,6 +6,7 @@ import { resolveEnhancedSpeechText } from './inHouseReadingEngine';
 export type VoicePersona = 'woman' | 'man' | 'wizard';
 export type VoiceSpeed = 'slow' | 'natural' | 'brisk';
 export type VoiceEngineMode = 'idle' | 'loading_neural' | 'neural' | 'system';
+export type VoiceEnginePreference = 'browser_first' | 'neural_first';
 
 export const VOICE_SPEED_MULTIPLIER: Record<VoiceSpeed, number> = {
   slow: 0.85,
@@ -49,6 +50,7 @@ export function formatPersonalizedSpeech(
 
 const STORAGE_PERSONA_KEY = 'karmakura_voice_persona_v1';
 const STORAGE_SPEED_KEY = 'karmakura_voice_speed_v1';
+const STORAGE_ENGINE_PREF_KEY = 'karmakura_voice_engine_pref_v1';
 
 const LANG_TO_BCP47: Record<string, string> = {
   th: 'th-TH',
@@ -98,10 +100,12 @@ export interface SpeechSyncState {
 type SyncListener = (state: SpeechSyncState) => void;
 type PersonaListener = (persona: VoicePersona) => void;
 type SpeedListener = (speed: VoiceSpeed) => void;
+type EnginePrefListener = (pref: VoiceEnginePreference) => void;
 
 const syncListeners = new Set<SyncListener>();
 const personaListeners = new Set<PersonaListener>();
 const speedListeners = new Set<SpeedListener>();
+const enginePrefListeners = new Set<EnginePrefListener>();
 
 function loadInitialPersona(): VoicePersona {
   if (typeof window === 'undefined') return 'woman';
@@ -125,8 +129,20 @@ function loadInitialSpeed(): VoiceSpeed {
   return 'natural';
 }
 
+function loadInitialEnginePreference(): VoiceEnginePreference {
+  if (typeof window === 'undefined') return 'browser_first';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_ENGINE_PREF_KEY);
+    if (saved === 'browser_first' || saved === 'neural_first') return saved;
+  } catch {
+    // ignore
+  }
+  return 'browser_first';
+}
+
 let activePersona: VoicePersona = loadInitialPersona();
 let activeSpeed: VoiceSpeed = loadInitialSpeed();
+let activeEnginePreference: VoiceEnginePreference = loadInitialEnginePreference();
 
 let currentSyncState: SpeechSyncState = {
   active: false,
@@ -144,6 +160,31 @@ let activeAudioCtx: AudioContext | null = null;
 let activeBufferSource: AudioBufferSourceNode | null = null;
 let activeFetchController: AbortController | null = null;
 let speakSessionId = 0;
+let userAudioUnlocked = false;
+let audioUnlockListenersBound = false;
+
+export function markUserAudioUnlocked(): void {
+  userAudioUnlocked = true;
+}
+
+export function hasUserUnlockedAudio(): boolean {
+  return userAudioUnlocked;
+}
+
+export function bindGlobalAudioUnlockListener(): void {
+  if (typeof window === 'undefined' || audioUnlockListenersBound) return;
+  audioUnlockListenersBound = true;
+  const unlock = () => {
+    userAudioUnlocked = true;
+  };
+  window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+  window.addEventListener('keydown', unlock, { passive: true, capture: true });
+  window.addEventListener('touchstart', unlock, { passive: true, capture: true });
+}
+
+if (typeof window !== 'undefined') {
+  bindGlobalAudioUnlockListener();
+}
 
 interface DecodedNeuralEntry {
   buffer: AudioBuffer;
@@ -247,6 +288,29 @@ export function subscribeVoiceSpeed(listener: SpeedListener): () => void {
   listener(activeSpeed);
   return () => {
     speedListeners.delete(listener);
+  };
+}
+
+export function getVoiceEnginePreference(): VoiceEnginePreference {
+  return activeEnginePreference;
+}
+
+export function setVoiceEnginePreference(next: VoiceEnginePreference): void {
+  if (activeEnginePreference === next) return;
+  activeEnginePreference = next;
+  try {
+    window.localStorage.setItem(STORAGE_ENGINE_PREF_KEY, next);
+  } catch {
+    // ignore
+  }
+  enginePrefListeners.forEach((fn) => fn(next));
+}
+
+export function subscribeVoiceEnginePreference(listener: EnginePrefListener): () => void {
+  enginePrefListeners.add(listener);
+  listener(activeEnginePreference);
+  return () => {
+    enginePrefListeners.delete(listener);
   };
 }
 
@@ -1002,7 +1066,8 @@ export function speakText(
   // Smoothly duck Jungle ASMR ambience to 22%
   jungleAudioEngine.setVoiceDucking(true);
 
-  const controller = new AbortController();
+  const useBrowserFirst = activeEnginePreference === 'browser_first';
+  const controller = useBrowserFirst ? null : new AbortController();
   activeFetchController = controller;
 
   let startedNotified = false;
@@ -1012,18 +1077,33 @@ export function speakText(
     onStart?.();
   };
 
-  // Start fetching native neural audio IMMEDIATELY in parallel with the 0.65s singing bowl chime
-  // so there is zero perceived wait after the bowl finishes ringing!
-  const neuralPromise = fetchServerNeuralBuffer(
-    cleanText,
-    langCode,
-    persona,
-    steadySlow,
-    controller.signal
-  );
+  // Only hit server neural TTS when the user explicitly opts into Neural Voice mode.
+  const neuralPromise = useBrowserFirst || !controller
+    ? null
+    : fetchServerNeuralBuffer(
+        cleanText,
+        langCode,
+        persona,
+        steadySlow,
+        controller.signal
+      );
 
   const launchVoice = () => {
     if (sessionId !== speakSessionId) return;
+
+    if (!neuralPromise) {
+      void speakWithSystemSynthesis(
+        cleanText,
+        langCode,
+        persona,
+        sessionId,
+        notifyStartOnce,
+        onEnd,
+        steadySlow,
+        'instant browser voice mode'
+      );
+      return;
+    }
 
     emitSyncState({
       active: true,
@@ -1072,7 +1152,7 @@ export function speakText(
       charIndex: 0,
       progress: 0,
       persona,
-      engine: 'neural',
+      engine: useBrowserFirst ? 'system' : 'neural',
       activeLang: langCode,
     });
     notifyStartOnce();

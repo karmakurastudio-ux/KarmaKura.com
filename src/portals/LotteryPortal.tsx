@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Dices, Calendar, Moon, Share2, Download, X } from 'lucide-react';
+import { Dices, Calendar, Moon, Share2, Download, X, Check } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Language, SavedReading, UserProfile } from '../types';
 import { t, UI_COPY } from '../lib/i18n';
 import { buildDeepDobSynthesis, computeDobAstrology } from '../lib/astrology';
@@ -9,8 +10,9 @@ import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { renderLotteryTicketCard } from '../lib/lotteryCardCanvas';
-import lotteryBannerDarkImg from '../assets/images/lottery_banner_dark_1797755522075.jpg';
+import lotteryBannerDarkImg from '../assets/images/lucky-lottery-numbers-banner.jpg';
 import type { JourneyLotteryData } from '../lib/journeyEngine';
 
 type LotteryRegion =
@@ -548,6 +550,7 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [isStageFocused, setIsStageFocused] = useState(false);
+  const [revealNonce, setRevealNonce] = useState(0);
   const [ticketShareUrl, setTicketShareUrl] = useState<string | null>(null);
   const prevLangRef = useRef<Language>(lang);
 
@@ -595,6 +598,7 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
       setResult(next);
       setIsRolling(false);
       setIsStageFocused(true);
+      setRevealNonce((n) => n + 1);
       onJourneyCapture?.({
         marketLabel: REGION_META[next.region].label[lang],
         numbers: next.mainNumbers,
@@ -865,11 +869,251 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
         </div>
       }
       stageContent={
+        isStageFocused ? (
+          <ChamberRevealStage
+            revealKey={`lottery-${result.region}-${result.mainNumbers.join('')}-${revealNonce}`}
+            variant="lottery"
+            accentHex="#6366F1"
+            lang={lang}
+            heroVisual={
+              <div className="flex flex-col items-center justify-center gap-4 px-3">
+                <div className="text-xs font-mono-tabular uppercase tracking-[0.18em] text-[#818CF8]">
+                  {REGION_META[result.region].label[lang]}
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                  {result.mainNumbers.map((num, idx) => (
+                    <motion.div
+                      key={`${num}-${idx}-${revealNonce}`}
+                      initial={{ opacity: 0, scale: 0.25, y: 24 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 420,
+                        damping: 22,
+                        delay: idx * 0.11,
+                      }}
+                      className={`font-mono-tabular font-bold flex items-center justify-center shadow-lg ${
+                        isSixDigit
+                          ? 'w-12 h-14 sm:w-14 sm:h-16 rounded-xl text-2xl bg-[#11152B] border border-[#818CF8]/60 text-[#FFF5DD]'
+                          : 'w-13 h-13 sm:w-15 sm:h-15 rounded-full text-xl sm:text-2xl bg-gradient-to-br from-[#6366F1] to-[#3730A3] text-white border border-white/25'
+                      }`}
+                      style={{ boxShadow: '0 0 20px rgba(99,102,241,0.42)' }}
+                    >
+                      {num}
+                    </motion.div>
+                  ))}
+                  {!isSixDigit && (
+                    <motion.div
+                      key={`bonus-${result.bonusNumbers[0]}-${revealNonce}`}
+                      initial={{ opacity: 0, scale: 0.25, y: 24 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 420,
+                        damping: 20,
+                        delay: result.mainNumbers.length * 0.11 + 0.08,
+                      }}
+                      className="w-13 h-13 sm:w-15 sm:h-15 rounded-full font-mono-tabular text-xl sm:text-2xl font-bold flex items-center justify-center bg-gradient-to-br from-[#E8C574] to-[#B88A3B] text-[#0E111D] border border-white/40"
+                      style={{ boxShadow: '0 0 24px rgba(212,175,106,0.55)' }}
+                    >
+                      {result.bonusNumbers[0]}
+                    </motion.div>
+                  )}
+                </div>
+              </div>
+            }
+            dockedVisual={
+              <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[#6366F1]/40 bg-[#6366F1]/10 dark:bg-[#14172E]">
+                {result.mainNumbers.map((num, idx) => (
+                  <span
+                    key={`pill-${num}-${idx}`}
+                    className={`font-mono-tabular text-xs font-bold flex items-center justify-center ${
+                      isSixDigit
+                        ? 'w-7 h-7 rounded-md bg-[#11152B] text-[#FFF4D6] border border-[#818CF8]/45'
+                        : 'w-7 h-7 rounded-full bg-[#4F46E5] text-white'
+                    }`}
+                  >
+                    {num}
+                  </span>
+                ))}
+                {!isSixDigit && (
+                  <>
+                    <span className="text-[11px] font-mono-tabular text-[#818CF8] px-0.5">+</span>
+                    <span className="w-7 h-7 rounded-full font-mono-tabular text-xs font-bold flex items-center justify-center bg-[#D4AF6A] text-[#0E111D]">
+                      {result.bonusNumbers[0]}
+                    </span>
+                  </>
+                )}
+              </div>
+            }
+            eyebrow={`${REGION_META[result.region].emblem} ${REGION_META[result.region].formatNote[lang]}`}
+            title={REGION_META[result.region].label[lang]}
+            subtitle={`Sum ${result.sumTotal} · ${result.oddCount}/${result.evenCount} Odd/Even · Root #${result.numerologyRoot}`}
+            narrativeText={rationale}
+            onSpeechChange={setIsSpeaking}
+            footerActions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => rollNumbers()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#4F46E5] dark:bg-[#D4AF6A] text-white dark:text-[#0E111D] hover:opacity-95 min-h-[38px] transition-opacity"
+                >
+                  <Dices className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t(lang, { th: 'สุ่มใหม่', ja: '再生成', ko: '다시 뽑기', zh: '重新生成', vi: 'Tạo lại', hi: 'पुनः', es: 'Generar', en: 'Roll Again' })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenTicketShare}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border border-[#D4AF6A]/45 bg-[#D4AF6A]/10 text-[#6F511A] dark:text-[#F2D590] hover:bg-[#D4AF6A]/20 min-h-[38px] transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t(lang, { th: 'ตั๋ว 9:16', ja: 'チケット', ko: '티켓', zh: '分享票券', vi: 'Vé 9:16', hi: 'टिकट', es: 'Boleto', en: '9:16 Ticket' })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSaveReading({
+                      portal: 'lottery',
+                      title: REGION_META[result.region].label[lang],
+                      summary: rationale,
+                      numbers: isSixDigit
+                        ? [result.mainNumbers.join(''), result.bonusNumbers[2]]
+                        : [...result.mainNumbers, `+${result.bonusNumbers[0]}`],
+                      isDeep: isDeepUnlocked,
+                    });
+                    setIsSaved(true);
+                  }}
+                  disabled={isSaved}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border min-h-[38px] transition-colors ${
+                    isSaved
+                      ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : 'border-black/12 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] text-[#1D1B18] dark:text-[#F3ECE0] hover:border-[#6366F1]/55'
+                  }`}
+                >
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isSaved ? copy.saved : copy.save}</span>
+                </button>
+              </>
+            }
+            drawerTitle={t(lang, {
+              th: 'สถิติเลข & รายละเอียด',
+              ja: '数字分析・詳細',
+              ko: '번호 분석 · 상세',
+              zh: '號碼分析與詳情',
+              vi: 'Phân Tích & Chi Tiết',
+              hi: 'अंक विश्लेषण व विवरण',
+              es: 'Análisis y Detalles',
+              en: 'Number Breakdown & Synthesis',
+            })}
+            drawerContent={
+              <div className="space-y-5">
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 text-center">
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">Sum</div>
+                    <div className="font-mono-tabular text-lg font-bold text-stone-900 dark:text-stone-50">{result.sumTotal}</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 text-center">
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">Odd / Even</div>
+                    <div className="font-mono-tabular text-lg font-bold text-stone-900 dark:text-stone-50">{result.oddCount}/{result.evenCount}</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 text-center">
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">Root</div>
+                    <div className="font-mono-tabular text-lg font-bold text-[#1E3A8A] dark:text-[#E5C878]">#{result.numerologyRoot}</div>
+                  </div>
+                </div>
+
+                {isSixDigit && (
+                  <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800">
+                    <div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {t(lang, { th: 'หน้า 3 ตัว', ja: '前3桁', ko: '앞 3자리', zh: '前3碼', vi: '3 Đầu', hi: 'प्रथम 3', es: 'Primeras 3', en: 'Front 3' })}
+                      </div>
+                      <div className="font-mono-tabular text-xl font-bold mt-0.5">{result.bonusNumbers[0]}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {t(lang, { th: 'ท้าย 3 ตัว', ja: '下3桁', ko: '뒤 3자리', zh: '後3碼', vi: '3 Cuối', hi: 'अंतिम 3', es: 'Últimas 3', en: 'Back 3' })}
+                      </div>
+                      <div className="font-mono-tabular text-xl font-bold mt-0.5">{result.bonusNumbers[1]}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {t(lang, { th: 'ท้าย 2 ตัว', ja: '下2桁', ko: '뒤 2자리', zh: '後2碼', vi: '2 Cuối', hi: 'अंतिम 2', es: 'Últimas 2', en: 'Last 2' })}
+                      </div>
+                      <div className="font-mono-tabular text-xl font-bold text-[#1E3A8A] dark:text-[#E5C878] mt-0.5">{result.bonusNumbers[2]}</div>
+                    </div>
+                  </div>
+                )}
+
+                {isDeepUnlocked && (
+                  <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
+                    <div className="text-xs font-semibold text-[#1E3A8A] dark:text-[#E5C878]">
+                      {copy.deepInsightUnlocked}
+                    </div>
+                    <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                      {buildDeepDobSynthesis(profile.dob, lang, REGION_META[result.region].label[lang])}
+                    </p>
+                  </div>
+                )}
+
+                <ReadingActionsBar
+                  lang={lang}
+                  isSpeaking={isSpeaking}
+                  isSaved={isSaved}
+                  isDeepUnlocked={isDeepUnlocked}
+                  deepPasses={profile.deepPasses}
+                  onToggleSpeak={() => {
+                    if (isSpeaking) {
+                      stopSpeaking();
+                      setIsSpeaking(false);
+                    } else {
+                      speakText(spokenText, lang, () => setIsSpeaking(true), () => setIsSpeaking(false));
+                    }
+                  }}
+                  onSave={() => {
+                    onSaveReading({
+                      portal: 'lottery',
+                      title: REGION_META[result.region].label[lang],
+                      summary: rationale,
+                      numbers: isSixDigit
+                        ? [result.mainNumbers.join(''), result.bonusNumbers[2]]
+                        : [...result.mainNumbers, `+${result.bonusNumbers[0]}`],
+                      isDeep: isDeepUnlocked,
+                    });
+                    setIsSaved(true);
+                  }}
+                  onUnlockDeep={() => {
+                    if (onConsumeDeepPass()) {
+                      playSanctuaryTone('bell', profile.soundFx);
+                      setIsDeepUnlocked(true);
+                    }
+                  }}
+                  onOpenPasses={onOpenPasses}
+                />
+
+                <ArchetypeLensBox
+                  moduleId="lottery"
+                  lang={lang}
+                  readingTitle={REGION_META[result.region].label[lang]}
+                  readingSummary={rationale}
+                  readingHighlight={isSixDigit ? result.mainNumbers.join('') : result.mainNumbers.join('-')}
+                  numbers={
+                    isSixDigit
+                      ? [result.mainNumbers.join(''), result.bonusNumbers[2]]
+                      : [...result.mainNumbers, `+${result.bonusNumbers[0]}`]
+                  }
+                />
+              </div>
+            }
+          />
+        ) : (
         /* Main Number Showcase Card */
         <div
-          className={`p-6 sm:p-10 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-8 ${
-            isStageFocused ? 'max-w-4xl mx-auto w-full' : ''
-          }`}
+          className="p-6 sm:p-10 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-8"
         >
         <div className="space-y-1">
           <div className="text-xs text-stone-500 dark:text-stone-400">
@@ -1065,6 +1309,7 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
           }
         />
         </div>
+        )
       }
     />
 

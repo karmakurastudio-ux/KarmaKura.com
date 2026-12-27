@@ -77,11 +77,7 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
     <section
       dir={dir}
       data-reading-stage={isCollapsed ? 'focused' : 'setup'}
-      className={`relative flex flex-col min-w-0 transition-all duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isCollapsed
-          ? 'lg:h-[calc(100dvh-96px)] lg:max-h-[calc(100dvh-96px)] lg:overflow-hidden pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-3'
-          : 'space-y-3 sm:space-y-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(9rem+env(safe-area-inset-bottom))]'
-      }`}
+      className="relative h-full flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
     >
       {/* Golden Spell-Puff Stardust Shimmer Burst (non-blocking, ~460ms GPU-only) */}
       {puffNonce > 0 && (
@@ -144,30 +140,17 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
         </div>
       )}
 
-      {/* Collapsible Top Banner + Setup / Selector Region (~450ms smooth upward contraction & fade) */}
-      <div
-        aria-hidden={isCollapsed}
-        className={`grid transition-[grid-template-rows,opacity,transform] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] origin-top ${
-          isCollapsed
-            ? 'grid-rows-[0fr] opacity-0 -translate-y-4 scale-[0.985] pointer-events-none'
-            : 'grid-rows-[1fr] opacity-100 translate-y-0 scale-100'
-        }`}
-      >
-        <div className="overflow-hidden min-h-0">
-          <div className="space-y-3.5 sm:space-y-5">{setupContent}</div>
+      {/* Collapsible Setup / Selector Region vs Locked Focused Reading Stage */}
+      {!isCollapsed ? (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chamber-scrollbar pr-0.5 space-y-3 sm:space-y-4">
+          <div className="space-y-3 sm:space-y-4">{setupContent}</div>
+          <div className="w-full">{stageContent}</div>
         </div>
-      </div>
-
-      {/* Focused Stage Container: centers active reading/results strictly inside desktop viewport */}
-      <div
-        className={`min-w-0 min-h-0 ${
-          isCollapsed
-            ? 'flex-1 lg:overflow-y-auto lg:pr-1 flex flex-col justify-start lg:justify-center'
-            : ''
-        }`}
-      >
-        <div className={isCollapsed ? 'my-auto w-full py-0.5' : 'w-full'}>{stageContent}</div>
-      </div>
+      ) : (
+        <div className="flex-1 min-w-0 min-h-0 h-full overflow-hidden flex flex-col">
+          {stageContent}
+        </div>
+      )}
     </section>
   );
 };

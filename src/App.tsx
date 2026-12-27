@@ -24,6 +24,11 @@ import {
   t,
   UI_COPY,
 } from './lib/i18n';
+import {
+  getCanonicalPortalUrl,
+  getPortalHref,
+  PORTAL_OG_IMAGES,
+} from './lib/seoRoutes';
 import { stopSpeaking } from './lib/soundAndVoice';
 import {
   clearOnboardingState,
@@ -32,20 +37,26 @@ import {
 } from './lib/onboardingStore';
 import { jungleAudioEngine } from './lib/jungleAudioEngine';
 import { clearAllReadingStages, subscribeReadingStage } from './lib/readingStageStore';
-import { subscribeGlobalPortalNavigation } from './lib/ecosystemProfileStore';
+import {
+  hydrateArchetypeFromCloud,
+  subscribeArchetypeSaved,
+  subscribeGlobalPortalNavigation,
+} from './lib/ecosystemProfileStore';
 import {
   clearCloudReadings,
   deleteCloudReading,
   EmpowermentLogEntry,
   loadCloudEmpowermentLogs,
   loadCloudReadings,
-  loadCloudUserProfile,
+  loadCloudUserProfileWithSync,
   saveCloudEmpowermentLog,
   saveCloudReading,
   signInWithGooglePopup,
   signOutGoogle,
   subscribeAuth,
+  syncCloudArchetypeState,
   syncCloudUserProfile,
+  syncCloudWisdomState,
 } from './lib/firebase';
 import { AvatarBadge, KarmakuraLogoMark } from './components/BrandVisuals';
 import { PortalVisualIcon } from './components/PortalVisualIcon';
@@ -410,6 +421,8 @@ export function App() {
   const [cosmeticGoldenCollar] = useState(false);
   const [cosmeticFireflyGlow] = useState(false);
   const [activeWisdomTradition, setActiveWisdomTradition] = useState<SacredTraditionId>('monk');
+  const [cloudWisdomStreak, setCloudWisdomStreak] = useState<{ count: number; lastDate: string } | null>(null);
+  const [cloudWisdomBookmarks, setCloudWisdomBookmarks] = useState<string[] | null>(null);
 
   const [seededLotteryNumbers, setSeededLotteryNumbers] = useState<string[]>([]);
   const [crystalSituationTopic, setCrystalSituationTopic] = useState<LifeTopic | null>(null);
@@ -428,39 +441,10 @@ export function App() {
   }, []);
   const [passesModalOpen, setPassesModalOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
-  const [headerHidden, setHeaderHidden] = useState(false);
-  const lastScrollYRef = useRef<number>(0);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const profileRef = useRef(profile);
   profileRef.current = profile;
-
-  useEffect(() => {
-    setHeaderHidden(false);
-    lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
-  }, [portal]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onScroll = () => {
-      if (settingsOpen) {
-        setHeaderHidden(false);
-        return;
-      }
-      const currentY = window.scrollY || 0;
-      const delta = currentY - lastScrollYRef.current;
-      if (currentY <= 32) {
-        setHeaderHidden(false);
-      } else if (delta > 8 && currentY > 64) {
-        setHeaderHidden(true);
-      } else if (delta < -6) {
-        setHeaderHidden(false);
-      }
-      lastScrollYRef.current = currentY;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [settingsOpen]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60000);
@@ -539,8 +523,11 @@ export function App() {
       if (!user) return;
 
       try {
-        const cloudProfile = await loadCloudUserProfile(user.uid);
+        const bundle = await loadCloudUserProfileWithSync(user.uid);
         if (!active) return;
+
+        const cloudProfile = bundle?.profile || null;
+        const cloudSync = bundle?.sync;
 
         const base = profileRef.current;
         const mergedProfile: UserProfile = {
@@ -562,6 +549,26 @@ export function App() {
             completed: true,
           });
           setOnboardingComplete(true);
+        }
+
+        if (cloudSync) {
+          if (typeof cloudSync.wisdomStreakCount === 'number' || cloudSync.wisdomStreakLastDate) {
+            setCloudWisdomStreak({
+              count: cloudSync.wisdomStreakCount ?? 0,
+              lastDate: cloudSync.wisdomStreakLastDate ?? '',
+            });
+          }
+          if (cloudSync.wisdomBookmarks && cloudSync.wisdomBookmarks.length > 0) {
+            setCloudWisdomBookmarks(cloudSync.wisdomBookmarks);
+          }
+          if (cloudSync.archetypeCode && cloudSync.archetypeLeftPcts) {
+            hydrateArchetypeFromCloud(
+              cloudSync.archetypeCode,
+              cloudSync.archetypeMode,
+              cloudSync.archetypeCompletedAt,
+              cloudSync.archetypeLeftPcts
+            );
+          }
         }
 
         if (!cloudProfile) {
@@ -586,6 +593,17 @@ export function App() {
       unsubscribe();
     };
   }, []);
+
+  // Push newly completed 64-Archetype results to Firestore when signed in
+  useEffect(() => {
+    const uid = googleUser?.uid;
+    if (!uid) return;
+    return subscribeArchetypeSaved((result) => {
+      void syncCloudArchetypeState(uid, result).catch((err) => {
+        console.error('Failed to sync archetype to cloud:', err);
+      });
+    });
+  }, [googleUser?.uid]);
 
   useEffect(() => {
     document.documentElement.dataset.textScale = profile.textScale || 'standard';
@@ -625,19 +643,42 @@ export function App() {
     document.documentElement.dir = getLanguageDirection(lang);
     const title = currentMeta.seoTitle[lang];
     const description = currentMeta.seoDescription[lang];
-    const canonicalUrl = `https://${currentMeta.subdomain}/`;
+    const canonicalUrl = getCanonicalPortalUrl(portal);
+    const ogImage = PORTAL_OG_IMAGES[portal] || PORTAL_OG_IMAGES.home;
 
     document.title = title;
     upsertMetaTag('meta[name="description"]', 'name', 'description', description);
     upsertMetaTag('meta[property="og:title"]', 'property', 'og:title', title);
     upsertMetaTag('meta[property="og:description"]', 'property', 'og:description', description);
     upsertMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    upsertMetaTag('meta[property="og:image"]', 'property', 'og:image', ogImage.url);
+    upsertMetaTag('meta[property="og:image:alt"]', 'property', 'og:image:alt', ogImage.alt);
+    upsertMetaTag('meta[property="og:image:width"]', 'property', 'og:image:width', String(ogImage.width));
+    upsertMetaTag('meta[property="og:image:height"]', 'property', 'og:image:height', String(ogImage.height));
     upsertMetaTag('meta[property="og:locale"]', 'property', 'og:locale', OG_LOCALE_MAP[lang]);
     upsertMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', title);
     upsertMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', description);
+    upsertMetaTag('meta[name="twitter:image"]', 'name', 'twitter:image', ogImage.url);
 
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.setAttribute('href', canonicalUrl);
+
+    // Keep hreflang alternates synchronized with the active chamber's clean path
+    const hreflangTargets: [string, string][] = [
+      ['th', getCanonicalPortalUrl(portal, 'th')],
+      ['ja', getCanonicalPortalUrl(portal, 'ja')],
+      ['ko', getCanonicalPortalUrl(portal, 'ko')],
+      ['zh-Hant', getCanonicalPortalUrl(portal, 'zh')],
+      ['vi', getCanonicalPortalUrl(portal, 'vi')],
+      ['hi', getCanonicalPortalUrl(portal, 'hi')],
+      ['es', getCanonicalPortalUrl(portal, 'es')],
+      ['en', getCanonicalPortalUrl(portal, 'en')],
+      ['x-default', canonicalUrl],
+    ];
+    for (const [code, href] of hreflangTargets) {
+      const link = document.querySelector(`link[rel="alternate"][hreflang="${code}"]`);
+      if (link) link.setAttribute('href', href);
+    }
 
     try {
       window.localStorage.setItem('karmakura_lang', lang);
@@ -827,15 +868,33 @@ export function App() {
     }
     try {
       if (typeof window !== 'undefined') {
-        const targetHash = next === 'home' ? '' : `#${next}`;
-        if (window.location.hash !== targetHash) {
-          window.history.replaceState(null, '', targetHash || window.location.pathname);
+        const params = new URLSearchParams(window.location.search);
+        const langParam = params.get('lang');
+        const basePath = getPortalHref(next);
+        const nextUrl = langParam ? `${basePath}?lang=${encodeURIComponent(langParam)}` : basePath;
+        const currentUrl = `${window.location.pathname}${window.location.search}`;
+        if (currentUrl !== nextUrl || window.location.hash) {
+          window.history.pushState({ portal: next }, '', nextUrl);
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch {
       // ignore
     }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = detectInitialPortal();
+      setPortal(next);
+      try {
+        stopSpeaking();
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
@@ -1168,16 +1227,32 @@ export function App() {
     );
   }
 
+  void activeLanguageInfo;
+  void readingStageActive;
+  const isLockedStagePortal =
+    portal === 'tarot' ||
+    portal === 'birthday' ||
+    portal === 'archetype' ||
+    portal === 'dream' ||
+    portal === 'crystal' ||
+    portal === 'lottery' ||
+    portal === 'wisdom';
+
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors duration-300 ${
+      style={{ '--chamber-accent': activeTheme.hex } as React.CSSProperties}
+      className={`h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col transition-colors duration-300 ${
         isMeridianActive
           ? 'meridian-observatory-bg text-[#FAF4EC]'
           : 'bg-[#F6F2EA] text-[#141210] dark:bg-[#090B12] dark:text-[#FAF6EE]'
       }`}
       onTouchStart={(e) => {
         const targetEl = e.target as HTMLElement | null;
-        if (targetEl?.closest('[data-flow-slider]')) {
+        if (
+          targetEl?.closest('[data-flow-slider]') ||
+          targetEl?.closest('[data-slide-reader]') ||
+          targetEl?.closest('input, textarea, select')
+        ) {
           swipeStart.current = null;
           return;
         }
@@ -1196,11 +1271,9 @@ export function App() {
         }
       }}
     >
-      {/* Slim Auto-Collapsing Sticky Header + Expandable Flow Slider */}
+      {/* Fixed Compact Top Header + Center-Locked Luminous Tab Carousel */}
       <header
-        className={`sticky top-0 z-40 backdrop-blur-md border-b transition-[transform,background-color,border-color] duration-300 ease-out will-change-transform ${
-          headerHidden ? '-translate-y-full' : 'translate-y-0'
-        } ${
+        className={`shrink-0 z-40 backdrop-blur-md border-b transition-[background-color,border-color] duration-300 ${
           isMeridianActive
             ? 'bg-[#0B0710]/94 border-[#C83E4D]/22'
             : 'bg-[#F6F2EA]/94 dark:bg-[#090B12]/94 border-black/6 dark:border-[#D4AF6A]/14'
@@ -1208,9 +1281,14 @@ export function App() {
       >
         <div className="sanctuary-header-inner max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-9 sm:h-11 flex items-center justify-between gap-2 sm:gap-4">
           {/* LEFT: Minimal Emblem + Wordmark */}
-          <button
-            type="button"
-            onClick={() => navigatePortal('home')}
+          <a
+            href={getPortalHref('home', lang)}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                navigatePortal('home');
+              }
+            }}
             className="group inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-lg"
           >
             <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg overflow-hidden shrink-0">
@@ -1223,7 +1301,7 @@ export function App() {
             >
               Karmakura
             </span>
-          </button>
+          </a>
 
           {/* RIGHT: Circular User Avatar (Google Sync + Selective Match) + Gear-Wheel Settings */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -1326,21 +1404,16 @@ export function App() {
         />
       )}
 
-      {/* Main Content Stage — Generous Bottom Clearance for Floating Dock & Mascots */}
-      <main
-        className={`flex-1 max-w-[1440px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 xl:px-10 min-w-0 min-h-0 ${
-          hasMergedBanner
-            ? 'pt-2 sm:pt-3.5 lg:pt-4'
-            : 'pt-3 sm:pt-5 lg:pt-6'
-        } ${
-          journeyActive
-            ? 'pb-[calc(10.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(11rem+env(safe-area-inset-bottom))] lg:pb-8'
-            : readingStageActive
-              ? 'pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-4'
-              : 'pb-[calc(8.75rem+env(safe-area-inset-bottom))] sm:pb-[calc(9.25rem+env(safe-area-inset-bottom))]'
-        }`}
-      >
-        <div key={portal} className="portal-stage-enter min-w-0 min-h-0">
+      {/* Locked Single-Viewport Central Stage (Zero Outer Scrollbars) */}
+      <main className="flex-1 min-h-0 relative overflow-hidden w-full">
+        <div
+          key={portal}
+          className={`portal-stage-enter h-full w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 ${
+            hasMergedBanner ? 'py-2 sm:py-3' : 'py-2.5 sm:py-4'
+          } min-w-0 min-h-0 flex flex-col ${
+            isLockedStagePortal ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain chamber-scrollbar'
+          }`}
+        >
           {/* Refined Inner Sanctuary Room Header (Birthday, Dreams, Meridian, and Wisdom merge headers onto their slim dark banners) */}
           {portal !== 'home' && !hasMergedBanner && (
                 <div className="mb-8 space-y-2.5 max-w-3xl">
@@ -1457,6 +1530,21 @@ export function App() {
                       onChangeTradition={setActiveWisdomTradition}
                       onSaveReading={handleSaveReading}
                       onJourneyCapture={handleCaptureJourneyWisdom}
+                      cloudStreak={cloudWisdomStreak}
+                      cloudBookmarks={cloudWisdomBookmarks}
+                      onSyncWisdomState={(nextStreak, nextBookmarks) => {
+                        setCloudWisdomStreak(nextStreak);
+                        setCloudWisdomBookmarks(nextBookmarks);
+                        if (googleUser?.uid) {
+                          void syncCloudWisdomState(
+                            googleUser.uid,
+                            nextStreak,
+                            nextBookmarks
+                          ).catch((err) => {
+                            console.error('Failed to sync wisdom state:', err);
+                          });
+                        }
+                      }}
                     />
                   )}
               {portal === 'dream' && (
@@ -1544,54 +1632,7 @@ export function App() {
         </div>
       </main>
 
-      {/* Serene Minimal Footer — Hidden on desktop during focused Reading Mode for strict no-scroll */}
-      <footer
-        className={`border-t mt-6 sm:mt-8 pb-24 sm:pb-28 transition-colors duration-300 ${
-          readingStageActive ? 'lg:hidden' : ''
-        } ${
-          isMeridianActive
-            ? 'border-[#C83E4D]/22 bg-[#0A060E]/92'
-            : 'border-black/8 dark:border-white/8 bg-[#EFECE3]/70 dark:bg-[#0C0F19]'
-        }`}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="inline-flex items-center gap-2.5 font-display text-lg font-semibold">
-            <KarmakuraLogoMark className="w-7 h-7" />
-            <span className={isMeridianActive ? 'text-[#F5DFA9]' : 'neon-rainbow-text'}>
-              Karmakura
-            </span>
-            <span
-              className={`text-xs font-sans ${
-                isMeridianActive
-                  ? 'text-[#B4A69A]'
-                  : 'text-[#686D7E] dark:text-[#989286]'
-              }`}
-            >
-              · © {new Date().getFullYear()} · {activeLanguageInfo.nativeLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {PORTAL_ORDER.filter((p) => p !== 'home').map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigatePortal(id)}
-                aria-label={PORTALS[id].shortTitle[lang]}
-                title={PORTALS[id].shortTitle[lang]}
-                className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                  isMeridianActive
-                    ? 'text-[#C5B7AC] hover:text-[#F6DFB0] hover:bg-white/8'
-                    : 'text-[#5A5F72] dark:text-[#A39D90] hover:text-[#181A22] dark:hover:text-[#E8C987] hover:bg-black/5 dark:hover:bg-white/8'
-                }`}
-              >
-                <PortalVisualIcon portal={id} className="w-4 h-4" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </footer>
-
-      {/* Neat Centered Bottom Sub-Bar (8 Sacred Deities/Traditions · All Spirit Animals · 8 Ambient Soundscapes · DMs · Guide · Theme · Settings) */}
+      {/* Permanent Docked Bottom Bar (Zero Content Overlap · Quick Actions · Audio Toggle · Chambers) */}
       <SanctuarySubBar
         lang={lang}
         activePortal={portal}
@@ -1600,6 +1641,7 @@ export function App() {
           setActiveWisdomTradition(tradId);
           navigatePortal('wisdom');
         }}
+        onSelectPortal={navigatePortal}
         activeAnimal={activeLivingAnimal}
         onSelectAnimal={(_animalId, compId) => {
           handleVisitorSelectCompanion(compId);

@@ -30,12 +30,16 @@ import {
   SLEEP_TIMER_PRESETS,
 } from '../lib/jungleAudioEngine';
 import {
+  getVoiceEnginePreference,
   getVoicePersona,
   getVoiceSpeed,
+  setVoiceEnginePreference,
   setVoicePersona,
   setVoiceSpeed,
+  subscribeVoiceEnginePreference,
   subscribeVoicePersona,
   subscribeVoiceSpeed,
+  VoiceEnginePreference,
   VoicePersona,
   VoiceSpeed,
 } from '../lib/soundAndVoice';
@@ -133,6 +137,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
   const [voicePersona, setPersonaState] = useState<VoicePersona>(() => getVoicePersona());
   const [voiceSpeed, setSpeedState] = useState<VoiceSpeed>(() => getVoiceSpeed());
+  const [voiceEnginePref, setEnginePrefState] = useState<VoiceEnginePreference>(() =>
+    getVoiceEnginePreference()
+  );
 
   const [draftName, setDraftName] = useState(profile.nickname || profile.name || '');
   const [draftDob, setDraftDob] = useState(() => profile.dob || getSmartDefaultDob());
@@ -159,10 +166,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     const unsubAudio = jungleAudioEngine.subscribe(setAudioState);
     const unsubPersona = subscribeVoicePersona(setPersonaState);
     const unsubSpeed = subscribeVoiceSpeed(setSpeedState);
+    const unsubEnginePref = subscribeVoiceEnginePreference(setEnginePrefState);
     return () => {
       unsubAudio();
       unsubPersona();
       unsubSpeed();
+      unsubEnginePref();
     };
   }, []);
 
@@ -839,6 +848,83 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Voice Engine Preference */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
+                  {t(lang, {
+                    th: 'ระบบเสียงอ่าน',
+                    ja: '音声エンジン',
+                    ko: '음성 엔진',
+                    zh: '語音引擎',
+                    vi: 'Nguồn giọng đọc',
+                    hi: 'वॉइस इंजन',
+                    es: 'Motor de voz',
+                    en: 'Voice Engine',
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        id: 'browser_first' as VoiceEnginePreference,
+                        label: t(lang, {
+                          th: 'เสียงทันที (อุปกรณ์)',
+                          ja: '即時ボイス（端末）',
+                          ko: '즉시 음성(기기)',
+                          zh: '即時語音（裝置）',
+                          vi: 'Giọng tức thì',
+                          hi: 'त्वरित आवाज़',
+                          es: 'Voz instantánea',
+                          en: 'Instant Voice',
+                        }),
+                      },
+                      {
+                        id: 'neural_first' as VoiceEnginePreference,
+                        label: t(lang, {
+                          th: 'เสียงประสาท (สำรองอัตโนมัติ)',
+                          ja: 'ニューラル（自動切替）',
+                          ko: '뉴럴 음성(자동 전환)',
+                          zh: '神經語音（自動備援）',
+                          vi: 'Giọng neural (tự dự phòng)',
+                          hi: 'न्यूरल आवाज़ (फॉलबैक)',
+                          es: 'Voz neural (respaldo)',
+                          en: 'Neural Voice',
+                        }),
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = voiceEnginePref === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setVoiceEnginePreference(opt.id)}
+                        className={`py-2.5 px-2.5 rounded-xl border text-xs font-semibold whitespace-normal leading-snug transition-colors ${
+                          selected
+                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#181A22] dark:text-[#F5DFA9]'
+                            : 'border-black/10 dark:border-white/12 bg-white/80 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] hover:border-[#D4AF6A]/45'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#6B6F82] dark:text-[#9D978A] leading-snug whitespace-normal">
+                  {t(lang, {
+                    th: 'เสียงทันทีเริ่มอ่านได้เลยโดยไม่จำกัดจำนวนครั้ง โหมดเสียงประสาทจะสลับกลับอัตโนมัติหากระบบหนาแน่น',
+                    ja: '即時ボイスは待機・制限なしで再生。ニューラルは混雑時に端末音声へ自動切替します。',
+                    ko: '즉시 음성은 지연·제한 없이 재생되며, 뉴럴 모드는 혼잡 시 자동으로 기기 음성으로 전환됩니다.',
+                    zh: '即時語音免等待且無次數限制；神經語音若忙碌會自動切換回裝置語音。',
+                    vi: 'Giọng tức thì phát ngay không giới hạn; chế độ neural tự chuyển về giọng máy nếu bận.',
+                    hi: 'त्वरित आवाज़ बिना किसी सीमा के तुरंत चलती है; व्यस्त होने पर न्यूरल अपने आप इस पर लौट आता है।',
+                    es: 'La voz instantánea funciona al momento sin límites; Neural vuelve a ella automáticamente si está ocupada.',
+                    en: 'Instant uses your device voice with zero limits; Neural falls back automatically if busy.',
+                  })}
+                </p>
               </div>
 
               {/* Text Size */}

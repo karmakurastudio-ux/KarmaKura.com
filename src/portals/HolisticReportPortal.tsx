@@ -1,19 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toPng } from 'html-to-image';
 import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
+  Camera,
   CheckCircle2,
   Compass,
+  Download,
   Lock,
+  Printer,
   RotateCcw,
+  Share2,
+  Smartphone,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { Language, PortalId, SavedReading, UserProfile } from '../types';
 import { PORTALS, t } from '../lib/i18n';
 import { PORTAL_THEMES } from '../lib/portalTheme';
 import { PortalVisualIcon } from '../components/PortalVisualIcon';
 import { InlinePlayButton } from '../components/InlinePlayButton';
+import { renderDiplomaStoryCard } from '../lib/diplomaStoryCard';
 import {
   ALL_ECOSYSTEM_MODULES,
   clearEcosystemModules,
@@ -137,6 +145,7 @@ const MODULE_UNLOCK_BENEFIT: Record<EcosystemModuleId, Record<Language, string>>
 
 export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
   lang,
+  profile,
   onSelectPortal,
   onSaveReading,
 }) => {
@@ -145,6 +154,13 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
   );
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [diplomaPhotoUrl, setDiplomaPhotoUrl] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState<'png' | 'story' | null>(null);
+  const [storyPreviewUrl, setStoryPreviewUrl] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const diplomaRef = useRef<HTMLDivElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return subscribeEcosystemProfile(setEcosystem);
@@ -162,6 +178,9 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
     [ecosystem, lang]
   );
 
+  const displayName = (profile.nickname || profile.name || '').trim() || 'Sanctuary Seeker';
+  const issuedDate = useMemo(() => new Date().toLocaleDateString(), []);
+
   const handleSaveToJournal = () => {
     if (synthesis.completedCount === 0 || savedNotice) return;
     onSaveReading({
@@ -172,172 +191,555 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
     setSavedNotice(true);
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setExportError(
+        t(lang, {
+          en: 'Please choose an image file (JPG, PNG, or WebP).',
+          es: 'Elige una imagen válida (JPG, PNG o WebP).',
+          th: 'กรุณาเลือกไฟล์รูปภาพ (JPG, PNG หรือ WebP)',
+          ja: '画像ファイル（JPG、PNG、WebP）を選択してください。',
+          ko: '이미지 파일(JPG, PNG, WebP)을 선택해 주세요.',
+          zh: '請選擇圖片檔案（JPG、PNG 或 WebP）。',
+          vi: 'Vui lòng chọn tệp hình ảnh (JPG, PNG hoặc WebP).',
+          hi: 'कृपया एक छवि फ़ाइल (JPG, PNG, या WebP) चुनें।',
+        })
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setDiplomaPhotoUrl(reader.result);
+        setExportError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleDownloadDiplomaPng = async () => {
+    if (!diplomaRef.current || exportBusy) return;
+    setExportBusy('png');
+    setExportError(null);
+    try {
+      const dataUrl = await toPng(diplomaRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: '#0A0D19',
+      });
+      const link = document.createElement('a');
+      link.download = `karmakura-soul-diploma-${synthesis.completedCount}of${synthesis.totalCount}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch {
+      setExportError(
+        t(lang, {
+          en: 'Could not render the PNG image. Try Print / PDF instead.',
+          es: 'No se pudo generar el PNG. Prueba con Imprimir / PDF.',
+          th: 'ไม่สามารถสร้างไฟล์ PNG ได้ ลองใช้พิมพ์ / PDF แทน',
+          ja: 'PNGを作成できませんでした。印刷 / PDFをお試しください。',
+          ko: 'PNG를 생성하지 못했습니다. 인쇄 / PDF를 사용해 보세요.',
+          zh: '無法匯出 PNG，請改用列印 / PDF。',
+          vi: 'Không thể xuất PNG. Vui lòng thử In / PDF.',
+          hi: 'PNG नहीं बन सकी। कृपया प्रिंट / PDF का उपयोग करें।',
+        })
+      );
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const handleOpenStoryCard = async () => {
+    if (exportBusy) return;
+    setExportBusy('story');
+    setExportError(null);
+    try {
+      const dataUrl = await renderDiplomaStoryCard({
+        displayName,
+        lang,
+        synthesis,
+        ecosystem,
+        photoDataUrl: diplomaPhotoUrl,
+      });
+      setStoryPreviewUrl(dataUrl);
+    } catch {
+      setExportError(
+        t(lang, {
+          en: 'Could not generate the 9:16 story card on this device.',
+          es: 'No se pudo crear la tarjeta 9:16 en este dispositivo.',
+          th: 'ไม่สามารถสร้างการ์ดสตอรี่ 9:16 ได้บนอุปกรณ์นี้',
+          ja: 'この端末では9:16ストーリーカードを作成できませんでした。',
+          ko: '이 기기에서 9:16 스토리 카드를 생성할 수 없습니다.',
+          zh: '無法在此裝置產生 9:16 限時動態卡。',
+          vi: 'Không thể tạo thẻ 9:16 trên thiết bị này.',
+          hi: 'इस डिवाइस पर 9:16 स्टोरी कार्ड नहीं बन सका।',
+        })
+      );
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const handleDownloadStoryPng = () => {
+    if (!storyPreviewUrl) return;
+    const link = document.createElement('a');
+    link.download = `karmakura-story-card-${synthesis.completedCount}of${synthesis.totalCount}.png`;
+    link.href = storyPreviewUrl;
+    link.click();
+  };
+
+  const handleShareStory = async () => {
+    if (!storyPreviewUrl) return;
+    try {
+      const res = await fetch(storyPreviewUrl);
+      const blob = await res.blob();
+      const file = new File([blob], 'karmakura-soul-diploma-story.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: 'Karmakura Soul Diploma',
+          text: `${displayName} · ${synthesis.headline}`,
+          files: [file],
+        });
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Karmakura Soul Diploma',
+          text: `${displayName} · ${synthesis.headline} — karmakura.com/diploma`,
+          url: 'https://karmakura.com/diploma',
+        });
+        return;
+      }
+    } catch {
+      // ignore cancel or unsupported share
+    }
+    handleDownloadStoryPng();
+  };
+
   return (
     <div className="space-y-8 pb-6">
-      {/* HERO HEADER & LIVE PROGRESS */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#D4AF6A]/30 bg-[#0A0D19] text-[#FAF5EB] p-6 sm:p-9 shadow-xl">
+      {/* SOUL DIPLOMA KEEPSAKE CERTIFICATE */}
+      <section className="space-y-4">
         <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 80% 25%, rgba(166, 132, 240, 0.22), transparent 46%), radial-gradient(circle at 18% 20%, rgba(212, 175, 106, 0.18), transparent 45%)',
-          }}
-        />
-        <div className="relative z-10 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-mono-tabular uppercase tracking-[0.2em] text-[#D4AF6A]">
-              {t(lang, {
-                th: 'ภาพสะท้อนองค์รวม',
-                ja: 'ホリスティック・リフレクション',
-                ko: '통합 영혼 리포트',
-                zh: '全方位心靈總覽',
-                vi: 'Bức Tranh Toàn Diện',
-                hi: 'समग्र आत्म-दर्शन',
-                es: 'Reflejo Holístico',
-                en: 'Holistic Reflection',
-              })}
-            </p>
-            <div className="font-mono-tabular text-xs font-semibold text-[#F4DDA8]">
-              {synthesis.completedCount} / {synthesis.totalCount}{' '}
-              {t(lang, {
-                th: 'ห้องที่ปลดล็อกแล้ว',
-                ja: 'チャンバー完了',
-                ko: '모듈 완료',
-                zh: '模組已收錄',
-                vi: 'cổng đã mở khóa',
-                hi: 'मॉड्यूल पूर्ण',
-                es: 'módulos completados',
-                en: 'Chambers Woven',
-              })}{' '}
-              · {synthesis.completionPct}%
-            </div>
-          </div>
+          ref={diplomaRef}
+          className="diploma-print-target relative overflow-hidden rounded-3xl border border-[#D4AF6A]/45 bg-[#0A0D19] text-[#FAF5EB] p-6 sm:p-10 shadow-2xl"
+        >
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 80% 22%, rgba(166, 132, 240, 0.24), transparent 46%), radial-gradient(circle at 18% 18%, rgba(212, 175, 106, 0.2), transparent 45%)',
+            }}
+          />
+          <div className="pointer-events-none absolute inset-3 sm:inset-4 rounded-[20px] border border-[#D4AF6A]/30" />
 
-          <div className="space-y-3">
-            <h1
-              className="font-display font-semibold tracking-tight text-[#FFF8EA] leading-tight"
-              style={{ fontSize: 'clamp(2rem, 3.8vw, 3.1rem)' }}
-            >
-              {synthesis.headline}
-            </h1>
-            <div className="flow-root max-w-3xl">
-              <InlinePlayButton
-                text={synthesis.spokenNarration}
-                matchProbe={synthesis.thesisParagraph}
-                lang={lang}
-                playBowlChime
-                observatoryDark
-              />
-              <p className="text-sm sm:text-base text-[#DDD5C7] leading-relaxed whitespace-normal">
-                {synthesis.thesisParagraph}
+          <div className="relative z-10 flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[11px] sm:text-xs font-mono-tabular uppercase tracking-[0.22em] text-[#D4AF6A]">
+                {t(lang, {
+                  th: 'KARMAKURA · ใบรับรองจิตวิญญาณ',
+                  ja: 'KARMAKURA · ソウル・ディプロマ',
+                  ko: 'KARMAKURA · 소울 디플로마',
+                  zh: 'KARMAKURA · 靈魂證書',
+                  vi: 'KARMAKURA · CHỨNG NHẬN TÂM HỒN',
+                  hi: 'KARMAKURA · सोल डिप्लोमा',
+                  es: 'KARMAKURA · DIPLOMA DEL ALMA',
+                  en: 'KARMAKURA · SOUL DIPLOMA',
+                })}
               </p>
+              <div className="font-mono-tabular text-xs font-semibold text-[#F4DDA8]">
+                {synthesis.completedCount} / {synthesis.totalCount}{' '}
+                {t(lang, {
+                  th: 'ห้องที่ปลดล็อกแล้ว',
+                  ja: 'チャンバー完了',
+                  ko: '모듈 완료',
+                  zh: '模組已收錄',
+                  vi: 'cổng đã mở khóa',
+                  hi: 'मॉड्यूल पूर्ण',
+                  es: 'módulos completados',
+                  en: 'Chambers Woven',
+                })}{' '}
+                · {synthesis.completionPct}%
+              </div>
             </div>
-          </div>
 
-          {/* Completion Progress Bar */}
-          <div className="space-y-2">
-            <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#D4AF6A] via-[#E8C987] to-[#A684F0] transition-all duration-500"
-                style={{ width: `${Math.max(synthesis.completionPct, 4)}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-white/10">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {synthesis.completedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleSaveToJournal}
-                  disabled={savedNotice}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors min-h-[44px] ${
-                    savedNotice
-                      ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                      : 'border-[#D4AF6A]/45 bg-[#D4AF6A]/18 hover:bg-[#D4AF6A]/28 text-[#FFF4D6]'
-                  }`}
-                >
-                  {savedNotice ? (
-                    <BookmarkCheck className="w-4 h-4" />
-                  ) : (
-                    <BookmarkPlus className="w-4 h-4" />
-                  )}
-                  <span>
-                    {savedNotice
-                      ? t(lang, {
-                          th: 'บันทึกแล้ว',
-                          ja: '保存済み',
-                          ko: '저장됨',
-                          zh: '已存入筆記',
-                          vi: 'Đã lưu',
-                          hi: 'सहेजा गया',
-                          es: 'Guardado',
-                          en: 'Saved to Journal',
-                        })
-                      : t(lang, {
-                          th: 'บันทึกรายงานรวม',
-                          ja: '統合レポートを保存',
-                          ko: '통합 리포트 저장',
-                          zh: '儲存綜合報告',
-                          vi: 'Lưu báo cáo tổng hợp',
-                          hi: 'समग्र रिपोर्ट सहेजें',
-                          es: 'Guardar síntesis',
-                          en: 'Save Synthesis',
-                        })}
-                  </span>
-                </button>
-              )}
-
-              {synthesis.completedCount > 0 && !confirmClear && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-white/14 text-[#CFC7B9] hover:text-white hover:bg-white/8 transition-colors min-h-[44px]"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>
-                    {t(lang, {
-                      th: 'ล้างข้อมูลรวม',
-                      ja: '履歴リセット',
-                      ko: '초기화',
-                      zh: '重設檔案',
-                      vi: 'Đặt lại',
-                      hi: 'रीसेट',
-                      es: 'Reiniciar',
-                      en: 'Reset Profile',
-                    })}
-                  </span>
-                </button>
-              )}
-
-              {confirmClear && (
-                <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-400/40 bg-rose-500/12 text-xs">
-                  <span className="text-rose-200 font-medium">Clear local report?</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearEcosystemModules(false);
-                      setConfirmClear(false);
-                      setSavedNotice(false);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-semibold"
-                  >
-                    Confirm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="px-2 py-1 rounded-lg text-[#D6CFC2] hover:text-white"
-                  >
-                    Cancel
-                  </button>
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
+              {/* Circular portrait / client-side uploaded photo */}
+              <div className="relative shrink-0">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-br from-[#F6DF9F] via-[#C89B45] to-[#F6DF9F] shadow-lg">
+                  <div className="w-full h-full rounded-full overflow-hidden bg-[#13172B] flex items-center justify-center">
+                    {diplomaPhotoUrl ? (
+                      <img
+                        src={diplomaPhotoUrl}
+                        alt={displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="font-display text-4xl font-bold text-[#F5DFA9]">
+                        {(displayName.charAt(0) || 'K').toUpperCase()}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  aria-label="Upload diploma photo"
+                  className="diploma-no-print absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-[#D4AF6A] text-[#0E111D] border-2 border-[#0A0D19] flex items-center justify-center hover:bg-[#E7C986] transition-colors shadow-md"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </div>
+
+              <div className="flex-1 min-w-0 text-center sm:text-left space-y-2.5">
+                <div className="text-xs font-mono-tabular uppercase tracking-[0.18em] text-[#CBB88A]">
+                  {displayName}
+                  {ecosystem.archetype ? ` · ${ecosystem.archetype.code}` : ''}
+                </div>
+                <h1
+                  className="font-display font-semibold tracking-tight text-[#FFF8EA] leading-tight whitespace-normal"
+                  style={{ fontSize: 'clamp(1.75rem, 3.6vw, 2.8rem)' }}
+                >
+                  {synthesis.headline}
+                </h1>
+                <div className="flow-root max-w-3xl text-left">
+                  <span className="diploma-no-print">
+                    <InlinePlayButton
+                      text={synthesis.spokenNarration}
+                      matchProbe={synthesis.thesisParagraph}
+                      lang={lang}
+                      playBowlChime
+                      observatoryDark
+                    />
+                  </span>
+                  <p className="text-sm sm:text-base text-[#DDD5C7] leading-relaxed whitespace-normal">
+                    {synthesis.thesisParagraph}
+                  </p>
+                </div>
+              </div>
+
+              {/* Embossed SVG Gold Seal */}
+              <div className="shrink-0 flex flex-col items-center justify-center">
+                <svg
+                  viewBox="0 0 120 120"
+                  className="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-[0_4px_14px_rgba(212,175,106,0.35)]"
+                  aria-label={`Karmakura Gold Seal ${synthesis.completedCount} of ${synthesis.totalCount}`}
+                >
+                  <defs>
+                    <linearGradient id="kkGoldSeal" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#F9E7B2" />
+                      <stop offset="50%" stopColor="#C99A3E" />
+                      <stop offset="100%" stopColor="#F4D790" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="60" cy="60" r="54" fill="rgba(212,175,106,0.12)" stroke="url(#kkGoldSeal)" strokeWidth="3" />
+                  <circle cx="60" cy="60" r="45" fill="none" stroke="url(#kkGoldSeal)" strokeWidth="1.4" strokeDasharray="3 3" />
+                  <circle cx="60" cy="60" r="34" fill="rgba(16,20,38,0.85)" stroke="rgba(212,175,106,0.45)" strokeWidth="1" />
+                  <text x="60" y="54" textAnchor="middle" fill="#F8E2A6" fontSize="18" fontWeight="700" fontFamily="Cormorant Garamond, Georgia, serif">
+                    {synthesis.completedCount}/{synthesis.totalCount}
+                  </text>
+                  <text x="60" y="71" textAnchor="middle" fill="#D4AF6A" fontSize="8" fontWeight="600" letterSpacing="1.6" fontFamily="JetBrains Mono, monospace">
+                    SEALED
+                  </text>
+                </svg>
+              </div>
+            </div>
+
+            {/* Unlocked chamber emblems row */}
+            {completedIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
+                {completedIds.map((id) => (
+                  <span
+                    key={id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D4AF6A]/28 bg-[#D4AF6A]/10 text-[11px] font-medium text-[#F4E4B9] whitespace-normal leading-snug"
+                  >
+                    <PortalVisualIcon portal={id} className="w-3.5 h-3.5 text-[#E8C987] shrink-0" />
+                    <span>{PORTALS[id].shortTitle[lang]}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Completion Progress Bar + Footer */}
+            <div className="space-y-2.5">
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#D4AF6A] via-[#E8C987] to-[#A684F0] transition-all duration-500"
+                  style={{ width: `${Math.max(synthesis.completionPct, 4)}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#B9B09E]">
+                <span>karmakura.com/diploma</span>
+                <span>{issuedDate}</span>
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Keepsake Export & Actions Bar */}
+        <div className="diploma-no-print flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-black/12 dark:border-white/14 bg-white/85 dark:bg-[#14182B] text-[#1A1815] dark:text-[#F4E8CC] hover:border-[#D4AF6A]/60 transition-colors min-h-[42px]"
+            >
+              <Camera className="w-4 h-4 text-[#B8903D] dark:text-[#D4AF6A]" />
+              <span>
+                {diplomaPhotoUrl
+                  ? t(lang, {
+                      en: 'Change Photo',
+                      es: 'Cambiar foto',
+                      th: 'เปลี่ยนรูปภาพ',
+                      ja: '写真を変更',
+                      ko: '사진 변경',
+                      zh: '更換照片',
+                      vi: 'Đổi ảnh',
+                      hi: 'फ़ोटो बदलें',
+                    })
+                  : t(lang, {
+                      en: 'Upload Photo',
+                      es: 'Subir foto',
+                      th: 'อัปโหลดรูปภาพ',
+                      ja: '写真をアップロード',
+                      ko: '사진 업로드',
+                      zh: '上傳照片',
+                      vi: 'Tải ảnh lên',
+                      hi: 'फ़ोटो अपलोड करें',
+                    })}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleDownloadDiplomaPng()}
+              disabled={exportBusy !== null}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#D4AF6A]/55 bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E4C27F] transition-colors min-h-[42px] disabled:opacity-60"
+            >
+              <Download className="w-4 h-4" />
+              <span>
+                {exportBusy === 'png'
+                  ? '...'
+                  : t(lang, {
+                      en: 'Download PNG',
+                      es: 'Descargar PNG',
+                      th: 'ดาวน์โหลด PNG',
+                      ja: 'PNGを保存',
+                      ko: 'PNG 저장',
+                      zh: '下載 PNG',
+                      vi: 'Tải PNG',
+                      hi: 'PNG डाउनलोड',
+                    })}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-black/12 dark:border-white/14 bg-white/85 dark:bg-[#14182B] text-[#1A1815] dark:text-[#F4E8CC] hover:border-[#D4AF6A]/60 transition-colors min-h-[42px]"
+            >
+              <Printer className="w-4 h-4 text-[#B8903D] dark:text-[#D4AF6A]" />
+              <span>
+                {t(lang, {
+                  en: 'Print / PDF',
+                  es: 'Imprimir / PDF',
+                  th: 'พิมพ์ / PDF',
+                  ja: '印刷 / PDF',
+                  ko: '인쇄 / PDF',
+                  zh: '列印 / PDF',
+                  vi: 'In / PDF',
+                  hi: 'प्रिंट / PDF',
+                })}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleOpenStoryCard()}
+              disabled={exportBusy !== null}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#A684F0]/45 bg-[#A684F0]/14 text-[#43297C] dark:text-[#E2D4FF] hover:bg-[#A684F0]/22 transition-colors min-h-[42px] disabled:opacity-60"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>
+                {exportBusy === 'story'
+                  ? '...'
+                  : t(lang, {
+                      en: '9:16 Story Card',
+                      es: 'Tarjeta 9:16',
+                      th: 'การ์ดสตอรี่ 9:16',
+                      ja: '9:16ストーリー',
+                      ko: '9:16 스토리 카드',
+                      zh: '9:16 動態卡',
+                      vi: 'Thẻ 9:16',
+                      hi: '9:16 स्टोरी कार्ड',
+                    })}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {synthesis.completedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleSaveToJournal}
+                disabled={savedNotice}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors min-h-[42px] ${
+                  savedNotice
+                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200'
+                    : 'border-[#D4AF6A]/45 bg-[#D4AF6A]/18 hover:bg-[#D4AF6A]/28 text-[#3D2E10] dark:text-[#FFF4D6]'
+                }`}
+              >
+                {savedNotice ? (
+                  <BookmarkCheck className="w-4 h-4" />
+                ) : (
+                  <BookmarkPlus className="w-4 h-4" />
+                )}
+                <span>
+                  {savedNotice
+                    ? t(lang, {
+                        th: 'บันทึกแล้ว',
+                        ja: '保存済み',
+                        ko: '저장됨',
+                        zh: '已存入筆記',
+                        vi: 'Đã lưu',
+                        hi: 'सहेजा गया',
+                        es: 'Guardado',
+                        en: 'Saved to Journal',
+                      })
+                    : t(lang, {
+                        th: 'บันทึกรายงานรวม',
+                        ja: '統合レポートを保存',
+                        ko: '통합 리포트 저장',
+                        zh: '儲存綜合報告',
+                        vi: 'Lưu báo cáo tổng hợp',
+                        hi: 'समग्र रिपोर्ट सहेजें',
+                        es: 'Guardar síntesis',
+                        en: 'Save Synthesis',
+                      })}
+                </span>
+              </button>
+            )}
+
+            {synthesis.completedCount > 0 && !confirmClear && (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-black/10 dark:border-white/14 text-[#5D574E] dark:text-[#CFC7B9] hover:bg-black/5 dark:hover:bg-white/8 transition-colors min-h-[42px]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>
+                  {t(lang, {
+                    th: 'ล้างข้อมูลรวม',
+                    ja: '履歴リセット',
+                    ko: '초기화',
+                    zh: '重設檔案',
+                    vi: 'Đặt lại',
+                    hi: 'रीसेट',
+                    es: 'Reiniciar',
+                    en: 'Reset',
+                  })}
+                </span>
+              </button>
+            )}
+
+            {confirmClear && (
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-400/40 bg-rose-500/12 text-xs">
+                <span className="text-rose-700 dark:text-rose-200 font-medium">Clear local report?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearEcosystemModules(false);
+                    setConfirmClear(false);
+                    setSavedNotice(false);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-semibold"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-2 py-1 rounded-lg text-[#5D574E] dark:text-[#D6CFC2]"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {exportError && (
+          <p className="diploma-no-print text-xs font-medium text-rose-600 dark:text-rose-300">
+            {exportError}
+          </p>
+        )}
       </section>
+
+      {/* 9:16 SOCIAL STORY CARD PREVIEW MODAL */}
+      {storyPreviewUrl && (
+        <div
+          className="diploma-no-print fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="9:16 Story Card Preview"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setStoryPreviewUrl(null);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-[#D4AF6A]/45 bg-[#0D1120] text-[#FAF5EB] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-xs font-mono-tabular uppercase tracking-[0.18em] text-[#D4AF6A]">
+                9:16 Story Card
+              </span>
+              <button
+                type="button"
+                onClick={() => setStoryPreviewUrl(null)}
+                aria-label="Close preview"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-hidden p-3 flex items-center justify-center bg-[#070912]">
+              <img
+                src={storyPreviewUrl}
+                alt="Karmakura Soul Diploma 9:16 story card"
+                className="max-h-[66dvh] w-auto rounded-2xl border border-[#D4AF6A]/30 shadow-xl object-contain"
+              />
+            </div>
+
+            <div className="p-3.5 border-t border-white/10 grid grid-cols-2 gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDownloadStoryPng}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#D4AF6A] text-[#0E111D] text-xs font-semibold hover:bg-[#E4C27F]"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleShareStory()}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#D4AF6A]/45 bg-[#D4AF6A]/15 text-[#FFF2D2] text-xs font-semibold hover:bg-[#D4AF6A]/25"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Share</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* DYNAMIC CROSS-MODULE SYNTHESIS THREADS */}
       {synthesis.completedCount > 0 && (

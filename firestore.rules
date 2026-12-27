@@ -50,7 +50,7 @@ service cloud.firestore {
     }
 
     function isValidPortal(val) {
-      return val is string && val in ['home', 'birthday', 'meridian', 'tarot', 'wisdom', 'dream', 'lottery', 'crystal', 'horoscope', 'ouija', 'community'];
+      return val is string && val in ['home', 'birthday', 'meridian', 'tarot', 'wisdom', 'dream', 'lottery', 'crystal', 'horoscope', 'ouija', 'community', 'archetype', 'holistic'];
     }
 
     function isValidEmpowermentKind(val) {
@@ -132,6 +132,13 @@ service cloud.firestore {
           'resonanceDepth',
           'dominantElement',
           'lastPortalSymbol',
+          'wisdomStreakCount',
+          'wisdomStreakLastDate',
+          'wisdomBookmarks',
+          'archetypeCode',
+          'archetypeMode',
+          'archetypeCompletedAt',
+          'archetypeLeftPcts',
           'createdAt',
           'updatedAt'
         ])
@@ -161,6 +168,21 @@ service cloud.firestore {
         && (!('resonanceDepth' in data) || (data.resonanceDepth is int && data.resonanceDepth >= 0 && data.resonanceDepth <= 1000))
         && (!('dominantElement' in data) || isValidElement(data.dominantElement))
         && (!('lastPortalSymbol' in data) || (data.lastPortalSymbol is string && data.lastPortalSymbol.size() <= 80))
+        && (!('wisdomStreakCount' in data) || (data.wisdomStreakCount is int && data.wisdomStreakCount >= 0 && data.wisdomStreakCount <= 10000))
+        && (!('wisdomStreakLastDate' in data) || (data.wisdomStreakLastDate is string && data.wisdomStreakLastDate.size() <= 10))
+        && (!('wisdomBookmarks' in data) || (
+          data.wisdomBookmarks is list
+          && data.wisdomBookmarks.size() <= 40
+          && (data.wisdomBookmarks.size() == 0 || (data.wisdomBookmarks[0] is string && data.wisdomBookmarks[0].size() <= 64))
+        ))
+        && (!('archetypeCode' in data) || (data.archetypeCode is string && data.archetypeCode.size() <= 12 && data.archetypeCode.matches('^[A-Z]{4}-[A-Z]{2}$')))
+        && (!('archetypeMode' in data) || (data.archetypeMode is string && data.archetypeMode in ['quick', 'deep']))
+        && (!('archetypeCompletedAt' in data) || (data.archetypeCompletedAt is string && data.archetypeCompletedAt.size() <= 32))
+        && (!('archetypeLeftPcts' in data) || (
+          data.archetypeLeftPcts is list
+          && data.archetypeLeftPcts.size() == 6
+          && data.archetypeLeftPcts[0] is int && data.archetypeLeftPcts[0] >= 0 && data.archetypeLeftPcts[0] <= 100
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -331,6 +353,13 @@ service cloud.firestore {
           'resonanceDepth',
           'dominantElement',
           'lastPortalSymbol',
+          'wisdomStreakCount',
+          'wisdomStreakLastDate',
+          'wisdomBookmarks',
+          'archetypeCode',
+          'archetypeMode',
+          'archetypeCompletedAt',
+          'archetypeLeftPcts',
           'updatedAt'
         ]);
 

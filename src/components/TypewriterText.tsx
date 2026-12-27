@@ -3,6 +3,8 @@ import { Language } from '../types';
 import { t, UI_COPY } from '../lib/i18n';
 import {
   getSpeechLocaleForLang,
+  hasUserUnlockedAudio,
+  speakText,
   SpeechSyncState,
   subscribeSpeechSync,
 } from '../lib/soundAndVoice';
@@ -33,10 +35,10 @@ function findScrollContainer(el: HTMLElement | null): HTMLElement | Window {
 interface TypewriterTextProps {
   text: string;
   lang: Language;
-  /** Milliseconds per character (defaults to 28ms for smooth, natural reveal) */
+  /** Milliseconds per character (defaults to 40ms for calm 35-45ms/char reveal) */
   speedMs?: number;
   className?: string;
-  /** Kept for backwards compatibility; auto-play TTS is strictly disabled */
+  /** Automatically triggers TTS narration once user audio is unlocked */
   autoSpeak?: boolean;
   /** Optional override string to speak aloud */
   spokenText?: string;
@@ -124,7 +126,7 @@ function tokenizeWordsForSync(raw: string, lang: Language): { tokens: WordToken[
 export const TypewriterText: React.FC<TypewriterTextProps> = ({
   text,
   lang,
-  speedMs = 28,
+  speedMs = 40,
   className = '',
   autoSpeak = false,
   spokenText,
@@ -155,12 +157,10 @@ export const TypewriterText: React.FC<TypewriterTextProps> = ({
   const onSpeechChangeRef = useRef(onSpeechChange);
   onSpeechChangeRef.current = onSpeechChange;
   const speechActiveRef = useRef(false);
+  const autoSpokeKeyRef = useRef<string>('');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const programmaticScrollUntilRef = useRef<number>(0);
-
-  // Automatic TTS is strictly disabled; voice only plays when triggered by the user.
-  void autoSpeak;
 
   useEffect(() => {
     armChromeAiGestureListener();
@@ -272,13 +272,38 @@ export const TypewriterText: React.FC<TypewriterTextProps> = ({
     return { isReadingThisBlock: true, activeWordIndex: found };
   }, [speechSync, normalized, tokens]);
 
-  // Immediately finish reveal if the user presses Listen Aloud so eye & voice stay locked word-by-word
+  // Trigger auto-TTS narration immediately once unlocked by a prior user gesture
   useEffect(() => {
-    if (syncMatch.isReadingThisBlock && (!skipped || visibleLength < displayText.length)) {
+    if (!autoSpeak || disableAudio) return;
+    const payload = (spokenText || displayText).trim();
+    if (!payload) return;
+    if (!hasUserUnlockedAudio()) return;
+
+    const dedupeKey = `${lang}::${payload.slice(0, 80)}`;
+    if (autoSpokeKeyRef.current === dedupeKey) return;
+    autoSpokeKeyRef.current = dedupeKey;
+
+    speakText(payload, lang, undefined, undefined, {
+      steadySlow,
+      playBowlChime,
+    });
+  }, [autoSpeak, disableAudio, spokenText, displayText, lang, steadySlow, playBowlChime]);
+
+  // If live TTS advances past currently typed text, glide the reveal smoothly ahead of the spoken cursor
+  useEffect(() => {
+    if (!syncMatch.isReadingThisBlock) return;
+    if (!autoSpeak && (!skipped || visibleLength < displayText.length)) {
       setSkipped(true);
       setVisibleLength(displayText.length);
+      return;
     }
-  }, [syncMatch.isReadingThisBlock, skipped, visibleLength, displayText.length]);
+    if (syncMatch.activeWordIndex >= 0 && tokens[syncMatch.activeWordIndex]) {
+      const spokenEnd = tokens[syncMatch.activeWordIndex].normEnd;
+      if (spokenEnd > visibleLength) {
+        setVisibleLength(Math.min(displayText.length, spokenEnd + 18));
+      }
+    }
+  }, [syncMatch.isReadingThisBlock, syncMatch.activeWordIndex, autoSpeak, skipped, visibleLength, displayText.length, tokens]);
 
   useEffect(() => {
     onSpeechChangeRef.current?.(syncMatch.isReadingThisBlock);

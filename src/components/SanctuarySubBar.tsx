@@ -5,6 +5,7 @@ import {
   BookOpen,
   Clock,
   CloudRain,
+  Compass,
   EyeOff,
   Flame,
   MessageCircle,
@@ -18,7 +19,9 @@ import {
   Waves,
 } from 'lucide-react';
 import { Language, PortalId } from '../types';
-import { t, UI_COPY } from '../lib/i18n';
+import { PORTAL_ORDER, PORTALS, t, UI_COPY } from '../lib/i18n';
+import { getPortalHref } from '../lib/seoRoutes';
+import { PortalVisualIcon } from './PortalVisualIcon';
 import {
   pickSacredText,
   SACRED_TRADITIONS,
@@ -38,7 +41,6 @@ import {
   JungleAudioState,
   SLEEP_TIMER_PRESETS,
 } from '../lib/jungleAudioEngine';
-import { subscribeReadingStage } from '../lib/readingStageStore';
 import { TraditionGuideSilhouette } from './TraditionGuideSilhouette';
 
 interface SanctuarySubBarProps {
@@ -46,6 +48,7 @@ interface SanctuarySubBarProps {
   activePortal: PortalId;
   activeTradition: SacredTraditionId;
   onSelectTradition: (id: SacredTraditionId) => void;
+  onSelectPortal?: (portal: PortalId) => void;
   activeAnimal: LivingAnimalKind;
   onSelectAnimal: (animalId: LivingAnimalKind, companionId: string) => void;
   birdKind: LivingBirdKind;
@@ -83,15 +86,16 @@ function SoundscapeIcon({ id, className }: { id: AmbientSoundscapeId; className?
 }
 
 /**
- * Neat docked bottom sub-bar housing secondary sanctuary tools.
- * Every visual cue enlarges smoothly on hover and expands its bold localized label
- * so navigation is effortless and 100% matched to the active language.
+ * Permanent docked bottom bar (non-floating, never overlaps central stage).
+ * Houses quick actions, direct audio/ambience mute toggle, traditions, companions,
+ * messages, guide, and crawlable chamber index.
  */
 export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   lang,
   activePortal,
   activeTradition,
   onSelectTradition,
+  onSelectPortal,
   activeAnimal,
   onSelectAnimal,
   birdKind,
@@ -110,11 +114,8 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   void isAdmin;
   void onOpenAdminStudio;
   const copy = UI_COPY[lang];
-  const [openMenu, setOpenMenu] = useState<'none' | 'traditions' | 'animals' | 'ambience'>('none');
+  const [openMenu, setOpenMenu] = useState<'none' | 'traditions' | 'animals' | 'ambience' | 'chambers'>('none');
   const [audioState, setAudioState] = useState<JungleAudioState>(() => jungleAudioEngine.getState());
-  const [readingStageActive, setReadingStageActive] = useState(false);
-  const [dockHovered, setDockHovered] = useState(false);
-  const [dockTappedOpen, setDockTappedOpen] = useState(false);
   const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
   const barRef = useRef<HTMLDivElement | null>(null);
 
@@ -130,26 +131,15 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   }, [audioState.sleepTimerEndMs]);
 
   useEffect(() => {
-    return subscribeReadingStage((active) => {
-      setReadingStageActive(active);
-      if (active) {
-        setDockTappedOpen(false);
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    if (openMenu === 'none' && !dockTappedOpen) return;
+    if (openMenu === 'none') return;
     const onOutside = (e: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
         setOpenMenu('none');
-        setDockTappedOpen(false);
       }
     };
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpenMenu('none');
-        setDockTappedOpen(false);
       }
     };
     window.addEventListener('mousedown', onOutside);
@@ -158,9 +148,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       window.removeEventListener('mousedown', onOutside);
       window.removeEventListener('keydown', onEsc);
     };
-  }, [openMenu, dockTappedOpen]);
-
-  const isShrunk = readingStageActive && !dockHovered && !dockTappedOpen && openMenu === 'none';
+  }, [openMenu]);
 
   const toggleRain = () => {
     jungleAudioEngine.setAsmrPlaying(!audioState.asmrPlaying, activePortal);
@@ -348,14 +336,16 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   return (
     <div
       ref={barRef}
-      onMouseEnter={() => setDockHovered(true)}
-      onMouseLeave={() => setDockHovered(false)}
-      className={`fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex flex-col pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isShrunk
-          ? 'right-3 items-end max-w-[calc(100vw-24px)]'
-          : 'left-1/2 -translate-x-1/2 items-center max-w-[calc(100vw-16px)]'
+      data-sanctuary-dock="permanent"
+      className={`relative shrink-0 w-full z-30 border-t transition-colors duration-300 ${
+        isMeridian
+          ? 'bg-[#0B0710]/96 border-[#C83E4D]/25 text-[#F6ECE1]'
+          : 'bg-[#F6F2EA]/96 dark:bg-[#0B0E18]/96 border-black/8 dark:border-[#D4AF6A]/18 text-[#1C1917] dark:text-[#F6EFE2]'
       }`}
     >
+      {/* Anchored Upward Popover Container */}
+      {openMenu !== 'none' && (
+        <div className="pointer-events-none absolute bottom-full inset-x-0 mb-2 flex justify-center px-3 z-40">
       {/* Upward Popover: 8 Sacred Traditions / God Types */}
       {openMenu === 'traditions' && (
         <div
@@ -365,7 +355,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
           }}
-          className="pointer-events-auto mb-2.5 w-[min(92vw,356px)] p-3.5 rounded-2xl bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border border-[#D4AF6A]/40 shadow-2xl space-y-2.5"
+          className="pointer-events-auto w-[min(92vw,356px)] p-3.5 rounded-2xl bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border border-[#D4AF6A]/40 shadow-2xl space-y-2.5"
         >
           <div className="px-1.5 flex items-center justify-between text-xs font-bold tracking-wide text-[#7A5B1F] dark:text-[#F3D895]">
             <span>{labels.traditionsHeader}</span>
@@ -689,118 +679,64 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         </div>
       )}
 
-      {/* Auto-Shrunk Compact Corner Pill during Active Reading Stage (hover or tap expands back to full dock) */}
-      {isShrunk ? (
-        <div
-          data-sanctuary-dock="shrunk"
-          style={{
-            backdropFilter: 'blur(14px)',
-            WebkitBackdropFilter: 'blur(14px)',
-          }}
-          className={`pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full border shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all duration-300 ${
-            isMeridian
-              ? 'bg-[#120A14]/78 border-[#C83E4D]/45 text-[#F6DFB0]'
-              : 'bg-[#F6F2EA]/82 dark:bg-[#111524]/82 border-black/14 dark:border-[#D4AF6A]/38 text-[#1C1917] dark:text-[#F6EFE2]'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setDockTappedOpen(true)}
-            aria-label={t(lang, {
-              th: 'ขยายแถบเครื่องมือเสียงและบรรยากาศ',
-              ja: 'サウンドドックを展開',
-              ko: '사운드 독 펼치기',
-              zh: '展開音效工具列',
-              vi: 'Mở rộng thanh âm thanh',
-              hi: 'साउंड डॉक खोलें',
-              es: 'Expandir barra ambiental',
-              en: 'Expand ambient dock',
-            })}
-            title={`${activeSoundscapeMeta.labels[lang] || activeSoundscapeMeta.labels.en} — ${labels.settings}`}
-            className={`relative inline-flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
-              audioState.asmrPlaying
-                ? isMeridian
-                  ? 'bg-[#C83E4D]/28 text-[#F7DFAC]'
-                  : 'bg-[#D4AF6A]/24 text-[#7A5B1F] dark:text-[#F3D895]'
-                : 'hover:bg-black/6 dark:hover:bg-white/10'
-            }`}
-          >
-            <SoundscapeIcon id={audioState.activeSoundscape} className="w-[18px] h-[18px]" />
-            {audioState.asmrPlaying && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#64A99A]"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleRain();
-            }}
-            aria-label={
-              audioState.asmrPlaying
-                ? t(lang, {
-                    th: 'ปิดเสียงบรรยากาศ',
-                    ja: '環境音をミュート',
-                    ko: '배경음 음소거',
-                    zh: '靜音背景音景',
-                    vi: 'Tắt tiếng nền',
-                    hi: 'म्यूट करें',
-                    es: 'Silenciar ambiente',
-                    en: 'Mute ambient sound',
-                  })
-                : t(lang, {
-                    th: 'เปิดเสียงบรรยากาศ',
-                    ja: '環境音を再生',
-                    ko: '배경음 켜기',
-                    zh: '開啟背景音景',
-                    vi: 'Bật tiếng nền',
-                    hi: 'ध्वनि चालू करें',
-                    es: 'Activar ambiente',
-                    en: 'Unmute ambient sound',
-                  })
-            }
-            title={
-              audioState.asmrPlaying
-                ? t(lang, { th: 'ปิดเสียง', ja: 'ミュート', ko: '음소거', zh: '靜音', vi: 'Tắt tiếng', hi: 'म्यूट', es: 'Silenciar', en: 'Mute' })
-                : t(lang, { th: 'เปิดเสียง', ja: '再生', ko: '켜기', zh: '開啟', vi: 'Bật tiếng', hi: 'चालू करें', es: 'Activar', en: 'Unmute' })
-            }
-            className={`inline-flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
-              audioState.asmrPlaying
-                ? isMeridian
-                  ? 'text-[#E8C97E] hover:bg-white/10'
-                  : 'text-[#6F4F15] dark:text-[#E8C97E] hover:bg-black/6 dark:hover:bg-white/10'
-                : isMeridian
-                  ? 'text-[#C8B9AE] hover:bg-white/10'
-                  : 'text-stone-500 dark:text-stone-400 hover:bg-black/6 dark:hover:bg-white/10'
-            }`}
-          >
-            {audioState.asmrPlaying ? (
-              <Volume2 className="w-[17px] h-[17px]" />
-            ) : (
-              <VolumeX className="w-[17px] h-[17px]" />
-            )}
-          </button>
+          {/* Upward Popover: Crawlable Chambers Quick Directory */}
+          {openMenu === 'chambers' && (
+            <div
+              role="dialog"
+              aria-label="Karmakura Chambers"
+              style={{
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+              }}
+              className={`pointer-events-auto w-[min(92vw,360px)] p-3.5 rounded-2xl border shadow-2xl space-y-2.5 ${
+                isMeridian
+                  ? 'bg-[#120A14]/96 border-[#C83E4D]/45 text-[#F6ECE1]'
+                  : 'bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border-[#D4AF6A]/40 text-[#1E212B] dark:text-[#F4EEE4]'
+              }`}
+            >
+              <div className="px-1 flex items-center justify-between text-xs font-bold tracking-wide text-[#7A5B1F] dark:text-[#F3D895]">
+                <span>Karmakura</span>
+                <span className="opacity-75 font-normal">© {new Date().getFullYear()}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 max-h-[46vh] overflow-y-auto chamber-scrollbar">
+                {PORTAL_ORDER.map((id) => {
+                  const selected = activePortal === id;
+                  return (
+                    <a
+                      key={id}
+                      href={getPortalHref(id, lang)}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          onSelectPortal?.(id);
+                          setOpenMenu('none');
+                        }
+                      }}
+                      className={`flex items-center gap-2 px-2.5 py-2 min-h-[42px] rounded-xl border text-left transition-colors ${
+                        selected
+                          ? 'bg-[#D4AF6A]/22 border-[#D4AF6A] text-[#141210] dark:text-[#FAF6EE]'
+                          : 'border-black/10 dark:border-white/10 text-[#262936] dark:text-[#E5DDD0] hover:border-[#D4AF6A]/60 hover:bg-black/5 dark:hover:bg-white/6'
+                      }`}
+                    >
+                      <PortalVisualIcon portal={id} className="w-4 h-4 shrink-0" />
+                      <span className="text-[13px] font-bold whitespace-normal leading-snug">
+                        {PORTALS[id].shortTitle[lang]}
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      ) : (
-      /* Sleek Centered Docked Bottom Sub-Bar (Enlarges & Reveals Bold Label on Hover) */
+      )}
+
+      {/* Permanent Edge-to-Edge Docked Bottom Bar */}
       <nav
-        data-sanctuary-dock="true"
         aria-label={labels.settings}
-        style={{
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-        }}
-        className={`pointer-events-auto flex items-center gap-1 px-2 py-1 min-h-[52px] max-w-[calc(100vw-16px)] overflow-x-auto no-scrollbar rounded-2xl border shadow-[0_12px_34px_rgba(0,0,0,0.34)] transition-colors duration-300 ${
-          isMeridian
-            ? 'bg-[#120A14]/94 border-[#C83E4D]/40'
-            : 'bg-[#F6F2EA]/95 dark:bg-[#111524]/95 border-black/12 dark:border-[#D4AF6A]/35'
-        }`}
+        className="max-w-[1440px] mx-auto px-2 sm:px-6 h-[52px] sm:h-[54px] pb-[env(safe-area-inset-bottom)] flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
       >
-        {/* 1. Sacred Guides / God Types */}
+        {/* 1. Sacred Guides / Traditions */}
         <button
           type="button"
           onClick={() => setOpenMenu((m) => (m === 'traditions' ? 'none' : 'traditions'))}
@@ -838,7 +774,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           <span className={expandingLabel}>{labels.animals}</span>
         </button>
 
-        {/* 3. Ambient Soundscapes (8 Procedural Web Audio Scenes + Master Volume) */}
+        {/* 3. Ambient Soundscapes Picker */}
         <button
           type="button"
           onClick={() => setOpenMenu((m) => (m === 'ambience' ? 'none' : 'ambience'))}
@@ -868,15 +804,45 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           )}
         </button>
 
-        <span aria-hidden="true" className="w-px h-5 bg-black/12 dark:bg-white/15 mx-0.5" />
+        {/* 4. Quick Mute / Unmute Audio Toggle */}
+        <button
+          type="button"
+          onClick={toggleRain}
+          aria-label={audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
+          title={audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
+          className={`${iconBtnBase} ${
+            audioState.asmrPlaying
+              ? isMeridian
+                ? 'text-[#E8C97E] hover:bg-white/10'
+                : 'text-[#7A5B1F] dark:text-[#E8C97E] hover:bg-black/6 dark:hover:bg-white/10'
+              : isMeridian
+                ? 'text-[#A99B90] hover:text-[#FFF8EE] hover:bg-white/10'
+                : 'text-[#5A5F72] dark:text-[#989286] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
+          }`}
+        >
+          {audioState.asmrPlaying ? (
+            <Volume2 className="w-[18px] h-[18px] shrink-0" />
+          ) : (
+            <VolumeX className="w-[18px] h-[18px] shrink-0" />
+          )}
+          <span className={expandingLabel}>
+            {audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
+          </span>
+        </button>
 
-        {/* 3. Direct Messages */}
+        <span aria-hidden="true" className="w-px h-5 bg-black/12 dark:bg-white/15 mx-0.5 shrink-0" />
+
+        {/* 5. Direct Messages */}
         <button
           type="button"
           onClick={onOpenDm}
           aria-label={labels.messages}
           title={labels.messages}
-          className={`${iconBtnBase} relative text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10`}
+          className={`${iconBtnBase} relative ${
+            isMeridian
+              ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
+              : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
+          }`}
         >
           <MessageCircle className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
           <span className={expandingLabel}>{labels.messages}</span>
@@ -888,19 +854,41 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           )}
         </button>
 
-        {/* 4. Sanctuary Guide */}
+        {/* 6. Sanctuary Guide & Legal */}
         <button
           type="button"
           onClick={onOpenGuide}
           aria-label={labels.guide}
           title={labels.guide}
-          className={`${iconBtnBase} text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10`}
+          className={`${iconBtnBase} ${
+            isMeridian
+              ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
+              : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
+          }`}
         >
           <BookOpen className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
           <span className={expandingLabel}>{labels.guide}</span>
         </button>
+
+        {/* 7. Chambers Quick Index (Crawlable SEO links) */}
+        <button
+          type="button"
+          onClick={() => setOpenMenu((m) => (m === 'chambers' ? 'none' : 'chambers'))}
+          aria-label="Karmakura Chambers"
+          aria-expanded={openMenu === 'chambers'}
+          title="Karmakura Chambers"
+          className={`${iconBtnBase} ${
+            openMenu === 'chambers'
+              ? 'bg-[#D4AF6A]/22 text-[#7A5B1F] dark:text-[#F3D895]'
+              : isMeridian
+                ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
+                : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
+          }`}
+        >
+          <Compass className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
+          <span className={expandingLabel}>Chambers</span>
+        </button>
       </nav>
-      )}
     </div>
   );
 };

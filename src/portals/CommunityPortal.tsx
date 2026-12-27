@@ -24,7 +24,7 @@ import { playSanctuaryTone, speakText, stopSpeaking } from '../lib/soundAndVoice
 import { AvatarBadge } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
-import communityBannerDarkImg from '../assets/images/community_banner_dark_1797758329860.jpg';
+import communityBannerDarkImg from '../assets/images/support-circle-community-banner.jpg';
 
 const STORAGE_COMMUNITY_KEY = 'karmakura_community_v1';
 

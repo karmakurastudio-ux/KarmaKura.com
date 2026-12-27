@@ -1,4 +1,9 @@
-import { ArchetypeResult, resolveArchetypeProfile } from '../data/archetype64Data';
+import {
+  ArchetypeResult,
+  AxisScore,
+  COSMIC_AXES,
+  resolveArchetypeProfile,
+} from '../data/archetype64Data';
 import { Language, PortalId } from '../types';
 import { t } from './i18n';
 
@@ -51,6 +56,16 @@ const listeners = new Set<EcosystemListener>();
 
 type NavListener = (portal: PortalId) => void;
 const navListeners = new Set<NavListener>();
+
+type ArchetypeSavedListener = (result: ArchetypeResult) => void;
+const archetypeSavedListeners = new Set<ArchetypeSavedListener>();
+
+export function subscribeArchetypeSaved(listener: ArchetypeSavedListener): () => void {
+  archetypeSavedListeners.add(listener);
+  return () => {
+    archetypeSavedListeners.delete(listener);
+  };
+}
 
 export function subscribeGlobalPortalNavigation(listener: NavListener): () => void {
   navListeners.add(listener);
@@ -158,13 +173,73 @@ export function subscribeEcosystemProfile(listener: EcosystemListener): () => vo
 
 export function saveArchetypeToEcosystem(result: ArchetypeResult): UnifiedEcosystemProfile {
   const current = loadUnifiedEcosystemProfile();
+  const normalized: ArchetypeResult = {
+    ...result,
+    profile: resolveArchetypeProfile(result.code),
+  };
   const next: UnifiedEcosystemProfile = {
     ...current,
     updatedAt: new Date().toISOString(),
-    archetype: {
-      ...result,
-      profile: resolveArchetypeProfile(result.code),
-    },
+    archetype: normalized,
+  };
+  persistProfile(next);
+  archetypeSavedListeners.forEach((fn) => fn(normalized));
+  return next;
+}
+
+/**
+ * Reconstructs a saved 64-Archetype result from compact Firestore fields without bouncing back.
+ */
+export function hydrateArchetypeFromCloud(
+  code: string,
+  mode: 'quick' | 'deep' | undefined,
+  completedAt: string | undefined,
+  leftPcts: number[] | undefined
+): UnifiedEcosystemProfile | null {
+  if (!/^[A-Z]{4}-[A-Z]{2}$/.test(code) || !Array.isArray(leftPcts) || leftPcts.length !== 6) {
+    return null;
+  }
+  const axes: AxisScore[] = COSMIC_AXES.map((def, idx) => {
+    const leftPct = Math.max(0, Math.min(100, Math.round(Number(leftPcts[idx] ?? 50))));
+    const rightPct = 100 - leftPct;
+    const isLeft = leftPct >= rightPct;
+    return {
+      axis: def.id,
+      leftCode: def.leftCode,
+      rightCode: def.rightCode,
+      leftName: def.leftName,
+      rightName: def.rightName,
+      leftPct,
+      rightPct,
+      dominantCode: isLeft ? def.leftCode : def.rightCode,
+      dominantName: isLeft ? def.leftName : def.rightName,
+      dominantPct: isLeft ? leftPct : rightPct,
+    };
+  });
+
+  const current = loadUnifiedEcosystemProfile();
+  const hydrated: ArchetypeResult = {
+    code,
+    mode: mode === 'deep' ? 'deep' : 'quick',
+    completedAt: completedAt || new Date().toISOString(),
+    axes,
+    profile: resolveArchetypeProfile(code),
+  };
+
+  // Prefer the more recent completion if local already has one
+  if (
+    current.archetype &&
+    current.archetype.completedAt &&
+    completedAt &&
+    current.archetype.completedAt > completedAt
+  ) {
+    return current;
+  }
+
+  const next: UnifiedEcosystemProfile = {
+    ...current,
+    updatedAt: new Date().toISOString(),
+    archetype: hydrated,
   };
   persistProfile(next);
   return next;

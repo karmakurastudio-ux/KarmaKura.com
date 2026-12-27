@@ -144,7 +144,7 @@ export const JungleGlassDock: React.FC<JungleGlassDockProps> = ({
                   }`}
                 >
                   <SpeciesIcon species={item.species} className="w-4 h-4 shrink-0" />
-                  <span className="text-[10px] leading-tight truncate max-w-[70px]">
+                  <span className="text-[10px] leading-snug whitespace-normal text-center">
                     {item.name}
                   </span>
                 </button>

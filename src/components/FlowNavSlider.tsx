@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Language, LocalizedText, PortalId } from '../types';
 import { PORTAL_ORDER, PORTALS, t } from '../lib/i18n';
 import { PORTAL_THEMES } from '../lib/portalTheme';
+import { getPortalHref } from '../lib/seoRoutes';
 import { PortalVisualIcon } from './PortalVisualIcon';
 
 interface FlowNavSliderProps {
@@ -13,10 +14,6 @@ interface FlowNavSliderProps {
   onStepPortal: (dir: -1 | 1) => void;
 }
 
-/**
- * Concise 1-line orientation descriptions for each portal shown beneath the slider
- * on desktop hover, mobile finger-scroll/touch, and at rest for the active tab.
- */
 const PORTAL_ONE_LINE_HINT: Record<PortalId, LocalizedText> = {
   home: {
     th: 'ศูนย์รวมพยากรณ์ประจำวันและทางลัดสู่ทุกห้องศาสตร์',
@@ -150,6 +147,14 @@ const PORTAL_ONE_LINE_HINT: Record<PortalId, LocalizedText> = {
   },
 };
 
+/**
+ * Center-Locked Luminous Tab Carousel:
+ * - Uses CSS scroll-snap (`snap-x snap-mandatory`) with symmetric 50% edge padding so
+ *   ANY chamber tab (including first & last) locks cleanly into the exact horizontal center.
+ * - Active centered tab radiates a soft chamber-colored spotlight halo (`scale: 1.06`, `opacity: 1`).
+ * - Inactive peripheral tabs gently recede (`opacity: 0.55`, `scale: 0.92`).
+ * - Every tab uses a crawlable `<a href>` link for SEO while intercepting clicks for SPA transitions.
+ */
 export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
   lang,
   activePortal,
@@ -158,80 +163,98 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
   onStepPortal,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<Partial<Record<PortalId, HTMLButtonElement | null>>>({});
+  const tabRefs = useRef<Partial<Record<PortalId, HTMLAnchorElement | null>>>({});
   const scrollIdleTimerRef = useRef<number | null>(null);
-  const switchRevealTimerRef = useRef<number | null>(null);
-  const prevPortalRef = useRef<PortalId>(activePortal);
-  const touchActiveRef = useRef<boolean>(false);
-  const suppressScrollPreviewUntilRef = useRef<number>(0);
+  const programmaticUntilRef = useRef<number>(0);
+  const isInitialMountRef = useRef<boolean>(true);
 
-  const [previewPortal, setPreviewPortal] = useState<PortalId | null>(null);
-  const [recentSwitchVisible, setRecentSwitchVisible] = useState<boolean>(false);
+  const [hoveredPortal, setHoveredPortal] = useState<PortalId | null>(null);
 
-  const activeIndex = PORTAL_ORDER.indexOf(activePortal);
-  const displayPortal = previewPortal ?? activePortal;
-  const displayIndex = PORTAL_ORDER.indexOf(displayPortal);
-  const isPreviewingOther = previewPortal !== null && previewPortal !== activePortal;
-  const showOrientationBar = previewPortal !== null || recentSwitchVisible;
+  const activeTheme = PORTAL_THEMES[activePortal];
+  const displayPortal = hoveredPortal ?? activePortal;
   const displayTheme = PORTAL_THEMES[displayPortal];
 
-  // Briefly reveal orientation bar for 2 seconds when switching tabs, then collapse to 0px
-  useEffect(() => {
-    if (prevPortalRef.current === activePortal) return;
-    prevPortalRef.current = activePortal;
-    setRecentSwitchVisible(true);
-    if (switchRevealTimerRef.current !== null) {
-      window.clearTimeout(switchRevealTimerRef.current);
-    }
-    switchRevealTimerRef.current = window.setTimeout(() => {
-      setRecentSwitchVisible(false);
-    }, 2000);
-  }, [activePortal]);
+  const centerTabInViewport = useCallback(
+    (portalId: PortalId, instant = false) => {
+      const container = scrollContainerRef.current;
+      const tabEl = tabRefs.current[portalId];
+      if (!container || !tabEl) return;
 
-  // Smoothly auto-scroll the active tab into horizontal center without shifting page vertical scroll
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      programmaticUntilRef.current = performance.now() + (instant || prefersReduced ? 120 : 520);
+
+      // Compute exact offset needed so tabEl's center aligns with container's horizontal center
+      const containerRect = container.getBoundingClientRect();
+      const tabRect = tabEl.getBoundingClientRect();
+      const delta =
+        tabRect.left + tabRect.width / 2 - (containerRect.left + containerRect.width / 2);
+      const targetScrollLeft = Math.max(
+        0,
+        Math.min(container.scrollLeft + delta, container.scrollWidth - container.clientWidth)
+      );
+
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({
+          left: targetScrollLeft,
+          behavior: instant || prefersReduced ? 'auto' : 'smooth',
+        });
+      } else {
+        container.scrollLeft = targetScrollLeft;
+      }
+    },
+    []
+  );
+
+  // Center immediately on initial mount and smoothly whenever activePortal or language width changes
+  useLayoutEffect(() => {
+    const instant = isInitialMountRef.current;
+    isInitialMountRef.current = false;
+    centerTabInViewport(activePortal, instant);
+    // Run one RAF pass + short settle pass after mobile width transition finishes
+    const raf = window.requestAnimationFrame(() => centerTabInViewport(activePortal, instant));
+    const settleTimer = window.setTimeout(() => centerTabInViewport(activePortal, false), 220);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(settleTimer);
+    };
+  }, [activePortal, lang, centerTabInViewport]);
+
+  // Keep active tab dead-center when viewport resizes
   useEffect(() => {
     const container = scrollContainerRef.current;
-    const activeBtn = tabRefs.current[activePortal];
-    if (!container || !activeBtn) return;
-
-    // Suppress scroll-driven preview during programmatic centering
-    suppressScrollPreviewUntilRef.current = Date.now() + 450;
-
-    const targetLeft =
-      activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.offsetWidth / 2;
-    const clampedLeft = Math.max(
-      0,
-      Math.min(targetLeft, container.scrollWidth - container.clientWidth)
-    );
-
-    if (typeof container.scrollTo === 'function') {
-      container.scrollTo({ left: clampedLeft, behavior: 'smooth' });
-    } else {
-      container.scrollLeft = clampedLeft;
-    }
-  }, [activePortal]);
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      centerTabInViewport(activePortal, true);
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [activePortal, centerTabInViewport]);
 
   useEffect(() => {
     return () => {
       if (scrollIdleTimerRef.current !== null) {
         window.clearTimeout(scrollIdleTimerRef.current);
       }
-      if (switchRevealTimerRef.current !== null) {
-        window.clearTimeout(switchRevealTimerRef.current);
-      }
     };
   }, []);
 
-  const findNearestTabToClientX = useCallback((clientX: number): PortalId | null => {
+  const findCenteredTab = useCallback((): PortalId | null => {
+    const container = scrollContainerRef.current;
+    if (!container) return null;
+    const rect = container.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+
     let closestId: PortalId | null = null;
     let closestDist = Infinity;
 
     for (const id of PORTAL_ORDER) {
-      const btn = tabRefs.current[id];
-      if (!btn) continue;
-      const rect = btn.getBoundingClientRect();
-      const center = rect.left + rect.width / 2;
-      const dist = Math.abs(clientX - center);
+      const el = tabRefs.current[id];
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const dist = Math.abs(r.left + r.width / 2 - centerX);
       if (dist < closestDist) {
         closestDist = dist;
         closestId = id;
@@ -240,51 +263,22 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
     return closestId;
   }, []);
 
-  const handleSliderScroll = useCallback(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    if (Date.now() < suppressScrollPreviewUntilRef.current) return;
-
-    // Determine which tab is currently centered in the visible scroll track
-    const rect = container.getBoundingClientRect();
-    const viewportCenterX = rect.left + rect.width / 2;
-    const centeredId = findNearestTabToClientX(viewportCenterX);
-    if (centeredId) {
-      setPreviewPortal(centeredId);
-    }
-
+  // When a user manually flicks/scrolls the carousel and it settles on a snapped center tab, select it
+  const handleCarouselScroll = useCallback(() => {
+    if (performance.now() < programmaticUntilRef.current) return;
     if (scrollIdleTimerRef.current !== null) {
       window.clearTimeout(scrollIdleTimerRef.current);
     }
     scrollIdleTimerRef.current = window.setTimeout(() => {
-      if (!touchActiveRef.current) {
-        setPreviewPortal(null);
+      if (performance.now() < programmaticUntilRef.current) return;
+      const centered = findCenteredTab();
+      if (centered && centered !== activePortal) {
+        onSelectPortal(centered);
       }
-    }, 1400);
-  }, [findNearestTabToClientX]);
+    }, 140);
+  }, [activePortal, findCenteredTab, onSelectPortal]);
 
-  const handleTouchStartOrMove = useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
-      touchActiveRef.current = true;
-      const touch = e.touches[0];
-      if (!touch) return;
-      const hit = findNearestTabToClientX(touch.clientX);
-      if (hit) {
-        setPreviewPortal(hit);
-      }
-    },
-    [findNearestTabToClientX]
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    touchActiveRef.current = false;
-    if (scrollIdleTimerRef.current !== null) {
-      window.clearTimeout(scrollIdleTimerRef.current);
-    }
-    scrollIdleTimerRef.current = window.setTimeout(() => {
-      setPreviewPortal(null);
-    }, 1300);
-  }, []);
+  const activeIdx = PORTAL_ORDER.indexOf(activePortal);
 
   const stepPrevLabel = t(lang, {
     th: 'ห้องก่อนหน้า',
@@ -294,7 +288,7 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
     vi: 'Cổng trước',
     hi: 'पिछला पोर्टल',
     es: 'Portal anterior',
-    en: 'Previous portal',
+    en: 'Previous chamber',
   });
 
   const stepNextLabel = t(lang, {
@@ -305,27 +299,35 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
     vi: 'Cổng tiếp theo',
     hi: 'अगला पोर्टल',
     es: 'Siguiente portal',
-    en: 'Next portal',
+    en: 'Next chamber',
   });
 
   return (
     <div
       data-flow-slider="true"
-      className={`border-t transition-colors duration-300 ${
+      className={`relative border-t transition-colors duration-300 select-none ${
         isMeridianActive
-          ? 'border-[#C83E4D]/22 bg-[#0B0710]/84'
-          : 'border-black/6 dark:border-[#D4AF6A]/14 bg-[#F6F2EA]/82 dark:bg-[#090B12]/82'
+          ? 'border-[#C83E4D]/22 bg-[#0B0710]/90'
+          : 'border-black/6 dark:border-[#D4AF6A]/14 bg-[#F6F2EA]/90 dark:bg-[#090B12]/90'
       }`}
     >
-      {/* ROW 1: Slim Single-Row Expandable Flow & Direct-Jump Horizontal Slider */}
-      <div className="max-w-[1440px] mx-auto px-2 sm:px-5 lg:px-8 flex items-center gap-1 py-1">
-        {/* Flow Prev Button (Desktop / Tablet quick flow stepping) */}
+      {/* Fixed Center Spotlight Radial Aura behind the locked active tab */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[210px] sm:w-[320px] transition-all duration-500"
+        style={{
+          background: `radial-gradient(ellipse 68% 85% at 50% 50%, ${activeTheme.hex}3D 0%, ${activeTheme.hex}14 48%, transparent 78%)`,
+        }}
+      />
+
+      <div className="relative max-w-[1440px] mx-auto px-1 sm:px-4 flex items-center gap-1 h-[46px] sm:h-[48px]">
+        {/* Left Step Button */}
         <button
           type="button"
           onClick={() => onStepPortal(-1)}
           aria-label={stepPrevLabel}
           title={stepPrevLabel}
-          className={`hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 transition-colors ${
+          className={`relative z-20 inline-flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors ${
             isMeridianActive
               ? 'text-[#D5C6BA] hover:text-[#FFF8EE] hover:bg-white/10'
               : 'text-[#5A5F72] dark:text-[#A39D90] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/5 dark:hover:bg-white/8'
@@ -334,83 +336,104 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
           <ChevronLeft className="w-4 h-4" />
         </button>
 
-        {/* Scrollable Single-Row Tab Slider */}
-        <nav
-          ref={scrollContainerRef}
-          aria-label={PORTALS.home.title[lang]}
-          onMouseLeave={() => setPreviewPortal(null)}
-          onScroll={handleSliderScroll}
-          onTouchStart={handleTouchStartOrMove}
-          onTouchMove={handleTouchStartOrMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-          className="flex-1 min-w-0 flex flex-nowrap items-center sm:justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar px-1 py-0.5 scroll-smooth"
-        >
-          {PORTAL_ORDER.map((id) => {
-            const isActive = activePortal === id;
-            const isPreviewed = previewPortal === id;
-            const theme = PORTAL_THEMES[id];
-            const label = PORTALS[id].shortTitle[lang];
+        {/* Center-Snapping Luminous Spotlight Carousel Track */}
+        <div className="relative flex-1 min-w-0 h-full overflow-hidden">
+          <nav
+            ref={scrollContainerRef}
+            aria-label={PORTALS.home.title[lang]}
+            onScroll={handleCarouselScroll}
+            onMouseLeave={() => setHoveredPortal(null)}
+            style={{
+              paddingInline: 'calc(50% - 72px)',
+              scrollSnapType: 'x mandatory',
+            }}
+            className="carousel-edge-mask h-full flex flex-nowrap items-center gap-3 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth"
+          >
+            {PORTAL_ORDER.map((id, idx) => {
+              const isActive = activePortal === id;
+              const distFromActive = Math.abs(idx - activeIdx);
+              const isImmediateNeighbor = distFromActive === 1;
+              const theme = PORTAL_THEMES[id];
+              const label = PORTALS[id].shortTitle[lang];
 
-            return (
-              <button
-                key={id}
-                ref={(el) => {
-                  tabRefs.current[id] = el;
-                }}
-                type="button"
-                data-nav-tab={id}
-                data-active={isActive ? 'true' : 'false'}
-                aria-current={isActive ? 'page' : undefined}
-                aria-label={label}
-                onMouseEnter={() => setPreviewPortal(id)}
-                onFocus={() => setPreviewPortal(id)}
-                onBlur={() => setPreviewPortal(null)}
-                onClick={() => {
-                  setPreviewPortal(null);
-                  onSelectPortal(id);
-                }}
-                style={isActive ? { boxShadow: theme.glowShadow } : undefined}
-                className={`group relative inline-flex items-center justify-center h-8 sm:h-9 rounded-xl border transition-[padding,background-color,border-color,color,transform,box-shadow] duration-300 ease-out shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
-                  isActive
-                    ? `px-2.5 sm:px-3 ${theme.activeTabClass}`
-                    : isPreviewed
-                      ? isMeridianActive
-                        ? 'px-2 border-[#D4AF6A]/45 bg-white/10 text-[#FFF8EE] scale-[1.03]'
-                        : 'px-2 border-[#D4AF6A]/55 bg-[#D4AF6A]/12 text-[#141210] dark:text-[#FAF6EE] scale-[1.03]'
-                      : isMeridianActive
-                        ? 'px-2 border-transparent text-[#CBBBAE] hover:bg-white/8 hover:text-[#FFF8EE]'
-                        : 'px-2 border-transparent bg-transparent hover:bg-black/5 dark:hover:bg-white/[0.06] text-[#4E5366] dark:text-[#B8B1A4] hover:text-[#141210] dark:hover:text-[#FAF6EE]'
-                }`}
-              >
-                <PortalVisualIcon
-                  portal={id}
-                  className={`w-4 h-4 shrink-0 transition-transform duration-300 ${
-                    isActive ? 'scale-105' : 'group-hover:scale-110'
-                  }`}
-                />
-                {/* Smoothly widened active label; inactive tabs remain compact icon-only */}
-                <span
-                  className={`overflow-hidden whitespace-nowrap text-xs font-bold leading-none transition-[max-width,opacity,margin] duration-300 ease-out ${
+              return (
+                <a
+                  key={id}
+                  ref={(el) => {
+                    tabRefs.current[id] = el;
+                  }}
+                  href={getPortalHref(id, lang)}
+                  data-nav-tab={id}
+                  data-active={isActive ? 'true' : 'false'}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={label}
+                  title={`${label} — ${PORTAL_ONE_LINE_HINT[id][lang]}`}
+                  onMouseEnter={() => setHoveredPortal(id)}
+                  onFocus={() => setHoveredPortal(id)}
+                  onBlur={() => setHoveredPortal(null)}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      setHoveredPortal(null);
+                      onSelectPortal(id);
+                      centerTabInViewport(id, false);
+                    }
+                  }}
+                  style={{
+                    scrollSnapAlign: 'center',
+                    scrollSnapStop: 'always',
+                    ...(isActive
+                      ? {
+                          boxShadow: `0 0 24px ${theme.hex}55, 0 2px 12px ${theme.hex}34, inset 0 0 0 1px ${theme.hex}8C`,
+                          backgroundImage: `radial-gradient(circle at 50% 0%, ${theme.hex}2E 0%, transparent 72%)`,
+                        }
+                      : {}),
+                  }}
+                  className={`snap-center snap-always group relative inline-flex items-center justify-center h-9 rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
                     isActive
-                      ? 'max-w-[150px] opacity-100 ml-1.5'
-                      : 'max-w-0 opacity-0 ml-0'
+                      ? `px-3.5 opacity-100 scale-[1.06] z-10 ${theme.activeTabClass}`
+                      : isMeridianActive
+                        ? `w-11 px-0 sm:w-auto sm:px-3.5 ${
+                            isImmediateNeighbor ? 'opacity-[0.55]' : 'opacity-30 sm:opacity-[0.55]'
+                          } scale-[0.85] sm:scale-[0.92] border-transparent text-[#D6C7BC] hover:opacity-90 hover:scale-[0.96] hover:bg-white/8`
+                        : `w-11 px-0 sm:w-auto sm:px-3.5 ${
+                            isImmediateNeighbor ? 'opacity-[0.55]' : 'opacity-30 sm:opacity-[0.55]'
+                          } scale-[0.85] sm:scale-[0.92] border-transparent text-[#4E5366] dark:text-[#C5BEB2] hover:opacity-90 hover:scale-[0.96] hover:bg-black/5 dark:hover:bg-white/[0.06]`
                   }`}
                 >
-                  {label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+                  <PortalVisualIcon
+                    portal={id}
+                    className={`w-[18px] h-[18px] sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 ${
+                      isActive ? 'scale-105' : 'group-hover:scale-105'
+                    }`}
+                  />
+                  <span
+                    className={`${
+                      isActive ? 'inline ml-1.5' : 'hidden sm:inline sm:ml-1.5'
+                    } text-xs font-bold leading-none tracking-tight whitespace-nowrap`}
+                  >
+                    {label}
+                  </span>
+                </a>
+              );
+            })}
+          </nav>
 
-        {/* Flow Next Button (Desktop / Tablet quick flow stepping) */}
+          {/* Subtle Center Indicator Notch */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 h-[2px] w-10 rounded-full transition-colors duration-300"
+            style={{ backgroundColor: displayTheme.hex }}
+          />
+        </div>
+
+        {/* Right Step Button */}
         <button
           type="button"
           onClick={() => onStepPortal(1)}
           aria-label={stepNextLabel}
           title={stepNextLabel}
-          className={`hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0 transition-colors ${
+          className={`relative z-20 inline-flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors ${
             isMeridianActive
               ? 'text-[#D5C6BA] hover:text-[#FFF8EE] hover:bg-white/10'
               : 'text-[#5A5F72] dark:text-[#A39D90] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/5 dark:hover:bg-white/8'
@@ -418,75 +441,6 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
         >
           <ChevronRight className="w-4 h-4" />
         </button>
-      </div>
-
-      {/* ROW 2: Auto-Hiding Orientation Subtitle Bar (Only reveals on hover, touch/scroll, or 2s after tab switch) */}
-      <div
-        aria-live="polite"
-        aria-hidden={!showOrientationBar}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-          showOrientationBar
-            ? 'grid-rows-[1fr] opacity-100'
-            : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-        }`}
-      >
-        <div className="overflow-hidden min-h-0">
-          <div
-            className={`border-t transition-colors duration-200 ${
-              isPreviewingOther
-                ? isMeridianActive
-                  ? 'border-[#D4AF6A]/22 bg-[#1B101A]/90'
-                  : 'border-[#D4AF6A]/20 bg-[#EDE4D3]/80 dark:bg-[#111524]/92'
-                : isMeridianActive
-                  ? 'border-white/6 bg-[#09050E]/75'
-                  : 'border-black/5 dark:border-white/6 bg-[#F2ECE0]/75 dark:bg-[#0B0E17]/80'
-            }`}
-          >
-            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-7 flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-                <span
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ background: displayTheme.swatchStyle }}
-                  aria-hidden="true"
-                />
-                <span
-                  className={`text-[11px] font-bold shrink-0 whitespace-nowrap ${
-                    isMeridianActive
-                      ? 'text-[#F5DFA9]'
-                      : 'text-[#7A5413] dark:text-[#E8C97E]'
-                  }`}
-                >
-                  {PORTALS[displayPortal].shortTitle[lang]}
-                </span>
-                <span aria-hidden="true" className="text-[11px] opacity-35 shrink-0 select-none">
-                  ·
-                </span>
-                <p
-                  className={`text-[11px] truncate min-w-0 ${
-                    isPreviewingOther
-                      ? isMeridianActive
-                        ? 'text-[#FAF4EC] font-medium'
-                        : 'text-[#181A22] dark:text-[#FAF6EE] font-medium'
-                      : isMeridianActive
-                        ? 'text-[#CFC2B7]'
-                        : 'text-[#52576B] dark:text-[#A8A195]'
-                  }`}
-                >
-                  {PORTAL_ONE_LINE_HINT[displayPortal][lang]}
-                </p>
-              </div>
-              <span
-                className={`text-[10px] font-mono-tabular font-semibold tabular-nums whitespace-nowrap shrink-0 ${
-                  isMeridianActive
-                    ? 'text-[#BFAEA2]'
-                    : 'text-[#6A6F82] dark:text-[#7E859A]'
-                }`}
-              >
-                {(isPreviewingOther ? displayIndex : activeIndex) + 1}/{PORTAL_ORDER.length}
-              </span>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

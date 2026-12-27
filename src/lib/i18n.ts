@@ -1,12 +1,13 @@
 import { AvatarOption, Language, LocalizedText, PortalId, PortalMeta } from '../types';
-import avatarLotusImg from '../assets/images/avatar_oracle_lotus_1796958937797.jpg';
-import avatarCraneImg from '../assets/images/avatar_oracle_crane_1796958939059.jpg';
-import avatarWizardImg from '../assets/images/avatar_wizard_scholar_1797341197410.jpg';
-import avatarShireImg from '../assets/images/avatar_shire_wanderer_1797341185065.jpg';
-import avatarArcherImg from '../assets/images/avatar_ember_archer_1797341182774.jpg';
-import avatarSeerImg from '../assets/images/avatar_omen_seer_1797341185828.jpg';
-import avatarPhantomImg from '../assets/images/avatar_playful_phantom_1797341187303.jpg';
-import avatarEmpressImg from '../assets/images/avatar_moon_empress_1797341185466.jpg';
+import { resolvePortalFromPathname } from './seoRoutes';
+import avatarLotusImg from '../assets/images/oracle-lotus-avatar.jpg';
+import avatarCraneImg from '../assets/images/oracle-crane-avatar.jpg';
+import avatarWizardImg from '../assets/images/wizard-scholar-avatar.jpg';
+import avatarShireImg from '../assets/images/shire-wanderer-avatar.jpg';
+import avatarArcherImg from '../assets/images/ember-archer-avatar.jpg';
+import avatarSeerImg from '../assets/images/omen-seer-avatar.jpg';
+import avatarPhantomImg from '../assets/images/playful-phantom-avatar.jpg';
+import avatarEmpressImg from '../assets/images/moon-empress-avatar.jpg';
 
 /**
  * Curated specifically for the world's highest-engagement paid fortune-telling,
@@ -1466,6 +1467,12 @@ export function detectInitialPortal(): PortalId {
   const queryPortal = params.get('portal')?.toLowerCase() as PortalId | undefined;
   const hashPortal = window.location.hash.replace('#', '').toLowerCase() as PortalId;
 
+  // 1. Clean URL pathname detection (e.g., /tarot, /archetypes, /crystals, /circle, /diploma)
+  const pathPortal = resolvePortalFromPathname(window.location.pathname);
+  if (pathPortal && pathPortal !== 'home') {
+    return pathPortal;
+  }
+
   const valid: PortalId[] = [
     'birthday',
     'meridian',
@@ -1481,16 +1488,20 @@ export function detectInitialPortal(): PortalId {
     'community',
   ];
 
-  // 1. Live Cloudflare Subdomain Detection (e.g., tarot.karmakura.com)
+  // 2. Live Subdomain Detection (e.g., tarot.karmakura.com)
   for (const p of valid) {
     if (host.startsWith(`${p}.`)) {
       return p;
     }
   }
 
-  // 2. Query param or Hash fallback for single-host preview
+  // 3. Query param or legacy Hash fallback
   if (queryPortal && valid.includes(queryPortal)) return queryPortal;
-  if (hashPortal && valid.includes(hashPortal)) return hashPortal;
+  if (hashPortal) {
+    const resolvedHash = resolvePortalFromPathname(`/${hashPortal}`);
+    if (resolvedHash && resolvedHash !== 'home') return resolvedHash;
+    if (valid.includes(hashPortal)) return hashPortal;
+  }
 
   return 'home';
 }

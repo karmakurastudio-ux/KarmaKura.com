@@ -158,7 +158,12 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
       {/* Full-bleed atmospheric dark artwork */}
       <img
         src={imageSrc}
-        alt={meta.shortTitle[lang]}
+        alt={`${meta.title[lang]} — Karmakura Sanctuary`}
+        width={portal === 'crystal' ? 1200 : 1376}
+        height={portal === 'crystal' ? 896 : 768}
+        loading="eager"
+        decoding="async"
+        fetchPriority="high"
         referrerPolicy="no-referrer"
         className={`absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-700 ${
           isRtl ? 'object-[22%_45%]' : 'object-[78%_45%]'

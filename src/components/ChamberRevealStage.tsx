@@ -1,0 +1,452 @@
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { Language } from '../types';
+import { t } from '../lib/i18n';
+import { PaginatedSlideReader } from './PaginatedSlideReader';
+
+export type ChamberRevealVariant =
+  | 'tarot'
+  | 'birthday'
+  | 'archetype'
+  | 'dream'
+  | 'crystal'
+  | 'lottery'
+  | 'wisdom';
+
+export interface ChamberRevealStageProps {
+  /** Unique key per generation event; changing this replays the 1.2s Center Reveal -> Dock -> Auto-Read sequence */
+  revealKey: string | number;
+  variant: ChamberRevealVariant;
+  accentHex: string;
+  lang: Language;
+  /** Full hero visual shown in dead center during the 1.2s reveal beat */
+  heroVisual: React.ReactNode;
+  /** Compact docked badge/visual shown once docked (side or top). Falls back to scaled heroVisual if omitted */
+  dockedVisual?: React.ReactNode;
+  /** Optional switcher strip below docked visual (e.g. 3-card Tarot switcher or 3-stone Crystal switcher) */
+  dockedExtra?: React.ReactNode;
+  /** Small metadata line above title */
+  eyebrow?: React.ReactNode;
+  /** Primary reading title */
+  title: string;
+  /** Optional subtitle below title */
+  subtitle?: string;
+  /** Outcome narrative auto-paginated into 35-45 word slides at 35-45ms/char with auto-narration */
+  narrativeText: string;
+  /** Play subtle bowl chime on first slide narration */
+  playBowlChime?: boolean;
+  /** Callback when TTS speaking changes */
+  onSpeechChange?: (speaking: boolean) => void;
+  /** Compact action buttons pinned cleanly along the bottom of the reading stage (Save, Redraw, Share, etc.) */
+  footerActions?: React.ReactNode;
+  /** Optional slide-over drawer for secondary insights (Action Hints, Lucky Numbers, Deep DOB Synthesis, Radar, etc.) */
+  drawerTitle?: string;
+  drawerContent?: React.ReactNode;
+  /** Optional dark surface styling (e.g. Gothic Tarot) */
+  darkSurface?: boolean;
+  /** Optional skip-center-pause flag when initial viewing doesn't need the 1.2s delay */
+  skipCenterPause?: boolean;
+}
+
+const SIDE_DOCK_VARIANTS = new Set<ChamberRevealVariant>(['tarot', 'dream']);
+
+function getHeroEntranceMotion(variant: ChamberRevealVariant) {
+  switch (variant) {
+    case 'tarot':
+      // Poker-deal from angled deck into dead center
+      return {
+        initial: { opacity: 0, y: 76, scale: 0.72, rotateZ: -7, rotateY: -22 },
+        animate: { opacity: 1, y: 0, scale: 1, rotateZ: 0, rotateY: 0 },
+        transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'dream':
+      // Ethereal upward float of symbol & lucky number pair
+      return {
+        initial: { opacity: 0, y: 58, scale: 0.84 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 0.62, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'crystal':
+      // Ripple mineral stone into center
+      return {
+        initial: { opacity: 0, scale: 0.72 },
+        animate: { opacity: 1, scale: 1 },
+        transition: { duration: 0.52, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'birthday':
+      // Glowing zodiac / Life Path seal reveal
+      return {
+        initial: { opacity: 0, scale: 0.76, rotate: -8 },
+        animate: { opacity: 1, scale: 1, rotate: 0 },
+        transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'archetype':
+      // 6-letter code illumination
+      return {
+        initial: { opacity: 0, scale: 0.85, y: 18 },
+        animate: { opacity: 1, scale: 1, y: 0 },
+        transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'lottery':
+      // Spheres pop sequentially in center
+      return {
+        initial: { opacity: 0, scale: 0.86, y: 20 },
+        animate: { opacity: 1, scale: 1, y: 0 },
+        transition: { duration: 0.48, ease: [0.22, 1, 0.36, 1] as const },
+      };
+    case 'wisdom':
+    default:
+      // Illuminated framed verse reveal
+      return {
+        initial: { opacity: 0, y: 24, scale: 0.94 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        transition: { duration: 0.54, ease: [0.22, 1, 0.36, 1] as const },
+      };
+  }
+}
+
+/**
+ * Unified "Center Reveal -> Dock -> Auto-Read" Stage across all Karmakura chambers:
+ * - Beat 1 (0–1.2s): Chamber hero artifact deals/illuminates into dead center of the 100dvh stage.
+ * - Beat 2 (1.2s): Smoothly shrinks & docks left or top, freeing the center foreground.
+ * - Beat 3: Vacated center fades in auto-paginated slides (35–45 words, 40ms/char) with synced TTS auto-advance.
+ * - Extra insights live inside a GPU-animated slide-over drawer so the stage never scrolls vertically.
+ */
+export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
+  revealKey,
+  variant,
+  accentHex,
+  lang,
+  heroVisual,
+  dockedVisual,
+  dockedExtra,
+  eyebrow,
+  title,
+  subtitle,
+  narrativeText,
+  playBowlChime = false,
+  onSpeechChange,
+  footerActions,
+  drawerTitle,
+  drawerContent,
+  darkSurface = false,
+  skipCenterPause = false,
+}) => {
+  const [phase, setPhase] = useState<'center' | 'docked'>(() => {
+    if (skipCenterPause) return 'docked';
+    if (
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.reducedMotion === 'true')
+    ) {
+      return 'docked';
+    }
+    return 'center';
+  });
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.reducedMotion === 'true');
+
+    if (skipCenterPause || prefersReduced) {
+      setPhase('docked');
+      return;
+    }
+
+    setPhase('center');
+    const timer = window.setTimeout(() => {
+      setPhase('docked');
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [revealKey, skipCenterPause]);
+
+  const isSideDock = SIDE_DOCK_VARIANTS.has(variant);
+  const entrance = getHeroEntranceMotion(variant);
+
+  const detailsLabel = t(lang, {
+    th: 'รายละเอียดเพิ่ม',
+    ja: '詳細を見る',
+    ko: '상세 보기',
+    zh: '查看詳情',
+    vi: 'Chi tiết',
+    hi: 'विस्तार',
+    es: 'Detalles',
+    en: 'Details',
+  });
+
+  const closeLabel = t(lang, {
+    th: 'ปิด',
+    ja: '閉じる',
+    ko: '닫기',
+    zh: '關閉',
+    vi: 'Đóng',
+    hi: 'बंद करें',
+    es: 'Cerrar',
+    en: 'Close',
+  });
+
+  return (
+    <div
+      className={`relative flex-1 min-h-0 h-full w-full overflow-hidden rounded-2xl sm:rounded-3xl border transition-colors duration-300 ${
+        darkSurface
+          ? 'bg-[#0E0D14]/95 border-[#D4AF6A]/28 text-[#FAF6EE]'
+          : 'bg-[#FBF8F2]/92 dark:bg-[#101422]/92 border-black/8 dark:border-white/10 text-[#141210] dark:text-[#FAF6EE]'
+      }`}
+    >
+      {/* Subtle Chamber Radial Atmosphere */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+        style={{
+          background:
+            phase === 'center'
+              ? `radial-gradient(ellipse 62% 58% at 50% 48%, ${accentHex}2A 0%, ${accentHex}0C 48%, transparent 78%)`
+              : `radial-gradient(ellipse 46% 42% at 22% 24%, ${accentHex}1A 0%, transparent 74%)`,
+        }}
+      />
+
+      {/* Crystal Ripple Rings during Center Beat */}
+      {phase === 'center' && variant === 'crystal' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          {[0, 1, 2].map((ring) => (
+            <motion.span
+              key={`${revealKey}-ripple-${ring}`}
+              initial={{ opacity: 0.55, scale: 0.55 }}
+              animate={{ opacity: 0, scale: 1.95 }}
+              transition={{
+                duration: 1.15,
+                delay: ring * 0.24,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              style={{ borderColor: accentHex }}
+              className="absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full border-2"
+            />
+          ))}
+        </div>
+      )}
+
+      {/* BEAT 1: Center Hero Reveal (1.2s pause before docking) */}
+      <AnimatePresence mode="wait">
+        {phase === 'center' ? (
+          <motion.div
+            key={`center-${revealKey}`}
+            initial={entrance.initial}
+            animate={entrance.animate}
+            exit={{
+              opacity: 0,
+              scale: 0.78,
+              x: isSideDock ? -70 : 0,
+              y: isSideDock ? -12 : -44,
+              transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
+            }}
+            transition={entrance.transition}
+            onClick={() => setPhase('docked')}
+            className="relative z-10 h-full w-full flex flex-col items-center justify-center p-4 sm:p-6 cursor-pointer perspective-1200"
+          >
+            <div className="max-w-full max-h-full flex flex-col items-center justify-center">
+              {heroVisual}
+            </div>
+          </motion.div>
+        ) : (
+          /* BEAT 2 & 3: Docked Artifact + Vacated Center Paginated Auto-Read Stage */
+          <motion.div
+            key={`docked-${revealKey}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className={`relative z-10 h-full w-full min-h-0 flex p-3.5 sm:p-5 lg:p-6 gap-3.5 sm:gap-5 ${
+              isSideDock ? 'flex-col lg:flex-row lg:items-center' : 'flex-col'
+            }`}
+          >
+            {/* DOCKED ARTIFACT ZONE */}
+            <motion.div
+              initial={{
+                opacity: 0,
+                scale: 1.08,
+                x: isSideDock ? 32 : 0,
+                y: isSideDock ? 0 : 24,
+              }}
+              animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+              transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+              className={
+                isSideDock
+                  ? 'shrink-0 flex flex-row lg:flex-col items-center gap-3 lg:w-[210px] xl:w-[238px]'
+                  : 'shrink-0 w-full flex flex-col gap-2'
+              }
+            >
+              {isSideDock ? (
+                <>
+                  {/* Docked visual (compact thumb on mobile, full docked card on lg+) */}
+                  <div className="shrink-0">{dockedVisual ?? heroVisual}</div>
+                  {/* On mobile (< lg), place title beside miniature docked visual to save vertical height */}
+                  <div className="min-w-0 flex-1 lg:hidden">
+                    {eyebrow && (
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#8A6D3B] dark:text-[#E8C574] leading-snug">
+                        {eyebrow}
+                      </div>
+                    )}
+                    <h2 className="text-lg font-display font-bold leading-tight whitespace-normal">
+                      {title}
+                    </h2>
+                    {subtitle && (
+                      <p className="text-xs opacity-75 leading-snug mt-0.5 whitespace-normal">
+                        {subtitle}
+                      </p>
+                    )}
+                  </div>
+                  {dockedExtra && (
+                    <div className="hidden lg:flex w-full justify-center">{dockedExtra}</div>
+                  )}
+                </>
+              ) : (
+                <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">{dockedVisual ?? heroVisual}</div>
+                  {dockedExtra && <div className="shrink-0">{dockedExtra}</div>}
+                </div>
+              )}
+            </motion.div>
+
+            {/* Mobile dockedExtra switcher strip for side-dock variants (e.g. 3-card Tarot spread) */}
+            {isSideDock && dockedExtra && (
+              <div className="shrink-0 lg:hidden flex justify-center">{dockedExtra}</div>
+            )}
+
+            {/* VACATED CENTER FOREGROUND: Heading + Auto-Paginated Reading + Action Row */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-w-0 min-h-0 flex flex-col justify-between gap-2.5 sm:gap-3.5"
+            >
+              {/* Reading Header (shown on desktop for side-dock, and always for top-dock when title isn't duplicated) */}
+              <div className={isSideDock ? 'hidden lg:block shrink-0' : 'shrink-0'}>
+                {eyebrow && (
+                  <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#8A6D3B] dark:text-[#E8C574] leading-snug">
+                    {eyebrow}
+                  </div>
+                )}
+                <h2 className="text-xl sm:text-2xl lg:text-3xl font-display font-bold leading-tight mt-0.5 whitespace-normal">
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="text-xs sm:text-sm opacity-75 leading-snug mt-0.5 whitespace-normal">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+
+              {/* Auto-Paginated Slide Reader (Zero Scrollbars · 40ms/char · Synced Auto-TTS) */}
+              <PaginatedSlideReader
+                readingKey={revealKey}
+                text={narrativeText}
+                lang={lang}
+                accentHex={accentHex}
+                speedMs={40}
+                autoSpeak
+                playBowlChime={playBowlChime}
+                darkSurface={darkSurface}
+                onSpeechChange={onSpeechChange}
+              />
+
+              {/* Compact Bottom Action Strip (Save · Redraw · Share · Slide-Over Details Drawer) */}
+              {(footerActions || drawerContent) && (
+                <div
+                  className={`shrink-0 pt-2 border-t flex flex-wrap items-center justify-between gap-2 ${
+                    darkSurface
+                      ? 'border-white/10'
+                      : 'border-black/8 dark:border-white/10'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {footerActions}
+                  </div>
+
+                  {drawerContent && (
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(true)}
+                      style={{ borderColor: `${accentHex}70` }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold transition-all hover:scale-[1.02] ${
+                        darkSurface
+                          ? 'bg-white/6 text-[#F5DFA9] hover:bg-white/12'
+                          : 'bg-black/[0.03] dark:bg-white/[0.06] text-[#5C4114] dark:text-[#F3D895] hover:bg-[#D4AF6A]/15'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                      <span>{drawerTitle || detailsLabel}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Slide-Over Details Drawer (Contained inside Stage — Zero Outer Page Scroll) */}
+      <AnimatePresence>
+        {drawerOpen && drawerContent && (
+          <>
+            <motion.div
+              key="drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setDrawerOpen(false)}
+              className="absolute inset-0 z-30 bg-black/45 backdrop-blur-[2px]"
+            />
+            <motion.aside
+              key="drawer-panel"
+              role="dialog"
+              aria-label={drawerTitle || detailsLabel}
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className={`absolute inset-y-0 right-0 z-40 w-[min(92%,460px)] flex flex-col border-l shadow-2xl ${
+                darkSurface
+                  ? 'bg-[#12101A]/98 border-[#D4AF6A]/30 text-[#FAF6EE]'
+                  : 'bg-[#FBF8F2]/98 dark:bg-[#111524]/98 border-black/10 dark:border-white/12 text-[#141210] dark:text-[#FAF6EE]'
+              }`}
+            >
+              <div
+                className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-2 ${
+                  darkSurface ? 'border-white/10' : 'border-black/8 dark:border-white/10'
+                }`}
+              >
+                <h3 className="text-base font-display font-bold whitespace-normal leading-snug">
+                  {drawerTitle || detailsLabel}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label={closeLabel}
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${
+                    darkSurface
+                      ? 'text-[#D6C9B8] hover:bg-white/10'
+                      : 'text-[#5A5F72] dark:text-[#B5AEA2] hover:bg-black/6 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chamber-scrollbar p-4 space-y-4">
+                {drawerContent}
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

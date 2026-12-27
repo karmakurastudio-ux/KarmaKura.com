@@ -26,7 +26,7 @@ import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { renderOuijaShareCard } from '../lib/ouijaCardCanvas';
-import ouijaBoardImg from '../assets/images/ouija_board_craft_1796958936398.jpg';
+import ouijaBoardImg from '../assets/images/wooden-spirit-ouija-board.jpg';
 
 interface OuijaPortalProps {
   lang: Language;
@@ -36,7 +36,7 @@ interface OuijaPortalProps {
   onOpenPasses: () => void;
 }
 
-// Percentage coordinates calibrated to the unobstructed 16:9 ouija_board_craft_1796958936398.jpg
+// Percentage coordinates calibrated to the unobstructed 16:9 wooden-spirit-ouija-board.jpg
 const BOARD_COORDS: Record<string, { x: number; y: number }> = {
   YES: { x: 40, y: 27 },
   NO: { x: 60, y: 27 },
@@ -496,8 +496,11 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
           >
             <ResilientMedia
               src={ouijaBoardImg}
-              alt="Hand-carved walnut spirit board with inlaid brass moon phases"
+              alt="Hand-carved wooden walnut Ouija spirit board with inlaid brass moon phases on Karmakura"
               fallbackTitle="Karmakura Walnut Spirit Board"
+              width={1376}
+              height={768}
+              loading="lazy"
               className="w-full h-full object-cover"
             />
             <div

@@ -23,7 +23,7 @@ import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { renderMeridianShareCard } from '../lib/meridianCardCanvas';
 import type { JourneyMeridianData } from '../lib/journeyEngine';
-import meridianBannerImg from '../assets/images/meridian_observatory_banner_1797671693202.jpg';
+import meridianBannerImg from '../assets/images/meridian-observatory-celestial-banner.jpg';
 
 interface MeridianPortalProps {
   lang: Language;

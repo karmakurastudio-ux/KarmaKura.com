@@ -1,139 +1,600 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/karmakura-sanctuary-hero.jpg</image:loc>
+      <image:title>Karmakura Sanctuary Hero Temple Hall</image:title>
+      <image:caption>Atmospheric twilight sanctuary for Tarot, Birth Chart, Dream, and Crystal readings on Karmakura</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://birthday.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.98</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://birthday.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://birthday.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://birthday.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://birthday.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://birthday.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://birthday.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://birthday.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://birthday.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://birthday.karmakura.com/"/>
+    <loc>https://karmakura.com/birthday</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/birthday?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/birthday?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/birthday?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/birthday?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/birthday?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/birthday?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/birthday?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/birthday?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/birthday" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/birth-chart-zodiac-constellation.jpg</image:loc>
+      <image:title>Karmakura Birth Chart &amp; Zodiac Constellation</image:title>
+      <image:caption>Interactive zodiac constellation birth chart and planetary weekday blueprint on Karmakura</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://tarot.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.96</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://tarot.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://tarot.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://tarot.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://tarot.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://tarot.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://tarot.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://tarot.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://tarot.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://tarot.karmakura.com/"/>
+    <loc>https://karmakura.com/archetypes</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/archetypes?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/archetypes?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/archetypes?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/archetypes?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/archetypes?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/archetypes?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/archetypes?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/archetypes?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/archetypes" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/karmakura-sanctuary-hero.jpg</image:loc>
+      <image:title>Karmakura 64 Mystic Archetypes Personality Chamber</image:title>
+      <image:caption>6-axis mystic archetype personality test and radar chart on Karmakura</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://dream.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.96</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://dream.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://dream.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://dream.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://dream.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://dream.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://dream.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://dream.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://dream.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://dream.karmakura.com/"/>
-  </url>
-  <url>
-    <loc>https://horoscope.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.96</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://horoscope.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://horoscope.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://horoscope.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://horoscope.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://horoscope.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://horoscope.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://horoscope.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://horoscope.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://horoscope.karmakura.com/"/>
-  </url>
-  <url>
-    <loc>https://lottery.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://karmakura.com/tarot</loc>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://lottery.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://lottery.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://lottery.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://lottery.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://lottery.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://lottery.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://lottery.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://lottery.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://lottery.karmakura.com/"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/tarot?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/tarot?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/tarot?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/tarot?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/tarot?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/tarot?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/tarot?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/tarot?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/tarot" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/tarot-reading-sanctuary-banner.jpg</image:loc>
+      <image:title>Karmakura Major Arcana Tarot Reading Sanctuary</image:title>
+      <image:caption>Authentic 1-card and 3-card Tarot spread table on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/images/major-arcana-tarot-card-art.jpg</image:loc>
+      <image:title>Karmakura Major Arcana Tarot Card Artwork</image:title>
+      <image:caption>Illuminated Major Arcana Tarot illustration on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/00-the-fool.webp</image:loc>
+      <image:title>0 The Fool — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>0 The Fool Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/01-the-magician.webp</image:loc>
+      <image:title>I The Magician — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>I The Magician Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/02-the-high-priestess.webp</image:loc>
+      <image:title>II The High Priestess — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>II The High Priestess Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/03-the-empress.webp</image:loc>
+      <image:title>III The Empress — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>III The Empress Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/04-the-emperor.webp</image:loc>
+      <image:title>IV The Emperor — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>IV The Emperor Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/05-the-hierophant.webp</image:loc>
+      <image:title>V The Hierophant — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>V The Hierophant Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/06-the-lovers.webp</image:loc>
+      <image:title>VI The Lovers — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>VI The Lovers Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/07-the-chariot.webp</image:loc>
+      <image:title>VII The Chariot — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>VII The Chariot Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/08-strength.webp</image:loc>
+      <image:title>VIII Strength — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>VIII Strength Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/09-the-hermit.webp</image:loc>
+      <image:title>IX The Hermit — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>IX The Hermit Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/10-wheel-of-fortune.webp</image:loc>
+      <image:title>X Wheel of Fortune — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>X Wheel of Fortune Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/11-justice.webp</image:loc>
+      <image:title>XI Justice — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XI Justice Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/12-the-hanged-man.webp</image:loc>
+      <image:title>XII The Hanged Man — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XII The Hanged Man Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/13-death.webp</image:loc>
+      <image:title>XIII Death — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XIII Death Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/14-temperance.webp</image:loc>
+      <image:title>XIV Temperance — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XIV Temperance Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/15-the-devil.webp</image:loc>
+      <image:title>XV The Devil — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XV The Devil Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/16-the-tower.webp</image:loc>
+      <image:title>XVI The Tower — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XVI The Tower Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/17-the-star.webp</image:loc>
+      <image:title>XVII The Star — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XVII The Star Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/18-the-moon.webp</image:loc>
+      <image:title>XVIII The Moon — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XVIII The Moon Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/19-the-sun.webp</image:loc>
+      <image:title>XIX The Sun — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XIX The Sun Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/20-judgement.webp</image:loc>
+      <image:title>XX Judgement — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XX Judgement Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/classic/21-the-world.webp</image:loc>
+      <image:title>XXI The World — Classic Rider-Waite Illuminated Tarot Card</image:title>
+      <image:caption>XXI The World Major Arcana Tarot card from the Classic Rider-Waite Illuminated deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/00-the-fool.webp</image:loc>
+      <image:title>0 The Fool — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>0 The Fool Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/01-the-magician.webp</image:loc>
+      <image:title>I The Magician — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>I The Magician Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/02-the-high-priestess.webp</image:loc>
+      <image:title>II The High Priestess — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>II The High Priestess Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/03-the-empress.webp</image:loc>
+      <image:title>III The Empress — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>III The Empress Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/04-the-emperor.webp</image:loc>
+      <image:title>IV The Emperor — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>IV The Emperor Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/05-the-hierophant.webp</image:loc>
+      <image:title>V The Hierophant — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>V The Hierophant Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/06-the-lovers.webp</image:loc>
+      <image:title>VI The Lovers — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>VI The Lovers Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/07-the-chariot.webp</image:loc>
+      <image:title>VII The Chariot — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>VII The Chariot Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/08-strength.webp</image:loc>
+      <image:title>VIII Strength — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>VIII Strength Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/09-the-hermit.webp</image:loc>
+      <image:title>IX The Hermit — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>IX The Hermit Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/10-wheel-of-fortune.webp</image:loc>
+      <image:title>X Wheel of Fortune — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>X Wheel of Fortune Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/11-justice.webp</image:loc>
+      <image:title>XI Justice — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XI Justice Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/12-the-hanged-man.webp</image:loc>
+      <image:title>XII The Hanged Man — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XII The Hanged Man Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/13-death.webp</image:loc>
+      <image:title>XIII Death — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XIII Death Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/14-temperance.webp</image:loc>
+      <image:title>XIV Temperance — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XIV Temperance Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/15-the-devil.webp</image:loc>
+      <image:title>XV The Devil — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XV The Devil Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/16-the-tower.webp</image:loc>
+      <image:title>XVI The Tower — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XVI The Tower Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/17-the-star.webp</image:loc>
+      <image:title>XVII The Star — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XVII The Star Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/18-the-moon.webp</image:loc>
+      <image:title>XVIII The Moon — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XVIII The Moon Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/19-the-sun.webp</image:loc>
+      <image:title>XIX The Sun — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XIX The Sun Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/20-judgement.webp</image:loc>
+      <image:title>XX Judgement — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XX Judgement Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/cute/21-the-world.webp</image:loc>
+      <image:title>XXI The World — Cute Pastel Celestial Tarot Card</image:title>
+      <image:caption>XXI The World Major Arcana Tarot card from the Cute Pastel Celestial deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/00-the-fool.webp</image:loc>
+      <image:title>0 The Fool — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>0 The Fool Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/01-the-magician.webp</image:loc>
+      <image:title>I The Magician — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>I The Magician Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/02-the-high-priestess.webp</image:loc>
+      <image:title>II The High Priestess — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>II The High Priestess Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/03-the-empress.webp</image:loc>
+      <image:title>III The Empress — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>III The Empress Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/04-the-emperor.webp</image:loc>
+      <image:title>IV The Emperor — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>IV The Emperor Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/05-the-hierophant.webp</image:loc>
+      <image:title>V The Hierophant — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>V The Hierophant Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/06-the-lovers.webp</image:loc>
+      <image:title>VI The Lovers — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>VI The Lovers Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/07-the-chariot.webp</image:loc>
+      <image:title>VII The Chariot — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>VII The Chariot Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/08-strength.webp</image:loc>
+      <image:title>VIII Strength — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>VIII Strength Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/09-the-hermit.webp</image:loc>
+      <image:title>IX The Hermit — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>IX The Hermit Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/10-wheel-of-fortune.webp</image:loc>
+      <image:title>X Wheel of Fortune — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>X Wheel of Fortune Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/11-justice.webp</image:loc>
+      <image:title>XI Justice — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XI Justice Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/12-the-hanged-man.webp</image:loc>
+      <image:title>XII The Hanged Man — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XII The Hanged Man Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/13-death.webp</image:loc>
+      <image:title>XIII Death — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XIII Death Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/14-temperance.webp</image:loc>
+      <image:title>XIV Temperance — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XIV Temperance Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/15-the-devil.webp</image:loc>
+      <image:title>XV The Devil — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XV The Devil Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/16-the-tower.webp</image:loc>
+      <image:title>XVI The Tower — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XVI The Tower Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/17-the-star.webp</image:loc>
+      <image:title>XVII The Star — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XVII The Star Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/18-the-moon.webp</image:loc>
+      <image:title>XVIII The Moon — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XVIII The Moon Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/19-the-sun.webp</image:loc>
+      <image:title>XIX The Sun — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XIX The Sun Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/20-judgement.webp</image:loc>
+      <image:title>XX Judgement — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XX Judgement Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://karmakura.com/assets/tarot/gothic/21-the-world.webp</image:loc>
+      <image:title>XXI The World — Gothic Nocturne Tarot Card</image:title>
+      <image:caption>XXI The World Major Arcana Tarot card from the Gothic Nocturne deck on Karmakura</image:caption>
+    </image:image>
   </url>
   <url>
-    <loc>https://crystal.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.92</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://crystal.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://crystal.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://crystal.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://crystal.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://crystal.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://crystal.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://crystal.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://crystal.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://crystal.karmakura.com/"/>
-  </url>
-  <url>
-    <loc>https://ouija.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://ouija.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://ouija.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://ouija.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ouija.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://ouija.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://ouija.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://ouija.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://ouija.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://ouija.karmakura.com/"/>
-  </url>
-  <url>
-    <loc>https://community.karmakura.com/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://karmakura.com/dream</loc>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.92</priority>
-    <xhtml:link rel="alternate" hreflang="th" href="https://community.karmakura.com/?lang=th"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://community.karmakura.com/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://community.karmakura.com/?lang=ko"/>
-    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://community.karmakura.com/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://community.karmakura.com/?lang=vi"/>
-    <xhtml:link rel="alternate" hreflang="hi" href="https://community.karmakura.com/?lang=hi"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://community.karmakura.com/?lang=es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://community.karmakura.com/?lang=en"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://community.karmakura.com/"/>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/dream?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/dream?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/dream?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/dream?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/dream?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/dream?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/dream?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/dream?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/dream" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/dream-interpretation-moonlight-sea.jpg</image:loc>
+      <image:title>Karmakura Dream Interpretation Moonlight Sea</image:title>
+      <image:caption>Gentle subconscious dream symbol interpretation over a serene moonlit sea</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/crystals</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/crystals?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/crystals?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/crystals?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/crystals?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/crystals?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/crystals?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/crystals?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/crystals?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/crystals" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/healing-crystal-stones-altar.jpg</image:loc>
+      <image:title>Natural Healing Crystal Stones Altar</image:title>
+      <image:caption>Curated natural healing crystal stones arranged on the Karmakura sanctuary altar</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/wisdom</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/wisdom?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/wisdom?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/wisdom?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/wisdom?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/wisdom?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/wisdom?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/wisdom?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/wisdom?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/wisdom" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/sacred-wisdom-temple-hall.jpg</image:loc>
+      <image:title>Karmakura Sacred Wisdom Temple Hall</image:title>
+      <image:caption>Illuminated temple hall showcasing reflections from eight sacred world traditions</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/lottery</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.90</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/lottery?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/lottery?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/lottery?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/lottery?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/lottery?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/lottery?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/lottery?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/lottery?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/lottery" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/lucky-lottery-numbers-banner.jpg</image:loc>
+      <image:title>Karmakura Lucky Lottery Numbers Chamber</image:title>
+      <image:caption>Birthday-aligned lucky lottery numbers and regional draw inspirations</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/circle</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/circle?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/circle?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/circle?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/circle?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/circle?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/circle?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/circle?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/circle?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/circle" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/support-circle-community-banner.jpg</image:loc>
+      <image:title>Karmakura Support Circle Community</image:title>
+      <image:caption>Kind peer support Q&amp;A and encouragement circle on Karmakura</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/diploma</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/diploma?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/diploma?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/diploma?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/diploma?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/diploma?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/diploma?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/diploma?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/diploma?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/diploma" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/karmakura-sanctuary-hero.jpg</image:loc>
+      <image:title>Karmakura Soul Diploma Holistic Final Report</image:title>
+      <image:caption>Personalized Soul Diploma uniting Birth Chart, Archetypes, Tarot, Dream, and Crystal readings</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/meridian</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/meridian?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/meridian?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/meridian?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/meridian?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/meridian?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/meridian?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/meridian?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/meridian?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/meridian" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/meridian-observatory-celestial-banner.jpg</image:loc>
+      <image:title>Karmakura Meridian Celestial Observatory</image:title>
+      <image:caption>Birth-hour celestial timing and life-cycle observatory on Karmakura</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/horoscope</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/horoscope?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/horoscope?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/horoscope?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/horoscope?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/horoscope?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/horoscope?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/horoscope?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/horoscope?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/horoscope" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/birth-chart-zodiac-constellation.jpg</image:loc>
+      <image:title>Karmakura Daily 12-Sign Zodiac Horoscope</image:title>
+      <image:caption>Daily 12-sign horoscope and zodiac constellation chart on Karmakura</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://karmakura.com/ouija</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+    <xhtml:link rel="alternate" hreflang="th" href="https://karmakura.com/ouija?lang=th" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://karmakura.com/ouija?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://karmakura.com/ouija?lang=ko" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://karmakura.com/ouija?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://karmakura.com/ouija?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://karmakura.com/ouija?lang=hi" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://karmakura.com/ouija?lang=es" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://karmakura.com/ouija?lang=en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://karmakura.com/ouija" />
+    <image:image>
+      <image:loc>https://karmakura.com/images/wooden-spirit-ouija-board.jpg</image:loc>
+      <image:title>Hand-Carved Walnut Spirit Ouija Board</image:title>
+      <image:caption>Interactive carved walnut spirit board with inlaid brass moon phases on Karmakura</image:caption>
+    </image:image>
   </url>
 </urlset>

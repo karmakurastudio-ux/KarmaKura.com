@@ -475,7 +475,7 @@ export const AdminCompanionDrawer: React.FC<AdminCompanionDrawerProps> = ({
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>Admin Companion Studio</span>
             </div>
-            <h2 className="text-lg font-display font-semibold tracking-tight truncate">
+            <h2 className="text-lg font-display font-semibold tracking-tight whitespace-normal leading-snug">
               Virtual Animal Companion Manager
             </h2>
           </div>
@@ -669,7 +669,7 @@ export const AdminCompanionDrawer: React.FC<AdminCompanionDrawerProps> = ({
                           />
                           <div className="min-w-0 space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold truncate">{item.name}</span>
+                              <span className="text-sm font-semibold whitespace-normal leading-snug">{item.name}</span>
                               {isActive && (
                                 <span className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
                                   · Active Live
@@ -687,7 +687,7 @@ export const AdminCompanionDrawer: React.FC<AdminCompanionDrawerProps> = ({
                               <span aria-hidden="true">·</span>
                               <span>{item.license.licenseType}</span>
                             </div>
-                            <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                            <div className="text-[11px] text-stone-500 dark:text-stone-400 whitespace-normal leading-snug">
                               {item.published ? 'Published to visitors' : 'Draft (hidden)'} ·{' '}
                               {item.qualityTier === 'photorealistic'
                                 ? 'Photorealistic Asset'

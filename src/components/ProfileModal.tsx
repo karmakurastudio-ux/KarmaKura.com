@@ -6,6 +6,7 @@ import { computeDobAstrology } from '../lib/astrology';
 import { AvatarBadge } from './BrandVisuals';
 import { GoldenLifeChronicle } from './GoldenLifeChronicle';
 import { UnifiedJournalPanel } from './UnifiedJournalPanel';
+import { DobThreeColumnPicker } from './DobThreeColumnPicker';
 
 interface ProfileModalProps {
   open: boolean;
@@ -573,26 +574,47 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="profile-dob" className="block text-xs font-medium text-stone-600 dark:text-stone-400">
+              <div className="space-y-1.5 min-w-0 sm:col-span-2">
+                <div className="block text-xs font-medium text-stone-600 dark:text-stone-400">
                   {t(lang, {
-                    th: 'วันเดือนปีเกิด (เพื่อความแม่นยำ)',
-                    ja: '生年月日（高精度鑑定用）',
-                    ko: '생년월일 (정확도 향상)',
-                    zh: '出生年月日（提升命盤準確度）',
-                    vi: 'Ngày Sinh (Tăng Độ Chính Xác)',
-                    hi: 'जन्म तिथि (सटीक फलित हेतु)',
-                    es: 'Fecha de Nacimiento (Mayor Precisión)',
-                    en: 'Date of Birth (For Accuracy)',
+                    th: 'วันเดือนปีเกิด',
+                    ja: '生年月日',
+                    ko: '생년월일',
+                    zh: '出生年月日',
+                    vi: 'Ngày Sinh',
+                    hi: 'जन्म तिथि',
+                    es: 'Fecha de Nacimiento',
+                    en: 'Date of Birth',
                   })}
-                </label>
-                <input
-                  id="profile-dob"
-                  type="date"
+                </div>
+                <DobThreeColumnPicker
+                  idPrefix="profile-dob"
                   value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono-tabular rounded-lg bg-white dark:bg-[#191816] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 min-h-[44px]"
+                  lang={lang}
+                  onChange={setDob}
                 />
+                {(() => {
+                  const preview = dob ? computeDobAstrology(dob) : null;
+                  if (!preview) return null;
+                  return (
+                    <p className="text-xs font-medium text-[#8A6D3B] dark:text-[#E8C97E] flex items-start gap-1.5 pt-0.5">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span className="whitespace-normal leading-snug">
+                        {preview.westernSign.name[lang]} · {preview.asianZodiac.name[lang]} ·{' '}
+                        {t(lang, {
+                          th: `เลขชีวิต ${preview.lifePathNumber}`,
+                          ja: `ライフパス ${preview.lifePathNumber}`,
+                          ko: `생명수 ${preview.lifePathNumber}`,
+                          zh: `生命靈數 ${preview.lifePathNumber}`,
+                          vi: `Con số chủ đạo ${preview.lifePathNumber}`,
+                          hi: `जीवन पथ ${preview.lifePathNumber}`,
+                          es: `Camino de vida ${preview.lifePathNumber}`,
+                          en: `Life Path ${preview.lifePathNumber}`,
+                        })}
+                      </span>
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="space-y-1.5">

@@ -18,7 +18,7 @@ import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { renderHoroscopeSkyCard } from '../lib/horoscopeCardCanvas';
-import zodiacBannerImg from '../assets/images/mystic_zodiac_constellation_1797539965175.jpg';
+import zodiacBannerImg from '../assets/images/birth-chart-zodiac-constellation.jpg';
 
 interface HoroscopePortalProps {
   lang: Language;

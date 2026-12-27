@@ -76,9 +76,9 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
   const monthLabels = SHORT_MONTHS[lang] || SHORT_MONTHS.en;
 
   const selectClass =
-    'appearance-none w-full min-w-0 h-11 sm:h-12 pl-3 pr-7 rounded-xl text-sm font-semibold font-mono-tabular bg-[#FAF7F1] dark:bg-[#0B0E18] border border-black/15 dark:border-[#D4AF6A]/35 text-[#141210] dark:text-[#FAF6EE] focus:outline-none focus:border-[#B88A3B] dark:focus:border-[#D4AF6A] transition-colors cursor-pointer truncate';
+    'appearance-none w-full min-w-0 h-11 sm:h-12 pl-2.5 pr-6 rounded-xl text-[13px] sm:text-sm font-semibold font-mono-tabular bg-[#FAF7F1] dark:bg-[#0B0E18] border border-black/15 dark:border-[#D4AF6A]/35 text-[#141210] dark:text-[#FAF6EE] focus:outline-none focus:border-[#B88A3B] dark:focus:border-[#D4AF6A] transition-colors cursor-pointer';
 
-  const labelClass = 'block text-[11px] font-medium text-[#64687B] dark:text-[#A39D90] mb-1 truncate';
+  const labelClass = 'block text-[11px] font-medium text-[#64687B] dark:text-[#A39D90] mb-1 whitespace-normal leading-snug';
 
   return (
     <div className="grid grid-cols-3 gap-2 w-full max-w-full min-w-0">

@@ -16,11 +16,12 @@ import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { SpellPuffStage } from '../components/SpellPuffStage';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { renderDreamShareCard } from '../lib/dreamCardCanvas';
 import type { JourneyDreamData } from '../lib/journeyEngine';
-import dreamMoonlightSeaImg from '../assets/images/mystic_dream_moonlight_sea_1797539968771.jpg';
+import dreamMoonlightSeaImg from '../assets/images/dream-interpretation-moonlight-sea.jpg';
 
 interface DreamPortalProps {
   lang: Language;
@@ -59,6 +60,7 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
   const [explainStyle, setExplainStyle] = useState<'gentle' | 'classic'>('gentle');
   const [selected, setSelected] = useState<DreamEntry>(DREAM_BOOK[0]);
   const [isStageFocused, setIsStageFocused] = useState(false);
+  const [revealNonce, setRevealNonce] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
@@ -86,6 +88,7 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
       playSanctuaryTone('chime', profile.soundFx);
       setSelected(entry);
       setIsStageFocused(true);
+      setRevealNonce((n) => n + 1);
       setIsSaved(false);
       setIsDeepUnlocked(false);
       onResonanceSignal?.({
@@ -741,16 +744,209 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
         </>
       }
       stageContent={
+        isStageFocused ? (
+          <ChamberRevealStage
+            revealKey={`dream-${revealNonce}-${selected.id}-${explainStyle}`}
+            variant="dream"
+            accentHex="#38BDF8"
+            lang={lang}
+            eyebrow={
+              <span className={`inline-flex items-center gap-1.5 ${activeOmen.colorClass}`}>
+                <OmenIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{activeOmen.text}</span>
+              </span>
+            }
+            title={selected.title[lang]}
+            subtitle={`${copy.luckyNumbers}: ${selected.luckyNumbers.join(' · ')}`}
+            narrativeText={`${primaryNarrative} ${selected.hopeReinforcement[lang]} ${selected.practicalAdvice[lang]}`}
+            onSpeechChange={setIsSpeaking}
+            heroVisual={
+              <div className="relative w-[225px] sm:w-[265px] aspect-[3/4] rounded-2xl overflow-hidden border border-[#38BDF8]/55 shadow-[0_24px_64px_rgba(14,165,233,0.3)] flex flex-col justify-between p-4 text-[#FAF6EE]">
+                <img
+                  src={dreamMoonlightSeaImg}
+                  alt={`${selected.title[lang]} dream interpretation symbol`}
+                  width={900}
+                  height={1200}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060C18]/92 via-[#0A1428]/52 to-[#060C18]/45" />
+                <div className="relative z-10 flex items-center justify-between">
+                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/12 backdrop-blur-xs border border-white/25">
+                    <OmenIcon className="w-4 h-4 text-[#7DD3FC]" />
+                  </span>
+                  <span className="font-mono-tabular text-sm font-bold tracking-widest px-2.5 py-1 rounded-lg bg-[#0A1428]/75 border border-[#7DD3FC]/45 text-[#BAE6FD]">
+                    {selected.luckyNumbers.slice(0, 2).join(' · ')}
+                  </span>
+                </div>
+                <div className="relative z-10 space-y-1 text-left">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7DD3FC]">
+                    {activeOmen.text}
+                  </div>
+                  <div className="font-display text-2xl font-bold leading-tight">
+                    {selected.title[lang]}
+                  </div>
+                </div>
+              </div>
+            }
+            dockedVisual={
+              <div className="relative w-[78px] h-[98px] lg:w-[205px] lg:h-[268px] rounded-xl overflow-hidden border border-[#38BDF8]/50 shadow-lg flex flex-col justify-between p-2 lg:p-3.5 text-[#FAF6EE]">
+                <img
+                  src={dreamMoonlightSeaImg}
+                  alt={selected.title[lang]}
+                  width={600}
+                  height={800}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060C18]/92 via-[#0A1428]/45 to-[#060C18]/40" />
+                <div className="relative z-10 flex justify-end">
+                  <span className="font-mono-tabular text-[10px] lg:text-xs font-bold px-1.5 py-0.5 rounded bg-[#0A1428]/80 border border-[#7DD3FC]/45 text-[#BAE6FD]">
+                    {selected.luckyNumbers.slice(0, 2).join(' · ')}
+                  </span>
+                </div>
+                <div className="relative z-10 hidden lg:block">
+                  <div className="font-display text-lg font-bold leading-tight">
+                    {selected.title[lang]}
+                  </div>
+                </div>
+              </div>
+            }
+            footerActions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExplainStyle((s) => (s === 'gentle' ? 'classic' : 'gentle'))}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-black/12 dark:border-white/15 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
+                >
+                  <span>
+                    {explainStyle === 'gentle'
+                      ? t(lang, { th: 'มุมมองตำราโบราณ', ja: '伝統解釈へ', ko: '전통 해몽 보기', zh: '傳統解夢', vi: 'Sổ Mơ Cổ', hi: 'पारंपरिक अर्थ', es: 'Vista Clásica', en: 'Classic View' })
+                      : t(lang, { th: 'จิตใต้สำนึก', ja: 'やさしい心理', ko: '쉬운 위로', zh: '潛意識版', vi: 'Tiềm Thức', hi: 'सरल अर्थ', es: 'Vista Suave', en: 'Gentle View' })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSeedLottery(selected.luckyNumbers)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-[#38BDF8]/45 text-xs font-bold text-[#0369A1] dark:text-[#7DD3FC] hover:bg-[#38BDF8]/12 transition-colors"
+                >
+                  <span className="font-mono-tabular">{selected.luckyNumbers.slice(0, 3).join(' · ')}</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSaveReading({
+                      portal: 'dream',
+                      title: selected.title[lang],
+                      summary: primaryNarrative,
+                      hint: selected.practicalAdvice[lang],
+                      numbers: selected.luckyNumbers,
+                      isDeep: isDeepUnlocked,
+                    });
+                    setIsSaved(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold transition-colors ${
+                    isSaved
+                      ? 'bg-[#64A99A]/20 border-[#64A99A] text-[#14532D] dark:text-[#9BE3D3]'
+                      : 'border-black/12 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/8'
+                  }`}
+                >
+                  <span>{isSaved ? copy.saved : copy.saveReading}</span>
+                </button>
+              </>
+            }
+            drawerTitle={selected.title[lang]}
+            drawerContent={
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14532D] dark:text-[#86B8A8]">
+                    <HeartHandshake className="w-4 h-4 shrink-0" />
+                    <span>{t(lang, { th: 'ข่าวดีและกำลังใจ', ja: '希望と応援', ko: '희망과 응원', zh: '希望與力量', vi: 'Hy Vọng & Sức Mạnh', hi: 'आशा और शक्ति', es: 'Esperanza y Fuerza', en: 'Hope & Strength' })}</span>
+                  </div>
+                  <p className="text-sm leading-relaxed">{selected.hopeReinforcement[lang]}</p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/8 dark:border-white/10 space-y-1.5">
+                  <div className="text-xs font-bold opacity-75">
+                    {explainStyle === 'gentle'
+                      ? t(lang, { th: 'ตำราโบราณ', ja: '伝統夢辞典', ko: '전통 해몽', zh: '傳統周公解夢', vi: 'Sổ Mơ Cổ Truyền', hi: 'पारंपरिक अर्थ', es: 'Significado Tradicional', en: 'Traditional Meaning' })
+                      : t(lang, { th: 'จิตใต้สำนึก', ja: '深層心理', ko: '무의식 메시지', zh: '白話潛意識', vi: 'Tiềm Thức', hi: 'अवचेतन संदेश', es: 'Subconsciente', en: 'Subconscious View' })}
+                  </div>
+                  <p className="text-sm leading-relaxed">
+                    {explainStyle === 'gentle' ? selected.meaning[lang] : selected.gentleSubconscious[lang]}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/8 dark:border-white/10 space-y-2">
+                  <div className="text-xs font-bold text-[#8A6D3B] dark:text-[#E8C574]">{copy.luckyNumbers}</div>
+                  <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-lg font-bold text-[#1E3A8A] dark:text-[#E5C878]">
+                    {selected.luckyNumbers.map((num) => (
+                      <span key={num}>{num}</span>
+                    ))}
+                  </div>
+                  <p className="text-sm leading-relaxed pt-1">{selected.practicalAdvice[lang]}</p>
+                </div>
+
+                {isDeepUnlocked && (
+                  <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
+                    <div className="text-xs font-bold text-[#1E3A8A] dark:text-[#E5C878]">
+                      {copy.deepInsightUnlocked}
+                    </div>
+                    <p className="text-sm leading-relaxed">{selected.deepReflection[lang]}</p>
+                    <p className="text-sm leading-relaxed">
+                      {buildDeepDobSynthesis(profile.dob, lang, selected.title[lang])}
+                    </p>
+                  </div>
+                )}
+
+                <ReadingActionsBar
+                  lang={lang}
+                  isSpeaking={isSpeaking}
+                  isSaved={isSaved}
+                  isDeepUnlocked={isDeepUnlocked}
+                  deepPasses={profile.deepPasses}
+                  onToggleSpeak={() => {
+                    if (isSpeaking) {
+                      stopSpeaking();
+                      setIsSpeaking(false);
+                    } else {
+                      speakText(spokenSummary, lang, () => setIsSpeaking(true), () => setIsSpeaking(false));
+                    }
+                  }}
+                  onSave={() => {
+                    onSaveReading({
+                      portal: 'dream',
+                      title: selected.title[lang],
+                      summary: primaryNarrative,
+                      hint: selected.practicalAdvice[lang],
+                      numbers: selected.luckyNumbers,
+                      isDeep: isDeepUnlocked,
+                    });
+                    setIsSaved(true);
+                  }}
+                  onUnlockDeep={() => {
+                    if (onConsumeDeepPass()) {
+                      playSanctuaryTone('bell', profile.soundFx);
+                      setIsDeepUnlocked(true);
+                    }
+                  }}
+                  onOpenPasses={onOpenPasses}
+                />
+
+                <ArchetypeLensBox
+                  moduleId="dream"
+                  lang={lang}
+                  readingTitle={selected.title[lang]}
+                  readingSummary={primaryNarrative}
+                  readingHighlight={selected.title[lang]}
+                  numbers={selected.luckyNumbers}
+                />
+              </div>
+            }
+          />
+        ) : (
       /* Responsive Split: Symbol List + Heartfelt Subconscious & Traditional Explainer */
-      <div
-        className={
-          isStageFocused
-            ? 'w-full min-w-0 min-h-0'
-            : 'grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start min-w-0 min-h-0'
-        }
-      >
-        {!isStageFocused && (
-        <div className="lg:col-span-4 min-w-0 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[280px] sm:max-h-[340px] lg:max-h-[620px] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start min-w-0 min-h-0">
+        <div className="lg:col-span-4 min-w-0 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[280px] sm:max-h-[340px] lg:max-h-[540px] overflow-y-auto chamber-scrollbar pr-1">
           {filtered.length === 0 ? (
             <div className="sm:col-span-2 lg:col-span-1 p-5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-[#191816] space-y-3">
               <p className="text-sm text-stone-600 dark:text-stone-300">
@@ -812,12 +1008,9 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
             })
           )}
         </div>
-        )}
 
         <div
-          className={`${
-            isStageFocused ? 'max-w-4xl mx-auto w-full' : 'lg:col-span-8'
-          } p-5 sm:p-8 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-6 min-w-0 min-h-0`}
+          className="lg:col-span-8 p-5 sm:p-8 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-6 min-w-0 min-h-0"
         >
           <div className="space-y-2">
             <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${activeOmen.colorClass}`}>
@@ -1099,6 +1292,7 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
           />
         </div>
       </div>
+        )
       }
     />
 

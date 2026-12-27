@@ -16,7 +16,8 @@ import { GoldenLifeChronicle } from '../components/GoldenLifeChronicle';
 import { SmartOracleBar } from '../components/SmartOracleBar';
 import type { Companion3DKind } from '../components/SanctuaryCompanion3D';
 import { PORTAL_THEMES } from '../lib/portalTheme';
-import heroSanctuaryImg from '../assets/images/hero_karmakura_sanctuary_1796958935749.jpg';
+import { getPortalHref } from '../lib/seoRoutes';
+import heroSanctuaryImg from '../assets/images/karmakura-sanctuary-hero.jpg';
 
 interface SanctuaryHomeProps {
   lang: Language;
@@ -176,8 +177,12 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
       <section className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-[#D4AF6A]/24 bg-[#090B14] min-h-[210px] sm:min-h-[250px] flex items-end">
         <ResilientMedia
           src={heroSanctuaryImg}
-          alt={PORTALS.home.shortTitle[lang]}
+          alt="Karmakura Sanctuary atmospheric twilight temple hall for Tarot, Birth Chart, Dream, and Crystal readings"
           fallbackTitle="Karmakura"
+          width={1376}
+          height={768}
+          loading="eager"
+          fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover opacity-85"
         />
         <div
@@ -237,9 +242,14 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onSelectPortal('birthday')}
+            <a
+              href={getPortalHref('birthday', lang)}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onSelectPortal('birthday');
+                }
+              }}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug min-h-[40px]"
             >
               <PortalVisualIcon portal="birthday" className="w-4 h-4 shrink-0" />
@@ -256,13 +266,16 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 })}
               </span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (!checkedInToday) onDailyCheckIn(selectedTopic);
-                onSelectPortal(dailyChamber);
+            <a
+              href={getPortalHref(dailyChamber, lang)}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  if (!checkedInToday) onDailyCheckIn(selectedTopic);
+                  onSelectPortal(dailyChamber);
+                }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/15 bg-black/40 backdrop-blur-xs hover:border-[#D4AF6A]/55 text-[13px] font-medium text-[#EFE7D8] transition-colors whitespace-normal leading-snug min-h-[40px]"
             >
@@ -275,7 +288,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
               {dailyStreak > 0 && (
                 <span className="font-mono-tabular text-[11px] text-[#E8C97E]">{dailyStreak}d</span>
               )}
-            </button>
+            </a>
           </div>
         </div>
       </section>
@@ -316,10 +329,15 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
             const theme = PORTAL_THEMES[entry.id];
             const hiddenOnMobile = !showAllChambersMobile && idx >= 6;
             return (
-              <button
+              <a
                 key={entry.id}
-                type="button"
-                onClick={() => onSelectPortal(entry.id)}
+                href={getPortalHref(entry.id, lang)}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onSelectPortal(entry.id);
+                  }
+                }}
                 className={`${
                   hiddenOnMobile ? 'hidden sm:flex' : 'flex'
                 } group relative overflow-hidden text-left p-3.5 sm:p-4 rounded-2xl bg-white/85 dark:bg-[#101422]/90 border border-black/8 dark:border-white/10 hover:border-[#D4AF6A]/50 flex-col justify-between gap-3 transition-all`}
@@ -349,7 +367,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                     </h3>
                   </div>
                 </div>
-              </button>
+              </a>
             );
           })}
         </div>

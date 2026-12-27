@@ -25,6 +25,7 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import type { ArchetypeResult } from '../data/archetype64Data';
 import {
   ElementAffinity,
   GenderOption,
@@ -147,16 +148,34 @@ export function subscribeAuth(callback: (user: User | null) => void): () => void
   return onAuthStateChanged(auth, callback);
 }
 
+export interface CloudSanctuarySyncData {
+  wisdomStreakCount?: number;
+  wisdomStreakLastDate?: string;
+  wisdomBookmarks?: string[];
+  archetypeCode?: string;
+  archetypeMode?: 'quick' | 'deep';
+  archetypeCompletedAt?: string;
+  archetypeLeftPcts?: number[];
+}
+
+export interface CloudUserProfileBundle {
+  profile: Partial<UserProfile>;
+  sync: CloudSanctuarySyncData;
+}
+
 /**
- * Loads the authenticated user's private profile from Firestore (if it exists).
+ * Loads the authenticated user's private profile and sanctuary sync state in a single read.
  */
-export async function loadCloudUserProfile(uid: string): Promise<Partial<UserProfile> | null> {
+export async function loadCloudUserProfileWithSync(
+  uid: string
+): Promise<CloudUserProfileBundle | null> {
   const path = `users/${uid}`;
   try {
     const snap = await getDoc(doc(db, 'users', uid));
     if (!snap.exists()) return null;
     const data = snap.data();
-    return {
+
+    const profile: Partial<UserProfile> = {
       signedIn: true,
       name: typeof data.displayName === 'string' ? data.displayName : '',
       nickname: typeof data.nickname === 'string' ? data.nickname.slice(0, 40) : '',
@@ -186,8 +205,94 @@ export async function loadCloudUserProfile(uid: string): Promise<Partial<UserPro
       dominantElement: VALID_ELEMENTS.includes(data.dominantElement) ? data.dominantElement : 'none',
       lastPortalSymbol: typeof data.lastPortalSymbol === 'string' ? data.lastPortalSymbol.slice(0, 80) : '',
     };
+
+    const sync: CloudSanctuarySyncData = {};
+    if (typeof data.wisdomStreakCount === 'number' && Number.isFinite(data.wisdomStreakCount)) {
+      sync.wisdomStreakCount = clampInt(data.wisdomStreakCount, 0, 10000);
+    }
+    if (typeof data.wisdomStreakLastDate === 'string') {
+      sync.wisdomStreakLastDate = data.wisdomStreakLastDate.slice(0, 10);
+    }
+    if (Array.isArray(data.wisdomBookmarks)) {
+      sync.wisdomBookmarks = data.wisdomBookmarks
+        .filter((v): v is string => typeof v === 'string' && v.length > 0)
+        .map((v) => v.slice(0, 64))
+        .slice(0, 40);
+    }
+    if (typeof data.archetypeCode === 'string' && /^[A-Z]{4}-[A-Z]{2}$/.test(data.archetypeCode)) {
+      sync.archetypeCode = data.archetypeCode;
+    }
+    if (data.archetypeMode === 'quick' || data.archetypeMode === 'deep') {
+      sync.archetypeMode = data.archetypeMode;
+    }
+    if (typeof data.archetypeCompletedAt === 'string') {
+      sync.archetypeCompletedAt = data.archetypeCompletedAt.slice(0, 32);
+    }
+    if (Array.isArray(data.archetypeLeftPcts) && data.archetypeLeftPcts.length === 6) {
+      sync.archetypeLeftPcts = data.archetypeLeftPcts.map((n) => clampInt(Number(n), 0, 100));
+    }
+
+    return { profile, sync };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+/**
+ * Loads the authenticated user's private profile from Firestore (if it exists).
+ */
+export async function loadCloudUserProfile(uid: string): Promise<Partial<UserProfile> | null> {
+  const bundle = await loadCloudUserProfileWithSync(uid);
+  return bundle ? bundle.profile : null;
+}
+
+/**
+ * Persists Sacred Wisdom streak and bookmarks directly on users/{uid}.
+ */
+export async function syncCloudWisdomState(
+  uid: string,
+  streak: { count: number; lastDate: string },
+  bookmarks: string[]
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    const cleanBookmarks = Array.from(new Set(bookmarks))
+      .filter((id) => typeof id === 'string' && id.trim().length > 0)
+      .map((id) => id.trim().slice(0, 64))
+      .slice(0, 40);
+    await updateDoc(doc(db, 'users', uid), {
+      wisdomStreakCount: clampInt(streak.count, 0, 10000),
+      wisdomStreakLastDate: (streak.lastDate || '').slice(0, 10),
+      wisdomBookmarks: cleanBookmarks,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/**
+ * Persists compact 64-Archetype summary directly on users/{uid}.
+ */
+export async function syncCloudArchetypeState(
+  uid: string,
+  result: ArchetypeResult
+): Promise<void> {
+  const path = `users/${uid}`;
+  const code = (result.code || '').trim().toUpperCase();
+  if (!/^[A-Z]{4}-[A-Z]{2}$/.test(code) || !Array.isArray(result.axes) || result.axes.length !== 6) {
+    return;
+  }
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      archetypeCode: code,
+      archetypeMode: result.mode === 'deep' ? 'deep' : 'quick',
+      archetypeCompletedAt: (result.completedAt || new Date().toISOString()).slice(0, 32),
+      archetypeLeftPcts: result.axes.map((a) => clampInt(a.leftPct, 0, 100)),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

@@ -99,6 +99,32 @@
           "type": "string",
           "maxLength": 80
         },
+        "wisdomStreakCount": {
+          "type": "integer"
+        },
+        "wisdomStreakLastDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "wisdomBookmarks": {
+          "type": "array"
+        },
+        "archetypeCode": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^[A-Z]{4}-[A-Z]{2}$"
+        },
+        "archetypeMode": {
+          "type": "string",
+          "enum": ["quick", "deep"]
+        },
+        "archetypeCompletedAt": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "archetypeLeftPcts": {
+          "type": "array"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -136,7 +162,7 @@
         },
         "portal": {
           "type": "string",
-          "enum": ["home", "birthday", "meridian", "tarot", "wisdom", "dream", "lottery", "crystal", "horoscope", "ouija", "community"]
+          "enum": ["home", "birthday", "meridian", "tarot", "wisdom", "dream", "lottery", "crystal", "horoscope", "ouija", "community", "archetype", "holistic"]
         },
         "title": {
           "type": "string",

@@ -10,10 +10,11 @@ import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { SpellPuffStage } from '../components/SpellPuffStage';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { CollapsibleInsightSection } from '../components/ProgressiveReadingReveal';
 import { renderCrystalShareCard } from '../lib/crystalCardCanvas';
-import crystalAltarImg from '../assets/images/crystal_altar_stones_1796958936890.jpg';
+import crystalAltarImg from '../assets/images/healing-crystal-stones-altar.jpg';
 
 interface CrystalPortalProps {
   lang: Language;
@@ -58,6 +59,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [isStageFocused, setIsStageFocused] = useState(false);
+  const [revealNonce, setRevealNonce] = useState(0);
   const [cardShareUrl, setCardShareUrl] = useState<string | null>(null);
 
   const activeStone = castStones[activeIdx] || castStones[0];
@@ -76,6 +78,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     setIsSaved(false);
     setIsDeepUnlocked(false);
     setIsStageFocused(true);
+    setRevealNonce((n) => n + 1);
     if (matched[0]) {
       onResonanceSignal?.({ symbol: matched[0].name[lang], element: 'earth', topic: preset.id });
     }
@@ -108,6 +111,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       setActiveIdx(0);
       setIsCasting(false);
       setIsStageFocused(true);
+      setRevealNonce((n) => n + 1);
       if (picked[0]) {
         onResonanceSignal?.({ symbol: picked[0].name[lang], element: 'earth' });
       }
@@ -125,6 +129,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     setIsSaved(false);
     setIsDeepUnlocked(false);
     setIsStageFocused(true);
+    setRevealNonce((n) => n + 1);
     onResonanceSignal?.({ symbol: stone.name[lang], element: 'earth' });
   };
 
@@ -318,11 +323,247 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     </div>
   );
 
-  const stageContent = (
+  const stageContent = isStageFocused ? (
+    <ChamberRevealStage
+      revealKey={`crystal-${revealNonce}-${activeStone.id}-${activeIdx}`}
+      variant="crystal"
+      accentHex={activeStone.accentHex || '#38BDF8'}
+      lang={lang}
+      eyebrow={
+        <>
+          <span>{activePreset ? activePreset.label[lang] : CAST_ROLES[activeIdx][lang]}</span>
+          <span aria-hidden="true"> · </span>
+          <span>{activeStone.chakra[lang]}</span>
+        </>
+      }
+      title={activeStone.name[lang]}
+      subtitle={activeStone.essence[lang]}
+      narrativeText={
+        activePreset
+          ? `${activeParagraph} "${activePreset.affirmation[lang]}" ${activePreset.groundingStep[lang]}`
+          : `${activeParagraph} ${activeStone.actionGuidance[lang]}`
+      }
+      playBowlChime
+      onSpeechChange={setIsSpeaking}
+      heroVisual={
+        <div className="flex flex-col items-center text-center gap-3">
+          <div
+            className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border-2 border-white/40 shadow-[0_0_52px_rgba(56,189,248,0.45)] flex items-center justify-center relative overflow-hidden"
+            style={{
+              background: `radial-gradient(circle at 30% 28%, ${activeStone.accentHex}, ${activeStone.colorHex})`,
+            }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-white/35" />
+            <Gem className="w-11 h-11 text-white/90 drop-shadow-md relative z-10" />
+          </div>
+          <div>
+            <div className="text-xs font-bold uppercase tracking-widest opacity-75">
+              {activeStone.mineral} · {activeStone.planet[lang]}
+            </div>
+            <div className="font-display text-2xl sm:text-3xl font-bold mt-0.5">
+              {activeStone.name[lang]}
+            </div>
+          </div>
+        </div>
+      }
+      dockedVisual={
+        <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border border-black/10 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.05]">
+          <span
+            className="w-8 h-8 rounded-full border border-white/30 shrink-0 shadow-inner"
+            style={{
+              background: `radial-gradient(circle at 32% 28%, ${activeStone.accentHex}, ${activeStone.colorHex})`,
+            }}
+            aria-hidden="true"
+          />
+          <div className="min-w-0 leading-snug">
+            <div className="text-xs font-bold whitespace-normal">{activeStone.mineral}</div>
+            <div className="text-[11px] opacity-75 whitespace-normal">{activeStone.planet[lang]}</div>
+          </div>
+        </div>
+      }
+      dockedExtra={
+        castCount === 3 ? (
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            {castStones.map((stone, idx) => {
+              const selected = idx === activeIdx;
+              return (
+                <button
+                  key={`${stone.id}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    if (idx !== activeIdx) {
+                      stopSpeaking();
+                      setActiveIdx(idx);
+                      setRevealNonce((n) => n + 1);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] transition-colors ${
+                    selected
+                      ? 'bg-[#38BDF8]/18 border-[#38BDF8] text-[#0C4A6E] dark:text-[#BAE6FD]'
+                      : 'border-black/10 dark:border-white/12 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{
+                      background: `radial-gradient(circle at 30% 30%, ${stone.accentHex}, ${stone.colorHex})`,
+                    }}
+                  />
+                  <span>{stone.name[lang]}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : undefined
+      }
+      footerActions={
+        <>
+          <button
+            type="button"
+            onClick={() => performCast(castCount)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-black/12 dark:border-white/15 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+            <span>{copy.reset}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSaveReading({
+                portal: 'crystal',
+                title: activePreset
+                  ? `${activePreset.label[lang]} — ${castStones.map((s) => s.name[lang]).join(' · ')}`
+                  : castStones.map((s) => s.name[lang]).join(' · '),
+                summary: activeParagraph,
+                hint: activePreset ? activePreset.affirmation[lang] : activeStone.actionGuidance[lang],
+                isDeep: isDeepUnlocked,
+              });
+              setIsSaved(true);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold transition-colors ${
+              isSaved
+                ? 'bg-[#64A99A]/20 border-[#64A99A] text-[#14532D] dark:text-[#9BE3D3]'
+                : 'border-black/12 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/8'
+            }`}
+          >
+            <span>{isSaved ? copy.saved : copy.saveReading}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenCrystalCard}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border border-[#B88A3B]/45 text-xs font-bold text-[#7A5413] dark:text-[#E8C97E] hover:bg-[#D4AF6A]/12 transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5 shrink-0" />
+            <span>9:16</span>
+          </button>
+        </>
+      }
+      drawerTitle={activeStone.name[lang]}
+      drawerContent={
+        <div className="space-y-4">
+          <div className="relative rounded-xl overflow-hidden border border-black/10 dark:border-white/12 aspect-[16/10]">
+            <ResilientMedia
+              src={crystalAltarImg}
+              alt={`${activeStone.name[lang]} (${activeStone.mineral}) natural healing crystal stone on the Karmakura sanctuary altar`}
+              fallbackTitle="Healing Crystal Sanctuary"
+              width={1200}
+              height={896}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+          </div>
+
+          {activePreset && (
+            <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
+              <div className="text-xs font-bold text-[#14532D] dark:text-[#86B8A8]">
+                {activePreset.label[lang]}
+              </div>
+              <p className="font-display text-lg italic leading-snug">
+                “{activePreset.affirmation[lang]}”
+              </p>
+              <p className="text-sm opacity-85 leading-relaxed">{activePreset.groundingStep[lang]}</p>
+              {onShareToCommunity && (
+                <button
+                  type="button"
+                  onClick={() => onShareToCommunity(activePreset.id, activeStone.name[lang])}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E3A8A] dark:text-[#E5C878] hover:underline underline-offset-4"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{t(lang, { th: 'พูดคุยขอกำลังใจในวงแบ่งปัน', ja: '共感サークルで分かち合う', ko: '공감 서클에서 나누기', zh: '前往暖心圈分享', vi: 'Chia sẻ tại Vòng Tròn', hi: 'समुदाय में साझा करें', es: 'Compartir en el Círculo', en: 'Share in Support Circle' })}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/8 dark:border-white/10 space-y-1.5">
+            <div className="text-xs font-bold text-[#8A6D3B] dark:text-[#E8C574]">{copy.yourHint}</div>
+            <p className="text-sm leading-relaxed">{activeStone.actionGuidance[lang]}</p>
+          </div>
+
+          {isDeepUnlocked && (
+            <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
+              <div className="text-xs font-bold text-[#1E3A8A] dark:text-[#E5C878]">
+                {copy.deepInsightUnlocked}
+              </div>
+              <p className="text-sm leading-relaxed">{activeStone.deepRitual[lang]}</p>
+              <p className="text-sm leading-relaxed">
+                {buildDeepDobSynthesis(profile.dob, lang, activeStone.name[lang])}
+              </p>
+            </div>
+          )}
+
+          <ReadingActionsBar
+            lang={lang}
+            isSpeaking={isSpeaking}
+            isSaved={isSaved}
+            isDeepUnlocked={isDeepUnlocked}
+            deepPasses={profile.deepPasses}
+            onToggleSpeak={() => {
+              if (isSpeaking) {
+                stopSpeaking();
+                setIsSpeaking(false);
+              } else {
+                speakText(spokenText, lang, () => setIsSpeaking(true), () => setIsSpeaking(false));
+              }
+            }}
+            onSave={() => {
+              onSaveReading({
+                portal: 'crystal',
+                title: activePreset
+                  ? `${activePreset.label[lang]} — ${castStones.map((s) => s.name[lang]).join(' · ')}`
+                  : castStones.map((s) => s.name[lang]).join(' · '),
+                summary: activeParagraph,
+                hint: activePreset ? activePreset.affirmation[lang] : activeStone.actionGuidance[lang],
+                isDeep: isDeepUnlocked,
+              });
+              setIsSaved(true);
+            }}
+            onUnlockDeep={() => {
+              if (onConsumeDeepPass()) {
+                playSanctuaryTone('bell', profile.soundFx);
+                setIsDeepUnlocked(true);
+              }
+            }}
+            onOpenPasses={onOpenPasses}
+          />
+
+          <ArchetypeLensBox
+            moduleId="crystal"
+            lang={lang}
+            readingTitle={
+              activePreset
+                ? `${activePreset.label[lang]} — ${castStones.map((s) => s.name[lang]).join(' · ')}`
+                : castStones.map((s) => s.name[lang]).join(' · ')
+            }
+            readingSummary={activeParagraph}
+            readingHighlight={activeStone.name[lang]}
+          />
+        </div>
+      }
+    />
+  ) : (
     <div
-      className={`grid grid-cols-1 lg:grid-cols-12 items-stretch ${
-        isStageFocused ? 'max-w-5xl mx-auto w-full gap-4 lg:gap-6' : 'gap-6 lg:gap-8'
-      }`}
+      className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-6 lg:gap-8"
     >
       <div className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
         <div
@@ -334,8 +575,11 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
         >
           <ResilientMedia
             src={crystalAltarImg}
-            alt="Natural healing crystals on ivory linen cloth"
+            alt={`${activeStone.name[lang]} (${activeStone.mineral}) natural healing crystal stone on the Karmakura sanctuary altar`}
             fallbackTitle="Healing Crystal Sanctuary"
+            width={1200}
+            height={896}
+            loading="lazy"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-4 sm:p-5 text-[#FBF9F5]">

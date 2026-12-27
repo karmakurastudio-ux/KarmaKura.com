@@ -52,7 +52,11 @@ export const AvatarBadge: React.FC<{
     return (
       <img
         src={avatar.imageSrc}
-        alt={avatar.label.en}
+        alt={`${avatar.label.en} mystical sanctuary avatar`}
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
         className={`${dim} rounded-xl object-cover border border-slate-300 dark:border-white/15 shrink-0 ${className}`}
@@ -113,7 +117,20 @@ export const ResilientMedia: React.FC<{
   alt: string;
   className?: string;
   fallbackTitle: string;
-}> = ({ src, alt, className = '', fallbackTitle }) => {
+  width?: number;
+  height?: number;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'low' | 'auto';
+}> = ({
+  src,
+  alt,
+  className = '',
+  fallbackTitle,
+  width,
+  height,
+  loading = 'lazy',
+  fetchPriority,
+}) => {
   const [errored, setErrored] = useState(false);
 
   if (errored) {
@@ -131,6 +148,11 @@ export const ResilientMedia: React.FC<{
     <img
       src={src}
       alt={alt}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setErrored(true)}
       className={className}

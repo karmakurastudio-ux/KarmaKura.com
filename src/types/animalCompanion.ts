@@ -111,11 +111,11 @@ export interface AnimalViewerMetrics {
 export const SITE_ADMIN_EMAIL = 'karmakurastudio@gmail.com';
 
 export const SPECIES_FALLBACK_PORTRAITS: Record<AnimalSpecies, string> = {
-  dog: '/src/assets/images/companion_fallback_dog_1797507408670.jpg',
-  cat: '/src/assets/images/companion_fallback_cat_1797507410105.jpg',
-  bird: '/src/assets/images/companion_fallback_bird_1797507410049.jpg',
-  fox: '/src/assets/images/companion_fallback_dog_1797507408670.jpg',
-  other: '/src/assets/images/companion_fallback_dog_1797507408670.jpg',
+  dog: '/src/assets/images/sanctuary-dog-companion.jpg',
+  cat: '/src/assets/images/sanctuary-cat-companion.jpg',
+  bird: '/src/assets/images/sanctuary-bird-companion.jpg',
+  fox: '/src/assets/images/sanctuary-dog-companion.jpg',
+  other: '/src/assets/images/sanctuary-dog-companion.jpg',
 };
 
 export const ALL_BEHAVIOR_STATES: AnimalBehaviorState[] = [

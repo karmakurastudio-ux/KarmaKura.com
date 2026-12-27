@@ -228,7 +228,7 @@ export const SideUtilityRail: React.FC<SideUtilityRailProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectCompanion(item.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors truncate max-w-[110px] ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-normal leading-snug text-left ${
                     companion === item.id
                       ? 'bg-fuchsia-500/20 text-fuchsia-300'
                       : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-300'

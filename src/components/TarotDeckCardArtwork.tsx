@@ -505,8 +505,10 @@ export const TarotDeckCardFace: React.FC<{
         <img
           ref={imgRef}
           src={asset.assetPath}
-          alt={`${card.numeral} ${card.name[lang]}`}
-          loading="eager"
+          alt={`${card.numeral} ${card.name[lang]} — ${deck} Major Arcana Tarot card (${reversed ? 'Reversed' : 'Upright'}) on Karmakura`}
+          width={672}
+          height={900}
+          loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setImgState('loaded')}

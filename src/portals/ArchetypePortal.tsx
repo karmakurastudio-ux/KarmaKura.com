@@ -37,6 +37,7 @@ import { renderArchetypeShareCard } from '../lib/archetypeCardCanvas';
 import { jungleAudioEngine } from '../lib/jungleAudioEngine';
 import { t } from '../lib/i18n';
 import { InlinePlayButton } from '../components/InlinePlayButton';
+import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import {
   loadUnifiedEcosystemProfile,
   requestGlobalPortalNavigation,
@@ -263,6 +264,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [activeResult, setActiveResult] = useState<ArchetypeResult | null>(savedResult);
+  const [revealNonce, setRevealNonce] = useState(0);
 
   // Landing interactive states
   const [featuredCode, setFeaturedCode] = useState<string>('INFJ-OH');
@@ -357,6 +359,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
     setSavedResult(computed);
     setAnalysisTab('essence');
     setSavedToJournal(false);
+    setRevealNonce((n) => n + 1);
     setView('results');
     jungleAudioEngine.playSpellPuff({ fromUserGesture: true });
     if (typeof window !== 'undefined') {
@@ -373,6 +376,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
   const handleOpenSavedResult = () => {
     if (!savedResult) return;
     setActiveResult(savedResult);
+    setRevealNonce((n) => n + 1);
     setView('results');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -451,10 +455,12 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
   const progressPct = Math.round(((currentIndex + 1) / questions.length) * 100);
 
   return (
-    <div className="space-y-8 pb-6">
+    <div className="h-full min-h-0 flex-1 flex flex-col overflow-hidden">
       {/* ================================================================= */}
-      {/* VIEW 1: LANDING & HOOK VIEW                                       */}
+      {/* VIEW 1 & 2: LANDING & QUIZ (CONTAINED SCROLL INSIDE STAGE)        */}
       {/* ================================================================= */}
+      {(view === 'landing' || view === 'test') && (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chamber-scrollbar space-y-8 pb-6 pr-0.5">
       {view === 'landing' && (
         <>
           {/* HERO SECTION */}
@@ -1119,159 +1125,157 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
           </div>
         </section>
       )}
+        </div>
+      )}
 
       {/* ================================================================= */}
-      {/* VIEW 3: ANALYZER DASHBOARD (RESULTS VIEW)                         */}
+      {/* VIEW 3: UNIFIED NO-SCROLL REVEAL STAGE -> TOP CORNER DOCK         */}
       {/* ================================================================= */}
       {view === 'results' && activeResult && (
-        <div className="space-y-6">
-          {/* HEADER CARD */}
-          <section className="relative overflow-hidden rounded-3xl border border-[#D4AF6A]/30 bg-[#0A0D19] text-[#FAF5EB] p-6 sm:p-9 shadow-xl">
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(circle at 82% 24%, rgba(142, 108, 232, 0.22), transparent 46%), radial-gradient(circle at 18% 18%, rgba(212, 175, 106, 0.16), transparent 44%)',
-              }}
-            />
-            <div className="relative z-10 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-mono-tabular uppercase tracking-[0.2em] text-[#D4AF6A]">
-                  Your 64-Archetype Signature ·{' '}
-                  {activeResult.mode === 'deep' ? 'Deep Grimoire (60)' : 'Quick Oracle (24)'}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setView('landing')}
-                    className="px-3 py-1.5 rounded-lg border border-white/14 text-xs font-semibold text-[#D6CFC2] hover:bg-white/8 transition-colors"
-                  >
-                    Overview
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startTest(activeResult.mode)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/14 text-xs font-semibold text-[#D6CFC2] hover:bg-white/8 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Retake</span>
-                  </button>
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <ChamberRevealStage
+            revealKey={`arch-${activeResult.code}-${revealNonce}`}
+            variant="archetype"
+            accentHex="#A855F7"
+            lang={lang}
+            darkSurface
+            playBowlChime
+            heroVisual={
+              <div className="flex flex-col items-center justify-center text-center gap-3.5 px-4">
+                <div
+                  className="w-20 h-20 rounded-full flex items-center justify-center border border-[#A855F7]/60 bg-[#0D1022]"
+                  style={{ boxShadow: '0 0 42px rgba(168,85,247,0.45)' }}
+                >
+                  <TotemCrestSvg
+                    totemKey={activeResult.profile.totemKey}
+                    className="w-14 h-14 text-[#E8C987]"
+                  />
+                </div>
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                  {activeResult.code
+                    .replace('-', '')
+                    .split('')
+                    .map((letter, idx) => (
+                      <span
+                        key={`${letter}-${idx}`}
+                        className={`w-10 h-12 sm:w-12 sm:h-14 rounded-xl flex items-center justify-center font-mono-tabular text-xl sm:text-2xl font-bold border ${
+                          idx < 4
+                            ? 'border-[#D4AF6A]/65 bg-[#15182B] text-[#FFF4D6]'
+                            : 'border-[#A855F7]/70 bg-[#1B1230] text-[#E9D5FF]'
+                        }`}
+                        style={{
+                          boxShadow:
+                            idx < 4
+                              ? '0 0 18px rgba(212,175,106,0.28)'
+                              : '0 0 18px rgba(168,85,247,0.38)',
+                        }}
+                      >
+                        {letter}
+                      </span>
+                    ))}
+                </div>
+                <div className="font-display text-xl sm:text-2xl font-semibold text-[#F4DDA8]">
+                  {activeResult.profile.baseTitle}
+                </div>
+                <div className="text-xs text-[#C7BED8]">
+                  {activeResult.profile.modifierTitle} · {activeResult.profile.spiritAnimal}
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                <div className="lg:col-span-8 space-y-3">
-                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <span className="font-mono-tabular text-4xl sm:text-5xl font-bold tracking-wider text-[#FFF4D6]">
-                      {activeResult.code}
-                    </span>
-                    <span className="font-display text-2xl sm:text-3xl font-semibold text-[#E8C987]">
-                      {activeResult.profile.baseTitle}
-                    </span>
+            }
+            dockedVisual={
+              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border border-[#A855F7]/45 bg-[#120F24]">
+                <TotemCrestSvg
+                  totemKey={activeResult.profile.totemKey}
+                  className="w-8 h-8 text-[#E8C987] shrink-0"
+                />
+                <div className="min-w-0 text-left">
+                  <div className="font-mono-tabular text-sm font-bold tracking-wider text-[#FFF4D6] leading-tight">
+                    {activeResult.code}
                   </div>
-                  <p className="text-sm font-medium text-[#CFC7B9]">
-                    {activeResult.profile.modifierTitle} · Totem: {activeResult.profile.spiritAnimal}{' '}
-                    · Element: {activeResult.profile.element}
-                  </p>
-                  <div className="flow-root max-w-3xl">
-                    <InlinePlayButton
-                      text={`${activeResult.code}, ${activeResult.profile.fullName}. Spirit totem: ${activeResult.profile.spiritAnimal}. ${activeResult.profile.essenceSummary} Growth path: ${activeResult.profile.growthPath}`}
-                      matchProbe={activeResult.profile.essenceSummary}
-                      lang={lang}
-                      playBowlChime
-                      observatoryDark
-                    />
-                    <p className="text-sm sm:text-base text-[#E6DFD1] leading-relaxed whitespace-normal">
-                      {activeResult.profile.essenceSummary}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Spirit Animal / Totem Crest */}
-                <div className="lg:col-span-4 flex lg:justify-end">
-                  <div className="w-full sm:w-auto rounded-2xl border border-[#D4AF6A]/28 bg-white/[0.04] px-5 py-4 flex items-center gap-4">
-                    <TotemCrestSvg
-                      totemKey={activeResult.profile.totemKey}
-                      className="w-14 h-14 text-[#E8C987] shrink-0"
-                    />
-                    <div>
-                      <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#B7B0A4]">
-                        Spirit Totem
-                      </div>
-                      <div className="font-display text-xl font-semibold text-[#FFF4DC]">
-                        {activeResult.profile.spiritAnimal.split(' · ')[0]}
-                      </div>
-                      <div className="text-xs text-[#D4AF6A]">
-                        {activeResult.profile.spiritAnimal.split(' · ')[1]}
-                      </div>
-                    </div>
+                  <div className="text-[11px] text-[#D8B4FE] leading-tight">
+                    {activeResult.profile.spiritAnimal.split(' · ')[0]} · {activeResult.profile.element}
                   </div>
                 </div>
               </div>
-
-              {/* Action Row + Voice Narration */}
-              <div className="pt-2 space-y-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleGenerateShareCard}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D4AF6A] hover:bg-[#E2C280] text-[#0B0E1A] font-semibold text-sm transition-all shadow-sm"
-                  >
-                    <Share2 className="w-4 h-4" />
-                    <span>Download / Share Archetype Card</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => requestGlobalPortalNavigation('holistic')}
-                    className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-[#A684F0]/55 bg-[#A684F0]/18 hover:bg-[#A684F0]/28 text-[#EDE5FF] text-sm font-semibold transition-colors"
-                  >
-                    <Sparkles className="w-4 h-4 text-[#E8C987]" />
-                    <span>
-                      {t(lang, {
-                        th: 'เปิดรายงานองค์รวม',
-                        ja: 'ホリスティック統合レポート',
-                        ko: '홀리스틱 통합 리포트 열기',
-                        zh: '查看全方位綜合報告',
-                        vi: 'Mở Báo Cáo Tổng Hợp',
-                        hi: 'समग्र अंतिम रिपोर्ट खोलें',
-                        es: 'Abrir Informe Holístico',
-                        en: 'Open Holistic Report',
-                      })}
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveToJournal}
-                    disabled={savedToJournal}
-                    className={`inline-flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-colors ${
-                      savedToJournal
-                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-                        : 'border-[#D4AF6A]/35 bg-white/5 hover:bg-white/10 text-[#F4DDA8]'
-                    }`}
-                  >
-                    {savedToJournal ? (
-                      <>
-                        <BookmarkCheck className="w-4 h-4" />
-                        <span>Saved to Journal</span>
-                      </>
-                    ) : (
-                      <>
-                        <BookmarkPlus className="w-4 h-4" />
-                        <span>Save to Journal</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
+            }
+            eyebrow={`64-Archetype Signature · ${activeResult.mode === 'deep' ? 'Deep (60)' : 'Quick (24)'}`}
+            title={`${activeResult.code} · ${activeResult.profile.baseTitle}`}
+            subtitle={`${activeResult.profile.modifierTitle} · ${activeResult.profile.spiritAnimal}`}
+            narrativeText={`${activeResult.profile.essenceSummary} ${activeResult.profile.growthPath} ${activeResult.profile.energyMastery}`}
+            footerActions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setView('landing')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.04] text-xs font-semibold text-[#D6CFC2] hover:bg-white/10 min-h-[38px] transition-colors"
+                >
+                  <span>Overview</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startTest(activeResult.mode)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.04] text-xs font-semibold text-[#D6CFC2] hover:bg-white/10 min-h-[38px] transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retake</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGenerateShareCard}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#D4AF6A] hover:bg-[#E2C280] text-[#0B0E1A] font-semibold text-xs min-h-[38px] transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>9:16 Card</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveToJournal}
+                  disabled={savedToJournal}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold min-h-[38px] transition-colors ${
+                    savedToJournal
+                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                      : 'border-[#D4AF6A]/40 bg-white/[0.05] hover:bg-white/10 text-[#F4DDA8]'
+                  }`}
+                >
+                  {savedToJournal ? (
+                    <>
+                      <BookmarkCheck className="w-3.5 h-3.5" />
+                      <span>Saved</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookmarkPlus className="w-3.5 h-3.5" />
+                      <span>Save</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requestGlobalPortalNavigation('holistic')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#A684F0]/55 bg-[#A684F0]/18 hover:bg-[#A684F0]/28 text-[#EDE5FF] text-xs font-semibold min-h-[38px] transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#E8C987]" />
+                  <span>
+                    {t(lang, {
+                      th: 'รายงานองค์รวม',
+                      ja: '統合レポート',
+                      ko: '통합 리포트',
+                      zh: '綜合報告',
+                      vi: 'Báo Cáo',
+                      hi: 'रिपोर्ट',
+                      es: 'Informe',
+                      en: 'Diploma',
+                    })}
+                  </span>
+                </button>
+              </>
+            }
+            drawerTitle="6-Axis Radar, Shadow & Compatibility"
+            drawerContent={
+              <div className="space-y-6">
           {/* CHARTS GRID: CUSTOM SVG 6-AXIS RADAR + 6 HORIZONTAL DUAL-POLE BARS */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 rounded-3xl border border-black/10 dark:border-[#D4AF6A]/20 bg-white/85 dark:bg-[#111524] p-6 flex flex-col justify-between">
+          <section className="grid grid-cols-1 gap-5">
+            <div className="rounded-2xl border border-black/10 dark:border-[#D4AF6A]/20 bg-white/85 dark:bg-[#111524] p-5 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#8E6F36] dark:text-[#D4AF6A]">
                   Hexagonal Resonance Map
@@ -1397,9 +1401,17 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                     <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#181613] dark:text-[#FFF7E8]">
                       {activeResult.profile.fullName}
                     </h3>
-                    <p className="text-sm sm:text-base text-[#494640] dark:text-[#CFC8BA] leading-relaxed">
-                      {activeResult.profile.essenceSummary}
-                    </p>
+                    <div className="flow-root">
+                      <InlinePlayButton
+                        text={`${activeResult.code}, ${activeResult.profile.fullName}. ${activeResult.profile.essenceSummary}`}
+                        matchProbe={activeResult.profile.essenceSummary}
+                        lang={lang}
+                        playBowlChime
+                      />
+                      <p className="text-sm sm:text-base text-[#494640] dark:text-[#CFC8BA] leading-relaxed">
+                        {activeResult.profile.essenceSummary}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1736,6 +1748,9 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
               )}
             </div>
           </section>
+              </div>
+            }
+          />
         </div>
       )}
 
