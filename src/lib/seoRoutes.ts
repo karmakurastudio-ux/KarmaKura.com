@@ -21,6 +21,12 @@ export const PORTAL_PATHS: Record<PortalId, string> = {
   meridian: '/meridian',
   horoscope: '/horoscope',
   ouija: '/ouija',
+  oracle_scanner: '/oracle-scanner',
+  ghost_mirror: '/ghost-mirror',
+  threshold_check: '/threshold',
+  cleanser_reset: '/cleanser',
+  sign_ledger: '/sign-ledger',
+  private_vault: '/vault',
 };
 
 /**
@@ -47,6 +53,20 @@ const PATH_TO_PORTAL_MAP: Record<string, PortalId> = {
   meridian: 'meridian',
   horoscope: 'horoscope',
   ouija: 'ouija',
+  'oracle-scanner': 'oracle_scanner',
+  oracle_scanner: 'oracle_scanner',
+  scanner: 'oracle_scanner',
+  'ghost-mirror': 'ghost_mirror',
+  ghost_mirror: 'ghost_mirror',
+  mirror: 'ghost_mirror',
+  threshold: 'threshold_check',
+  threshold_check: 'threshold_check',
+  cleanser: 'cleanser_reset',
+  cleanser_reset: 'cleanser_reset',
+  'sign-ledger': 'sign_ledger',
+  sign_ledger: 'sign_ledger',
+  vault: 'private_vault',
+  private_vault: 'private_vault',
 };
 
 export interface PortalOgImageMeta {
@@ -136,6 +156,42 @@ export const PORTAL_OG_IMAGES: Record<PortalId, PortalOgImageMeta> = {
   ouija: {
     url: `${SITE_ORIGIN}/images/wooden-spirit-ouija-board.jpg`,
     alt: 'Hand-carved walnut Spirit Board with brass moon phases on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  oracle_scanner: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'The Oracle Scanner local palm, face, and iris fortune-machine chamber on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  ghost_mirror: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'The Ghost Mirror interactive folklore silhouette and anomaly radar chamber on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  threshold_check: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'Threshold & Travel Omen Check before leaving or signing on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  cleanser_reset: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'Evil Eye & Heavy-Room 60-second candle breath cleanser chamber on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  sign_ledger: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'Synchronicity & Repeat-Sign Ledger for calm pattern relief on Karmakura',
+    width: 1376,
+    height: 768,
+  },
+  private_vault: {
+    url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
+    alt: 'Private Sanctuary & Keepsake Vault with saved tickets, Gift Passes, and bespoke concierge on Karmakura',
     width: 1376,
     height: 768,
   },

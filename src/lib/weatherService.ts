@@ -31,6 +31,20 @@ export interface LocalWeatherData {
 
 const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
 let cachedWeather: LocalWeatherData | null = null;
+type WeatherListener = (weather: LocalWeatherData | null) => void;
+const weatherListeners = new Set<WeatherListener>();
+
+function notifyWeatherListeners(data: LocalWeatherData | null) {
+  weatherListeners.forEach((fn) => fn(data));
+}
+
+export function subscribeLocalWeather(listener: WeatherListener): () => void {
+  weatherListeners.add(listener);
+  if (cachedWeather) listener(cachedWeather);
+  return () => {
+    weatherListeners.delete(listener);
+  };
+}
 
 interface CityCoord {
   city: string;
@@ -296,6 +310,7 @@ async function fetchOpenMeteo(
       comfortTip: COMFORT_TIPS[mood],
     };
     cachedWeather = result;
+    notifyWeatherListeners(result);
     return result;
   } catch {
     return null;

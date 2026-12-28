@@ -50,7 +50,7 @@ service cloud.firestore {
     }
 
     function isValidPortal(val) {
-      return val is string && val in ['home', 'birthday', 'meridian', 'tarot', 'wisdom', 'dream', 'lottery', 'crystal', 'horoscope', 'ouija', 'community', 'archetype', 'holistic'];
+      return val is string && val in ['home', 'birthday', 'meridian', 'tarot', 'wisdom', 'dream', 'lottery', 'crystal', 'horoscope', 'ouija', 'community', 'archetype', 'holistic', 'oracle_scanner', 'ghost_mirror', 'threshold_check', 'cleanser_reset', 'sign_ledger', 'private_vault'];
     }
 
     function isValidEmpowermentKind(val) {

@@ -4,6 +4,7 @@ import { SlidersHorizontal, X } from 'lucide-react';
 import { Language } from '../types';
 import { t } from '../lib/i18n';
 import { stopSpeaking } from '../lib/soundAndVoice';
+import { triggerSanctuaryEdgeFlare } from '../lib/sanctuaryThemes';
 import { PaginatedSlideReader } from './PaginatedSlideReader';
 
 export type ChamberRevealVariant =
@@ -155,6 +156,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
 
   useEffect(() => {
     setDrawerOpen(false);
+    triggerSanctuaryEdgeFlare('reveal');
     const prefersReduced =
       typeof window !== 'undefined' &&
       (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||

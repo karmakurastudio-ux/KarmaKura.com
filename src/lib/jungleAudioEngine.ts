@@ -1529,6 +1529,46 @@ class AutomaticJungleAudioEngine {
     }
   }
 
+  /**
+   * Brief, subtle resonant chime (~340ms) when switching Sanctuary Themes.
+   * Strictly obeys global Silence/Mute and SFX toggle so muted sessions remain silent.
+   */
+  public playThemeSwitchChime(freqs: [number, number, number] = [528, 660, 792]) {
+    if (this.state.activeSoundscape === 'mute') return;
+    if (!this.state.asmrPlaying && !this.state.sfxEnabled) return;
+
+    const ctx = this.ensureContext(true);
+    const out = this.ambienceMasterGain;
+    if (!ctx || !out || ctx.state !== 'running') return;
+
+    const now = ctx.currentTime;
+    const vol = clamp(this.state.sfxVolume ?? 0.5, 0.1, 1) * (this.state.voiceDucking ? 0.35 : 0.72);
+
+    try {
+      freqs.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 2 ? 'triangle' : 'sine';
+        const onset = now + idx * 0.045;
+        const dur = 0.28 + idx * 0.06;
+        osc.frequency.setValueAtTime(freq, onset);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.004, onset + dur);
+
+        const env = ctx.createGain();
+        const peak = Math.max(0.0002, (0.055 / (idx + 1)) * vol);
+        env.gain.setValueAtTime(0.0001, onset);
+        env.gain.linearRampToValueAtTime(peak, onset + 0.018);
+        env.gain.exponentialRampToValueAtTime(0.0001, onset + dur);
+
+        osc.connect(env);
+        env.connect(out);
+        osc.start(onset);
+        osc.stop(onset + dur + 0.03);
+      });
+    } catch {
+      // Non-fatal
+    }
+  }
+
   public dispose() {
     this.clearSleepTimerInternal();
     if (this.duckRestoreTimer !== null) {

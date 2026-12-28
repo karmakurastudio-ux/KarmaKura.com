@@ -7,6 +7,8 @@ import {
   Globe,
   Headphones,
   Heart,
+  KeyRound,
+  Lock,
   MessageCircle,
   Moon,
   Sparkles,
@@ -17,6 +19,7 @@ import {
 import { Language, PortalId, UserProfile } from '../types';
 import { PORTAL_ORDER, PORTALS, SUPPORTED_LANGUAGES, t } from '../lib/i18n';
 import { getPortalHref } from '../lib/seoRoutes';
+import { PATRON_CHAMBER_IDS } from '../lib/patronKeyStore';
 import { PortalVisualIcon } from './PortalVisualIcon';
 import { ZodiacCrest } from './ZodiacCrest';
 import {
@@ -54,6 +57,7 @@ interface TempleLeftSidebarProps {
   lang: Language;
   activePortal: PortalId;
   mobileOpen: boolean;
+  patronUnlocked?: boolean;
   onCloseMobile: () => void;
   onSelectPortal: (portal: PortalId) => void;
 }
@@ -72,6 +76,7 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
   lang,
   activePortal,
   mobileOpen,
+  patronUnlocked = false,
   onCloseMobile,
   onSelectPortal,
 }) => {
@@ -152,6 +157,31 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
 
       <div className="flex flex-col gap-0.5">
         {SECONDARY_RAIL_PORTALS.map((id) => renderNavItem(id, onAfterSelect))}
+      </div>
+
+      {/* Dedicated Patron Key Chambers — Cleanly Separated From Free Core Chambers */}
+      <div className="my-2.5 mx-3 h-px bg-[#C9A25E]/20" aria-hidden="true" />
+      <div className="px-3 pb-1 flex items-center justify-between text-[11px] font-medium text-[#EAD5A7]/80">
+        <span>
+          {t(lang, {
+            th: 'ห้อง Patron Key',
+            ja: 'パトロンキー室',
+            ko: '패트론 키 전용',
+            zh: '贊助金鑰殿堂',
+            vi: 'Phòng Patron Key',
+            hi: 'पैट्रन की कक्ष',
+            es: 'Patron Key',
+            en: 'Patron Key',
+          })}
+        </span>
+        {patronUnlocked ? (
+          <KeyRound className="w-3 h-3 text-[#C9A25E]" aria-label="Patron Key unlocked" />
+        ) : (
+          <Lock className="w-3 h-3 text-[#C9A25E]/65" aria-label="Patron Key required" />
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {PATRON_CHAMBER_IDS.map((id) => renderNavItem(id, onAfterSelect))}
       </div>
 
       {/* Subtle Left-Margin Patronage Slot (Desktop only, contained inside rail) */}

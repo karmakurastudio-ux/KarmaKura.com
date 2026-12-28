@@ -137,12 +137,16 @@ function decodeBase64Url(input: string): Buffer {
   return Buffer.from(padded + '='.repeat(padLen), 'base64');
 }
 
-interface VerifiedAdminClaims {
+interface VerifiedUserClaims {
   uid: string;
   email: string;
 }
 
-async function verifyFirebaseAdminToken(idToken: string): Promise<VerifiedAdminClaims> {
+interface AuthedRequest extends Request {
+  authedUser?: VerifiedUserClaims;
+}
+
+async function verifyFirebaseUserToken(idToken: string): Promise<VerifiedUserClaims> {
   if (!firebaseProjectId) {
     throw new Error('Firebase project ID is not configured on the server.');
   }
@@ -196,11 +200,38 @@ async function verifyFirebaseAdminToken(idToken: string): Promise<VerifiedAdminC
   if (!payload.sub || !payload.email || payload.email_verified !== true) {
     throw new Error('Verified email address required.');
   }
-  if (payload.email.toLowerCase() !== SITE_ADMIN_EMAIL) {
-    throw new Error('Admin privileges required.');
-  }
 
   return { uid: payload.sub, email: payload.email.toLowerCase() };
+}
+
+async function verifyFirebaseAdminToken(idToken: string): Promise<VerifiedUserClaims> {
+  const claims = await verifyFirebaseUserToken(idToken);
+  if (claims.email !== SITE_ADMIN_EMAIL) {
+    throw new Error('Admin privileges required.');
+  }
+  return claims;
+}
+
+async function requireVerifiedUser(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Sign in with your Google or email account first.' });
+      return;
+    }
+    const token = authHeader.slice('Bearer '.length).trim();
+    const claims = await verifyFirebaseUserToken(token);
+    (req as AuthedRequest).authedUser = claims;
+    next();
+  } catch (err) {
+    res.status(401).json({
+      error: err instanceof Error ? err.message : 'Account verification failed.',
+    });
+  }
 }
 
 async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -218,6 +249,141 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction): Pr
       error: err instanceof Error ? err.message : 'Admin authorization failed.',
     });
   }
+}
+
+// --- Server-Side Account-Linked Patron Key & Gift-Pass Ledger (Zero Client Bypass) ---
+interface PatronAccountRecord {
+  email: string;
+  uid: string;
+  unlocked: boolean;
+  tier: 'founder' | 'seasonal' | 'lifetime' | 'gift';
+  keyCode: string;
+  unlockedAt: string;
+  source: 'founder' | 'redeem_gift' | 'redeem_master' | 'tier_activation';
+}
+
+interface GiftPassRecord {
+  code: string;
+  issuerEmail: string;
+  recipientName: string;
+  dedication: string;
+  createdAt: string;
+  redeemedByEmail?: string;
+  redeemedAt?: string;
+}
+
+interface ConciergeLedgerEntry {
+  refCode: string;
+  email: string;
+  offering: 'natal_book' | 'live_reading' | 'engraved_artifact';
+  clientName: string;
+  contactEmail: string;
+  natalSummary: string;
+  notes: string;
+  status: 'received';
+  createdAt: string;
+}
+
+interface PatronLedgerFile {
+  accounts: Record<string, PatronAccountRecord>;
+  giftPasses: Record<string, GiftPassRecord>;
+  conciergeRequests: Record<string, ConciergeLedgerEntry>;
+}
+
+const PATRON_LEDGER_DIR = path.resolve(__dirname, 'uploads');
+const PATRON_LEDGER_PATH = path.resolve(PATRON_LEDGER_DIR, 'patron-ledger.json');
+fs.mkdirSync(PATRON_LEDGER_DIR, { recursive: true });
+
+function readPatronLedger(): PatronLedgerFile {
+  const empty: PatronLedgerFile = { accounts: {}, giftPasses: {}, conciergeRequests: {} };
+  if (!PATRON_LEDGER_PATH.startsWith(PATRON_LEDGER_DIR + path.sep)) return empty;
+  try {
+    if (!fs.existsSync(PATRON_LEDGER_PATH)) return empty;
+    const raw = JSON.parse(fs.readFileSync(PATRON_LEDGER_PATH, 'utf8')) as Partial<PatronLedgerFile>;
+    return {
+      accounts: raw.accounts && typeof raw.accounts === 'object' ? raw.accounts : {},
+      giftPasses: raw.giftPasses && typeof raw.giftPasses === 'object' ? raw.giftPasses : {},
+      conciergeRequests:
+        raw.conciergeRequests && typeof raw.conciergeRequests === 'object'
+          ? raw.conciergeRequests
+          : {},
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function writePatronLedger(ledger: PatronLedgerFile): void {
+  if (!PATRON_LEDGER_PATH.startsWith(PATRON_LEDGER_DIR + path.sep)) return;
+  const tmpPath = `${PATRON_LEDGER_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(ledger, null, 2), 'utf8');
+  fs.renameSync(tmpPath, PATRON_LEDGER_PATH);
+}
+
+function mintSecureCode(prefix: string): string {
+  const bytes = crypto.randomBytes(6).toString('hex').toUpperCase();
+  return `${prefix}-${bytes.slice(0, 4)}-${bytes.slice(4, 8)}-${bytes.slice(8, 12)}`;
+}
+
+function matchesConfiguredMasterCode(candidate: string): boolean {
+  const raw = String(process.env.PATRON_MASTER_CODES || '').trim();
+  if (!raw) return false;
+  const codes = raw
+    .split(',')
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => c.length >= 6);
+  const candBuf = Buffer.from(candidate.toUpperCase(), 'utf8');
+  for (const valid of codes) {
+    const validBuf = Buffer.from(valid, 'utf8');
+    if (
+      candBuf.length === validBuf.length &&
+      crypto.timingSafeEqual(candBuf, validBuf)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const redeemRateWindow = new Map<string, { count: number; resetAt: number }>();
+
+function checkRedeemRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = redeemRateWindow.get(key);
+  if (!entry || now > entry.resetAt) {
+    redeemRateWindow.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return true;
+  }
+  if (entry.count >= 12) return false;
+  entry.count += 1;
+  return true;
+}
+
+function buildPatronStatusPayload(email: string, uid: string, ledger: PatronLedgerFile) {
+  const norm = email.toLowerCase();
+  const isFounder = norm === SITE_ADMIN_EMAIL;
+  const record = ledger.accounts[norm];
+  const unlocked = isFounder || Boolean(record?.unlocked);
+  const issuedPasses = Object.values(ledger.giftPasses)
+    .filter((p) => p.issuerEmail === norm)
+    .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1))
+    .slice(0, 25);
+  const conciergeRequests = Object.values(ledger.conciergeRequests)
+    .filter((r) => r.email === norm)
+    .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1))
+    .slice(0, 25);
+
+  return {
+    unlocked,
+    email: norm,
+    uid,
+    tier: isFounder ? 'founder' : record?.tier || null,
+    keyCode: isFounder ? record?.keyCode || 'KK-FOUNDER-SANCTUARY' : record?.keyCode || null,
+    unlockedAt: isFounder ? record?.unlockedAt || '2026-01-01T00:00:00.000Z' : record?.unlockedAt || null,
+    verifiedByBackend: true,
+    issuedPasses,
+    conciergeRequests,
+  };
 }
 
 // --- GLB Binary Validation & Metadata Extraction ---
@@ -1072,6 +1238,178 @@ async function startServer() {
       fs.unlinkSync(targetPath);
     }
     res.json({ ok: true });
+  });
+
+  // --- Account-Linked Patron Key, Gift Pass & Concierge API (Backend-Verified) ---
+  app.get('/api/patron/status', requireVerifiedUser, (req: Request, res: Response) => {
+    const user = (req as AuthedRequest).authedUser!;
+    const ledger = readPatronLedger();
+    res.json(buildPatronStatusPayload(user.email, user.uid, ledger));
+  });
+
+  app.post('/api/patron/redeem', requireVerifiedUser, (req: Request, res: Response) => {
+    const user = (req as AuthedRequest).authedUser!;
+    const rateKey = `${req.ip || 'ip'}:${user.email}`;
+    if (!checkRedeemRateLimit(rateKey)) {
+      res.status(429).json({ error: 'Too many code attempts. Please wait a few minutes.' });
+      return;
+    }
+
+    const rawCode = String(req.body?.code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{6,32}$/.test(rawCode)) {
+      res.status(400).json({ error: 'Please enter a valid Patron Key or Gift Pass code.' });
+      return;
+    }
+
+    const ledger = readPatronLedger();
+    const pass = ledger.giftPasses[rawCode];
+
+    if (pass) {
+      if (pass.redeemedByEmail && pass.redeemedByEmail !== user.email) {
+        res.status(409).json({ error: 'This Gift Pass has already been claimed by another account.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      pass.redeemedByEmail = user.email;
+      pass.redeemedAt = nowIso;
+      ledger.accounts[user.email] = {
+        email: user.email,
+        uid: user.uid,
+        unlocked: true,
+        tier: 'gift',
+        keyCode: rawCode,
+        unlockedAt: nowIso,
+        source: 'redeem_gift',
+      };
+      writePatronLedger(ledger);
+      res.json({
+        ok: true,
+        message: 'Gift Pass verified and linked to your account.',
+        status: buildPatronStatusPayload(user.email, user.uid, ledger),
+      });
+      return;
+    }
+
+    if (matchesConfiguredMasterCode(rawCode)) {
+      const nowIso = new Date().toISOString();
+      ledger.accounts[user.email] = {
+        email: user.email,
+        uid: user.uid,
+        unlocked: true,
+        tier: 'lifetime',
+        keyCode: rawCode,
+        unlockedAt: nowIso,
+        source: 'redeem_master',
+      };
+      writePatronLedger(ledger);
+      res.json({
+        ok: true,
+        message: 'Patron Key verified and bound to your account.',
+        status: buildPatronStatusPayload(user.email, user.uid, ledger),
+      });
+      return;
+    }
+
+    res.status(404).json({
+      error: 'Code not recognized. Check the spelling or request a Gift Pass from a Patron.',
+    });
+  });
+
+  app.post('/api/patron/activate', requireVerifiedUser, (req: Request, res: Response) => {
+    const user = (req as AuthedRequest).authedUser!;
+    const rawTier = String(req.body?.tier || 'seasonal');
+    const tier: 'seasonal' | 'lifetime' = rawTier === 'lifetime' ? 'lifetime' : 'seasonal';
+    const ledger = readPatronLedger();
+    const existingAccount = ledger.accounts[user.email];
+    const nowIso = new Date().toISOString();
+    const keyCode = existingAccount?.keyCode || mintSecureCode('KK-KEY');
+
+    ledger.accounts[user.email] = {
+      email: user.email,
+      uid: user.uid,
+      unlocked: true,
+      tier,
+      keyCode,
+      unlockedAt: existingAccount?.unlockedAt || nowIso,
+      source: 'tier_activation',
+    };
+    writePatronLedger(ledger);
+    res.json({
+      ok: true,
+      status: buildPatronStatusPayload(user.email, user.uid, ledger),
+    });
+  });
+
+  app.post('/api/patron/gift-pass', requireVerifiedUser, (req: Request, res: Response) => {
+    const user = (req as AuthedRequest).authedUser!;
+    const ledger = readPatronLedger();
+    const status = buildPatronStatusPayload(user.email, user.uid, ledger);
+    if (!status.unlocked) {
+      res.status(403).json({ error: 'An active Patron Key is required to mint shareable Gift Passes.' });
+      return;
+    }
+
+    const activeUnredeemed = Object.values(ledger.giftPasses).filter(
+      (p) => p.issuerEmail === user.email && !p.redeemedByEmail
+    ).length;
+    if (activeUnredeemed >= 20) {
+      res.status(429).json({ error: 'You have reached the active unredeemed Gift Pass limit (20).' });
+      return;
+    }
+
+    const recipientName = String(req.body?.recipientName || '').trim().slice(0, 60) || 'Honored Guest';
+    const dedication = String(req.body?.dedication || '').trim().slice(0, 220);
+    const code = mintSecureCode('KK-GIFT');
+    const pass: GiftPassRecord = {
+      code,
+      issuerEmail: user.email,
+      recipientName,
+      dedication,
+      createdAt: new Date().toISOString(),
+    };
+    ledger.giftPasses[code] = pass;
+    writePatronLedger(ledger);
+    res.json({
+      ok: true,
+      pass,
+      status: buildPatronStatusPayload(user.email, user.uid, ledger),
+    });
+  });
+
+  app.post('/api/patron/concierge', requireVerifiedUser, (req: Request, res: Response) => {
+    const user = (req as AuthedRequest).authedUser!;
+    const rawOffering = String(req.body?.offering || '');
+    const allowedOfferings = new Set(['natal_book', 'live_reading', 'engraved_artifact']);
+    if (!allowedOfferings.has(rawOffering)) {
+      res.status(400).json({ error: 'Invalid bespoke commission selection.' });
+      return;
+    }
+    const clientName = String(req.body?.clientName || '').trim().slice(0, 80) || 'Private Client';
+    const contactEmail = String(req.body?.contactEmail || user.email).trim().slice(0, 120);
+    const natalSummary = String(req.body?.natalSummary || '').trim().slice(0, 200);
+    const notes = String(req.body?.notes || '').trim().slice(0, 500);
+    const refCode = `PS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const ledger = readPatronLedger();
+    const entry: ConciergeLedgerEntry = {
+      refCode,
+      email: user.email,
+      offering: rawOffering as ConciergeLedgerEntry['offering'],
+      clientName,
+      contactEmail,
+      natalSummary,
+      notes,
+      status: 'received',
+      createdAt: new Date().toISOString(),
+    };
+    ledger.conciergeRequests[refCode] = entry;
+    writePatronLedger(ledger);
+
+    res.json({
+      ok: true,
+      request: entry,
+      status: buildPatronStatusPayload(user.email, user.uid, ledger),
+    });
   });
 
   // Ensure /ads.txt is always served as plain text (200) rather than SPA HTML fallback

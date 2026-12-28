@@ -8,6 +8,7 @@ import {
   CloudRain,
   Compass,
   ExternalLink,
+  Eye,
   EyeOff,
   Flame,
   Headphones,
@@ -61,10 +62,13 @@ import {
 } from '../lib/soundAndVoice';
 import { TraditionGuideSilhouette } from './TraditionGuideSilhouette';
 import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
+import { KarmakuraLogoMark } from './BrandVisuals';
 import {
   getSanctuaryThemesTitle,
+  getUnlockedSanctuaryThemes,
   SANCTUARY_THEME_ORDER,
   SANCTUARY_THEMES,
+  SanctuaryThemeId,
   setSanctuaryOverlayOpen,
   useSanctuaryTheme,
 } from '../lib/sanctuaryThemes';
@@ -173,8 +177,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   void isAdmin;
   void onOpenAdminStudio;
   const copy = UI_COPY[lang];
-  const { themeId: activeSanctuaryThemeId, theme: activeSanctuaryTheme, setTheme: setSanctuaryTheme } =
-    useSanctuaryTheme();
+  const {
+    themeId: activeSanctuaryThemeId,
+    effectiveTheme: effectiveSanctuaryTheme,
+    previewThemeId,
+    theme: activeSanctuaryTheme,
+    setTheme: setSanctuaryTheme,
+    setPreviewTheme,
+  } = useSanctuaryTheme();
+  const [unlockedThemes, setUnlockedThemes] = useState<SanctuaryThemeId[]>(() =>
+    getUnlockedSanctuaryThemes()
+  );
   const [openMenu, setOpenMenu] = useState<DockMenuId>('none');
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const [audioState, setAudioState] = useState<JungleAudioState>(() => jungleAudioEngine.getState());
@@ -234,8 +247,16 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
 
   useEffect(() => {
     setSanctuaryOverlayOpen('dock-popover', openMenu !== 'none');
-    return () => setSanctuaryOverlayOpen('dock-popover', false);
-  }, [openMenu]);
+    if (openMenu !== 'themes') {
+      setPreviewTheme(null);
+    } else {
+      setUnlockedThemes(getUnlockedSanctuaryThemes());
+    }
+    return () => {
+      setSanctuaryOverlayOpen('dock-popover', false);
+      setPreviewTheme(null);
+    };
+  }, [openMenu, setPreviewTheme]);
 
   useEffect(() => {
     if (openMenu === 'none') return;
@@ -526,54 +547,207 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           </div>
         );
 
-      case 'themes':
+      case 'themes': {
+        const inspectedTheme = previewThemeId
+          ? SANCTUARY_THEMES[previewThemeId]
+          : activeSanctuaryTheme;
+        const isPreviewing = Boolean(previewThemeId && previewThemeId !== activeSanctuaryThemeId);
+        const unlockedCount = unlockedThemes.length;
+        const totalThemes = SANCTUARY_THEME_ORDER.length;
+
+        const handleSelectTheme = (id: SanctuaryThemeId) => {
+          const item = SANCTUARY_THEMES[id];
+          setPreviewTheme(null);
+          setSanctuaryTheme(id);
+          setUnlockedThemes(getUnlockedSanctuaryThemes());
+          jungleAudioEngine.playThemeSwitchChime(item.chimeFreqs);
+        };
+
         return (
-          <div className="space-y-3">
-            <div className="px-1 flex items-center justify-between gap-2">
+          <div className="space-y-2.5">
+            {/* Header + Attuned Collection Progress */}
+            <div className="px-0.5 flex items-center justify-between gap-2">
               <span className="text-[13px] font-semibold tracking-[-0.015em] text-white">
                 {getSanctuaryThemesTitle(lang)}
               </span>
-              <span className="text-xs font-normal text-white/60 truncate">
-                {activeSanctuaryTheme.name}
+              <span className="font-mono-tabular text-[11px] font-normal text-white/60 whitespace-nowrap">
+                {unlockedCount}/{totalThemes} attuned
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[42vh] overflow-y-auto no-scrollbar pr-0.5">
+
+            {/* Live "Preview Aura" Swatch Bar */}
+            <div
+              className="relative overflow-hidden rounded-2xl px-3 py-2.5 border transition-colors duration-200"
+              style={{
+                background: `linear-gradient(135deg, rgba(16, 13, 18, 0.88) 0%, ${inspectedTheme.ledHex}18 100%)`,
+                borderColor: `${inspectedTheme.ledHex}52`,
+                boxShadow: `inset 0 1px 0 ${inspectedTheme.ledSecondaryHex}33`,
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px]"
+                style={{
+                  background: `linear-gradient(90deg, transparent 0%, ${inspectedTheme.ledHex} 45%, ${inspectedTheme.ledSecondaryHex} 55%, transparent 100%)`,
+                  boxShadow: `0 0 10px ${inspectedTheme.ledGlowRgba}`,
+                }}
+              />
+              <div className="flex items-center gap-2.5">
+                <KarmakuraLogoMark themeId={inspectedTheme.id} className="w-8 h-8 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs font-semibold text-white truncate">
+                      {inspectedTheme.name}
+                    </span>
+                    <span
+                      className="text-[10px] font-medium shrink-0"
+                      style={{ color: inspectedTheme.ledSecondaryHex }}
+                    >
+                      · {isPreviewing ? 'Preview Aura' : 'Active Aura'}
+                    </span>
+                  </div>
+                  <div className="text-[10.5px] text-white/65 truncate mt-0.5">
+                    {inspectedTheme.auraMood}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPreviewing) {
+                      handleSelectTheme(inspectedTheme.id);
+                    } else {
+                      const curIdx = SANCTUARY_THEME_ORDER.indexOf(activeSanctuaryThemeId);
+                      const nextId =
+                        SANCTUARY_THEME_ORDER[(curIdx + 1) % SANCTUARY_THEME_ORDER.length];
+                      setPreviewTheme(nextId);
+                    }
+                  }}
+                  className="liquid-press shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap"
+                  style={{
+                    background: `${inspectedTheme.ledHex}24`,
+                    borderColor: `${inspectedTheme.ledHex}66`,
+                    color: inspectedTheme.ledSecondaryHex,
+                  }}
+                >
+                  <Eye className="w-3 h-3 shrink-0" />
+                  <span>{isPreviewing ? 'Apply' : 'Preview Aura'}</span>
+                </button>
+              </div>
+              {/* Razor LED Swatch Ribbon */}
+              <div className="mt-2 h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.round((unlockedCount / totalThemes) * 100)}%`,
+                    background: `linear-gradient(90deg, ${inspectedTheme.ledHex}, ${inspectedTheme.ledSecondaryHex})`,
+                    boxShadow: `0 0 8px ${inspectedTheme.ledGlowRgba}`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Reactive Theme Grid */}
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[38vh] overflow-y-auto no-scrollbar pr-0.5"
+              onMouseLeave={() => setPreviewTheme(null)}
+            >
               {SANCTUARY_THEME_ORDER.map((id) => {
                 const item = SANCTUARY_THEMES[id];
                 const selected = activeSanctuaryThemeId === id;
+                const isHoveredPreview = previewThemeId === id;
+                const isUnlocked = unlockedThemes.includes(id);
                 return (
-                  <button
+                  <div
                     key={id}
-                    type="button"
-                    onClick={() => setSanctuaryTheme(id)}
-                    className={`liquid-press flex items-center gap-2.5 px-2.5 py-2 rounded-2xl text-left border ${
+                    onMouseEnter={() => setPreviewTheme(id)}
+                    onFocus={() => setPreviewTheme(id)}
+                    className={`group relative overflow-hidden flex items-center gap-2 px-2.5 py-2 rounded-2xl border transition-all duration-200 ${
                       selected
-                        ? 'bg-white/[0.16] border-white/28 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
-                        : 'bg-white/[0.04] border-white/[0.09] text-white/80 hover:bg-white/[0.1] hover:border-white/20 hover:text-white'
+                        ? 'text-white'
+                        : isHoveredPreview
+                          ? 'text-white'
+                          : 'bg-white/[0.04] border-white/[0.09] text-white/80 hover:text-white'
                     }`}
+                    style={
+                      selected || isHoveredPreview
+                        ? {
+                            background: selected
+                              ? `linear-gradient(135deg, ${item.ledHex}24 0%, rgba(16, 13, 18, 0.72) 100%)`
+                              : `linear-gradient(135deg, ${item.ledHex}14 0%, rgba(255, 255, 255, 0.06) 100%)`,
+                            borderColor: selected ? `${item.ledHex}88` : `${item.ledHex}4A`,
+                            boxShadow: selected
+                              ? `inset 0 1px 0 ${item.ledSecondaryHex}38, 0 6px 18px rgba(0,0,0,0.34)`
+                              : 'none',
+                          }
+                        : undefined
+                    }
                   >
-                    <span
-                      aria-hidden="true"
-                      className="w-6 h-6 rounded-xl shrink-0 ring-1 ring-white/25 shadow-inner"
-                      style={{ background: item.swatch }}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold tracking-[-0.01em] leading-tight text-white truncate">
-                        {item.name}
-                      </span>
-                      <span className="block text-[11px] font-normal text-white/60 truncate mt-0.5">
-                        {item.tagline[lang] || item.tagline.en}
-                      </span>
-                    </span>
-                    {selected && (
-                      <span className="w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)] shrink-0" />
+                    {(selected || isHoveredPreview) && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px]"
+                        style={{
+                          background: `linear-gradient(90deg, transparent, ${item.ledHex}, ${item.ledSecondaryHex}, transparent)`,
+                        }}
+                      />
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTheme(id)}
+                      className="liquid-press flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="relative w-7 h-7 rounded-xl shrink-0 flex items-center justify-center ring-1 ring-white/20 shadow-inner"
+                        style={{ background: item.swatch }}
+                      >
+                        <KarmakuraLogoMark themeId={id} className="w-6 h-6" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[-0.01em] leading-tight text-white truncate">
+                          <span className="truncate">{item.name}</span>
+                          {!isUnlocked && (
+                            <span
+                              className="text-[9.5px] font-normal opacity-75 shrink-0"
+                              style={{ color: item.ledSecondaryHex }}
+                            >
+                              New
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-[10.5px] font-normal text-white/60 truncate mt-0.5">
+                          {item.tagline[lang] || item.tagline.en}
+                        </span>
+                      </span>
+                    </button>
+                    {selected ? (
+                      <span
+                        className="text-[10px] font-semibold shrink-0 pr-0.5"
+                        style={{ color: item.ledSecondaryHex }}
+                      >
+                        On
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Preview ${item.name} aura`}
+                        title={`Preview ${item.name} aura`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPreviewTheme(isHoveredPreview ? null : id);
+                        }}
+                        className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
           </div>
         );
+      }
 
       case 'animals':
         return (
@@ -1206,8 +1380,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="ios-spring-up z-[70] p-4 rounded-3xl liquid-glass-sheet text-[#F7F4F8]"
+            className="ios-spring-up z-[70] p-4 rounded-3xl liquid-glass-sheet text-[#F7F4F8] overflow-visible"
           >
+            {/* Razor-sharp 1.5px LED micro-accent along top edge of active popover */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-7 top-0 h-[1.5px] rounded-full transition-all duration-300"
+              style={{
+                background: `linear-gradient(90deg, transparent 0%, ${effectiveSanctuaryTheme.ledHex} 45%, ${effectiveSanctuaryTheme.ledSecondaryHex} 55%, transparent 100%)`,
+                boxShadow: `0 0 10px ${effectiveSanctuaryTheme.ledGlowRgba}`,
+              }}
+            />
             {renderPopoverBody()}
             <span
               aria-hidden="true"

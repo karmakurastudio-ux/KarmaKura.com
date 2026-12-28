@@ -251,5 +251,63 @@ export const PortalVisualIcon: React.FC<{
           />
         </svg>
       );
+
+    case 'oracle_scanner':
+      // Optical Aperture Lens
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M4 8V5.5C4 4.7 4.7 4 5.5 4H8M16 4H18.5C19.3 4 20 4.7 20 5.5V8M20 16V18.5C20 19.3 19.3 20 18.5 20H16M8 20H5.5C4.7 20 4 19.3 4 18.5V16" stroke="currentColor" strokeWidth="2.05" strokeLinecap="round" />
+          <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="2" />
+          <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+        </svg>
+      );
+
+    case 'ghost_mirror':
+      // Silvered Antique Mirror & Radar Corner
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <rect x="5" y="3.5" width="14" height="17" rx="7" stroke="currentColor" strokeWidth="2.05" />
+          <path d="M9.2 9.5L14.5 6.8M9 14.5L15 11.4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" opacity="0.75" />
+          <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" />
+        </svg>
+      );
+
+    case 'threshold_check':
+      // Threshold Doorway & Compass Star
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M6 20V5.5C6 4.7 6.7 4 7.5 4H16.5C17.3 4 18 4.7 18 5.5V20" stroke="currentColor" strokeWidth="2.05" strokeLinecap="round" />
+          <path d="M4 20H20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="12" cy="11.5" r="2.6" stroke="currentColor" strokeWidth="1.9" />
+        </svg>
+      );
+
+    case 'cleanser_reset':
+      // Single Beeswax Candle Flame
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M12 3.2C14.1 5.8 14.4 8 12 10C9.6 8 9.9 5.8 12 3.2Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="9" y="11.5" width="6" height="9" rx="1.5" stroke="currentColor" strokeWidth="2.05" />
+          <path d="M6.5 20.5H17.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'sign_ledger':
+      // Archival Pattern Ledger Book
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M5 4.5H16.5C17.9 4.5 19 5.6 19 7V19.5H7.5C6.1 19.5 5 18.4 5 17V4.5Z" stroke="currentColor" strokeWidth="2.05" strokeLinejoin="round" />
+          <path d="M9 9H15M9 12.5H15M9 16H12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'private_vault':
+      // Antique Sanctuary Patron Key
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <circle cx="8.5" cy="12" r="4.2" stroke="currentColor" strokeWidth="2.1" />
+          <path d="M12.7 12H20.5M17.5 12V15.2M20 12V14.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+        </svg>
+      );
   }
 };

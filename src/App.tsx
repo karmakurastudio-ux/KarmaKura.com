@@ -94,6 +94,7 @@ import { SanctuaryHome } from './portals/SanctuaryHome';
 import { StepOnboardingGate } from './components/StepOnboardingGate';
 import { TempleLeftSidebar, TempleRightSidebar } from './components/TempleSidebars';
 import { ThemeAtmosphereLayer } from './components/ThemeAtmosphereLayer';
+import { ThemeAttunedToast } from './components/ThemeAttunedToast';
 import { setSanctuaryOverlayOpen } from './lib/sanctuaryThemes';
 import { WelcomeVideoOverlay } from './components/WelcomeVideoOverlay';
 import {
@@ -1853,8 +1854,9 @@ export function App() {
         style={{ background: activeAtmosphere.auraGradient, opacity: 0.58 }}
       />
 
-      {/* Layered Midnight / Horror Sanctuary Theme Backdrop (graves, ironwork, mist & embers; auto-cleared on Obsidian Blood) */}
+      {/* Layered Sanctuary Theme Backdrop (ambient motion, contextual local weather & fine-line codex) */}
       <ThemeAtmosphereLayer slot="bottom-canvas" />
+      <ThemeAttunedToast />
 
       {/* FLOATING LIQUID GLASS TOP ISLAND */}
       <header className="relative overflow-visible shrink-0 z-40 h-13 sm:h-14 w-full max-w-full rounded-[24px] liquid-glass-island px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
@@ -1908,7 +1910,7 @@ export function App() {
             className="group liquid-press inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#C9A25E] rounded-full pr-1"
           >
             <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0 aspect-square shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
-              <KarmakuraLogoMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 aspect-square" />
+              <KarmakuraLogoMark reactive className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 aspect-square" />
             </span>
             <span className="text-[15px] sm:text-[17px] font-wordmark font-semibold tracking-[0.06em] uppercase neon-rainbow-text shrink-0">
               Karmakura
@@ -2215,6 +2217,7 @@ export function App() {
           ref={centerScrollRef}
           className="relative z-10 flex-1 min-w-0 min-h-0 h-full rounded-[24px] sm:rounded-[28px] liquid-glass-island overflow-y-auto overflow-x-hidden overscroll-contain chamber-scrollbar"
         >
+          <ThemeAtmosphereLayer slot="center-frame" />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={portal}

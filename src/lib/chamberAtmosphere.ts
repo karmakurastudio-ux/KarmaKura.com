@@ -11,6 +11,12 @@ import meridianBanner from '../assets/images/meridian-observatory-celestial-bann
 import wisdomBanner from '../assets/images/sacred-wisdom-temple-hall.jpg';
 import ouijaBanner from '../assets/images/wooden-spirit-ouija-board.jpg';
 import communityBanner from '../assets/images/support-circle-community-banner.jpg';
+import patronOracleScannerBanner from '../assets/images/patron_oracle_scanner_banner_1798469230282.jpg';
+import patronGhostMirrorBanner from '../assets/images/patron_ghost_mirror_banner_1798469231746.jpg';
+import patronPrivateVaultBanner from '../assets/images/patron_private_vault_banner_1798469233011.jpg';
+import patronThresholdBanner from '../assets/images/patron_threshold_omen_banner_1798469278097.jpg';
+import patronCleanserBanner from '../assets/images/patron_cleanser_candle_banner_1798469279980.jpg';
+import patronSignLedgerBanner from '../assets/images/patron_sign_ledger_banner_1798469280749.jpg';
 
 export interface ChamberAtmosphere {
   banner: string;
@@ -136,6 +142,60 @@ export const CHAMBER_ATMOSPHERE: Record<PortalId, ChamberAtmosphere> = {
       'radial-gradient(ellipse 64% 48% at 24% 16%, rgba(158, 11, 34, 0.20) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 78% 20%, rgba(212, 175, 106, 0.12) 0%, transparent 64%), radial-gradient(ellipse 60% 48% at 50% 94%, rgba(158, 11, 34, 0.16) 0%, transparent 70%)',
     accentHex: '#D4AF6A',
     alt: 'Warm candlelit sanctuary circle inviting quiet encouragement and shared reflections',
+    width: 1376,
+    height: 768,
+  },
+  oracle_scanner: {
+    banner: patronOracleScannerBanner,
+    auraGradient:
+      'radial-gradient(ellipse 64% 48% at 26% 16%, rgba(201, 162, 94, 0.18) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 78% 24%, rgba(79, 196, 164, 0.12) 0%, transparent 64%)',
+    accentHex: '#C9A25E',
+    alt: 'Antique burnished brass and obsidian optical fortune lens with Renaissance astrolabe compass engravings',
+    width: 1376,
+    height: 768,
+  },
+  ghost_mirror: {
+    banner: patronGhostMirrorBanner,
+    auraGradient:
+      'radial-gradient(ellipse 64% 48% at 50% 18%, rgba(56, 189, 248, 0.16) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 20% 80%, rgba(201, 162, 94, 0.10) 0%, transparent 64%)',
+    accentHex: '#38BDF8',
+    alt: 'Antique bronze-framed obsidian mirror with luminous silver mist in a quiet candlelit stone chamber',
+    width: 1376,
+    height: 768,
+  },
+  threshold_check: {
+    banner: patronThresholdBanner,
+    auraGradient:
+      'radial-gradient(ellipse 64% 48% at 24% 18%, rgba(201, 162, 94, 0.18) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 78% 72%, rgba(148, 176, 218, 0.12) 0%, transparent 66%)',
+    accentHex: '#C9A25E',
+    alt: 'Brass pocket compass, wax seal stamp, and crescent lunar dial resting beside an open oak doorway at twilight',
+    width: 1376,
+    height: 768,
+  },
+  cleanser_reset: {
+    banner: patronCleanserBanner,
+    auraGradient:
+      'radial-gradient(ellipse 60% 48% at 50% 18%, rgba(243, 200, 115, 0.16) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 24% 82%, rgba(158, 11, 34, 0.14) 0%, transparent 68%)',
+    accentHex: '#D4AF6A',
+    alt: 'Single warm beeswax candle burning beside a brass singing bowl and smooth dark stones in a quiet stone alcove',
+    width: 1376,
+    height: 768,
+  },
+  sign_ledger: {
+    banner: patronSignLedgerBanner,
+    auraGradient:
+      'radial-gradient(ellipse 64% 48% at 26% 18%, rgba(201, 162, 94, 0.16) 0%, transparent 66%), radial-gradient(ellipse 54% 44% at 78% 78%, rgba(167, 139, 250, 0.10) 0%, transparent 66%)',
+    accentHex: '#C9A25E',
+    alt: 'Hand-stitched dark leather archival ledger open to lunar phase ink sketches beside a brass pen and loupe',
+    width: 1376,
+    height: 768,
+  },
+  private_vault: {
+    banner: patronPrivateVaultBanner,
+    auraGradient:
+      'radial-gradient(ellipse 64% 48% at 50% 14%, rgba(212, 175, 106, 0.18) 0%, transparent 66%), radial-gradient(ellipse 56% 46% at 22% 82%, rgba(158, 11, 34, 0.18) 0%, transparent 68%)',
+    accentHex: '#D4AF6A',
+    alt: 'Private Renaissance vault desk with linen-bound gold-foil natal book, antique brass key, wax-sealed keepsake envelope, and raw amethyst',
     width: 1376,
     height: 768,
   },

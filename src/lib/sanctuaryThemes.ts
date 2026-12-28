@@ -13,6 +13,30 @@ export type SanctuaryThemeId =
   | 'camp_fog'
   | 'suburban_shadow';
 
+export type ThemeEmblemVariant =
+  | 'astrolabe'
+  | 'crimson_sigil'
+  | 'cipher_gear'
+  | 'lantern_seal'
+  | 'crt_ring'
+  | 'manor_key'
+  | 'ripple_well'
+  | 'stitched_crest'
+  | 'pine_moon'
+  | 'eclipse_monochrome';
+
+export type ThemeAmbientMotion =
+  | 'orbit_gold'
+  | 'crimson_halo'
+  | 'cipher_rings'
+  | 'ember_drift'
+  | 'crt_scan'
+  | 'dust_motes'
+  | 'water_ripples'
+  | 'stitch_sparks'
+  | 'ground_fog'
+  | 'lunar_sweep';
+
 export interface SanctuaryThemeConfig {
   id: SanctuaryThemeId;
   name: string;
@@ -25,6 +49,18 @@ export interface SanctuaryThemeConfig {
   /** Primary & secondary atmospheric accent colors */
   accentHex: string;
   secondaryHex: string;
+  /** Razor-sharp 1-2px LED edge strip accent palette */
+  ledHex: string;
+  ledSecondaryHex: string;
+  ledGlowRgba: string;
+  /** Theme-specific top-left logo emblem morph variant */
+  emblemVariant: ThemeEmblemVariant;
+  /** Low-opacity GPU-composited ambient background motion */
+  ambientMotion: ThemeAmbientMotion;
+  /** Subtle harmonic triad (Hz) played on theme switch when audio is unmuted */
+  chimeFreqs: [number, number, number];
+  /** Short evocative aura cue shown in Preview Aura swatch */
+  auraMood: string;
   /** SVG tint palette for silhouettes, webs, mist, and glowing embers */
   silhouetteFill: string;
   silhouetteStroke: string;
@@ -80,6 +116,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
     ambientOverlay: '',
     accentHex: '#C91834',
     secondaryHex: '#D4AF6A',
+    ledHex: '#D4AF6A',
+    ledSecondaryHex: '#F3DFB6',
+    ledGlowRgba: 'rgba(212, 175, 106, 0.52)',
+    emblemVariant: 'astrolabe',
+    ambientMotion: 'orbit_gold',
+    chimeFreqs: [528, 660, 792],
+    auraMood: 'Brass Astrolabe · Amber Gold',
     silhouetteFill: '#070305',
     silhouetteStroke: 'rgba(212, 175, 106, 0.28)',
     webStroke: 'rgba(243, 223, 182, 0.25)',
@@ -123,6 +166,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 48% at 16% 88%, rgba(217, 112, 26, 0.22) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 84% 16%, rgba(168, 54, 18, 0.16) 0%, transparent 64%), radial-gradient(ellipse 62% 38% at 50% 98%, rgba(242, 166, 73, 0.14) 0%, transparent 72%)',
     accentHex: '#E88B35',
     secondaryHex: '#F4C578',
+    ledHex: '#F59E0B',
+    ledSecondaryHex: '#FDE68A',
+    ledGlowRgba: 'rgba(245, 158, 11, 0.52)',
+    emblemVariant: 'lantern_seal',
+    ambientMotion: 'ember_drift',
+    chimeFreqs: [440, 554.37, 659.25],
+    auraMood: 'Lantern Seal · Warm Ember',
     silhouetteFill: '#070403',
     silhouetteStroke: 'rgba(232, 139, 53, 0.34)',
     webStroke: 'rgba(244, 212, 168, 0.34)',
@@ -166,6 +216,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 64% 48% at 20% 18%, rgba(114, 142, 176, 0.16) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 84% 84%, rgba(188, 206, 224, 0.10) 0%, transparent 66%)',
     accentHex: '#94ADC8',
     secondaryHex: '#DCE8F5',
+    ledHex: '#4ADE80',
+    ledSecondaryHex: '#7DD3FC',
+    ledGlowRgba: 'rgba(74, 222, 128, 0.48)',
+    emblemVariant: 'crt_ring',
+    ambientMotion: 'crt_scan',
+    chimeFreqs: [587.33, 880, 1174.66],
+    auraMood: 'CRT Aperture · Phosphor Green',
     silhouetteFill: '#05070A',
     silhouetteStroke: 'rgba(176, 198, 222, 0.30)',
     webStroke: 'rgba(216, 228, 240, 0.34)',
@@ -209,6 +266,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 48% at 18% 20%, rgba(138, 96, 58, 0.20) 0%, transparent 66%), radial-gradient(ellipse 60% 46% at 82% 86%, rgba(196, 158, 112, 0.12) 0%, transparent 66%)',
     accentHex: '#C59E70',
     secondaryHex: '#E5CFAF',
+    ledHex: '#C59E70',
+    ledSecondaryHex: '#E9D2B0',
+    ledGlowRgba: 'rgba(197, 158, 112, 0.48)',
+    emblemVariant: 'manor_key',
+    ambientMotion: 'dust_motes',
+    chimeFreqs: [392, 493.88, 587.33],
+    auraMood: 'Sepia Cellar · Drifting Dust',
     silhouetteFill: '#080503',
     silhouetteStroke: 'rgba(197, 158, 112, 0.34)',
     webStroke: 'rgba(226, 206, 178, 0.42)',
@@ -252,6 +316,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 50% at 22% 86%, rgba(84, 152, 162, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 80% 18%, rgba(140, 198, 206, 0.11) 0%, transparent 64%)',
     accentHex: '#7FB7BF',
     secondaryHex: '#C5E4E8',
+    ledHex: '#38BDF8',
+    ledSecondaryHex: '#A5F3FC',
+    ledGlowRgba: 'rgba(56, 189, 248, 0.48)',
+    emblemVariant: 'ripple_well',
+    ambientMotion: 'water_ripples',
+    chimeFreqs: [493.88, 659.25, 987.77],
+    auraMood: 'Sunken Well · Cold Cyan',
     silhouetteFill: '#04090B',
     silhouetteStroke: 'rgba(127, 183, 191, 0.36)',
     webStroke: 'rgba(176, 214, 218, 0.38)',
@@ -295,6 +366,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 50% at 18% 16%, rgba(168, 16, 44, 0.26) 0%, transparent 66%), radial-gradient(ellipse 52% 44% at 84% 22%, rgba(212, 164, 89, 0.14) 0%, transparent 64%), radial-gradient(ellipse 62% 44% at 50% 96%, rgba(154, 14, 38, 0.24) 0%, transparent 72%)',
     accentHex: '#D11E3F',
     secondaryHex: '#E7C182',
+    ledHex: '#E11D48',
+    ledSecondaryHex: '#F4A261',
+    ledGlowRgba: 'rgba(225, 29, 72, 0.56)',
+    emblemVariant: 'crimson_sigil',
+    ambientMotion: 'crimson_halo',
+    chimeFreqs: [329.63, 392, 493.88],
+    auraMood: 'Crimson Sigil · Blood Ruby',
     silhouetteFill: '#070306',
     silhouetteStroke: 'rgba(218, 168, 96, 0.38)',
     webStroke: 'rgba(232, 198, 146, 0.34)',
@@ -338,6 +416,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 64% 48% at 16% 84%, rgba(146, 62, 42, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 44% at 84% 20%, rgba(62, 130, 128, 0.16) 0%, transparent 64%)',
     accentHex: '#B8543C',
     secondaryHex: '#5FA6A3',
+    ledHex: '#2DD4BF',
+    ledSecondaryHex: '#D97757',
+    ledGlowRgba: 'rgba(45, 212, 191, 0.46)',
+    emblemVariant: 'stitched_crest',
+    ambientMotion: 'stitch_sparks',
+    chimeFreqs: [415.3, 523.25, 622.25],
+    auraMood: 'Stitched Crest · Rust & Teal',
     silhouetteFill: '#070506',
     silhouetteStroke: 'rgba(95, 166, 163, 0.34)',
     webStroke: 'rgba(196, 162, 148, 0.36)',
@@ -381,6 +466,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 48% at 50% 96%, rgba(92, 134, 172, 0.24) 0%, transparent 72%), radial-gradient(ellipse 54% 42% at 84% 14%, rgba(164, 196, 224, 0.12) 0%, transparent 64%)',
     accentHex: '#7A9EC0',
     secondaryHex: '#C8DDF0',
+    ledHex: '#7AA7D4',
+    ledSecondaryHex: '#CFE5FA',
+    ledGlowRgba: 'rgba(122, 167, 212, 0.48)',
+    emblemVariant: 'pine_moon',
+    ambientMotion: 'ground_fog',
+    chimeFreqs: [369.99, 466.16, 554.37],
+    auraMood: 'Moonlit Pines · Steel Mist',
     silhouetteFill: '#04070B',
     silhouetteStroke: 'rgba(146, 180, 212, 0.34)',
     webStroke: 'rgba(196, 218, 238, 0.32)',
@@ -424,6 +516,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 68% 50% at 22% 16%, rgba(164, 168, 178, 0.12) 0%, transparent 66%), radial-gradient(ellipse 64% 46% at 78% 92%, rgba(118, 122, 134, 0.14) 0%, transparent 70%)',
     accentHex: '#AEB2BC',
     secondaryHex: '#E4E6EC',
+    ledHex: '#CBD5E1',
+    ledSecondaryHex: '#F8FAFC',
+    ledGlowRgba: 'rgba(203, 213, 225, 0.45)',
+    emblemVariant: 'eclipse_monochrome',
+    ambientMotion: 'lunar_sweep',
+    chimeFreqs: [349.23, 440, 523.25],
+    auraMood: 'Lunar Eclipse · Silver Chrome',
     silhouetteFill: '#050506',
     silhouetteStroke: 'rgba(202, 206, 216, 0.30)',
     webStroke: 'rgba(218, 220, 228, 0.32)',
@@ -466,6 +565,13 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       'radial-gradient(ellipse 64% 48% at 14% 16%, rgba(86, 128, 158, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 86% 84%, rgba(198, 160, 90, 0.16) 0%, transparent 66%)',
     accentHex: '#C6A05A',
     secondaryHex: '#94B8CE',
+    ledHex: '#5CB8D1',
+    ledSecondaryHex: '#DFB969',
+    ledGlowRgba: 'rgba(92, 184, 209, 0.52)',
+    emblemVariant: 'cipher_gear',
+    ambientMotion: 'cipher_rings',
+    chimeFreqs: [466.16, 587.33, 698.46],
+    auraMood: 'Cipher Gear · Cold Cyan & Brass',
     silhouetteFill: '#05080C',
     silhouetteStroke: 'rgba(198, 160, 90, 0.36)',
     webStroke: 'rgba(164, 194, 212, 0.28)',
@@ -506,41 +612,198 @@ export const SANCTUARY_THEME_ORDER: SanctuaryThemeId[] = [
 ];
 
 const STORAGE_SANCTUARY_THEME_KEY = 'karmakura_sanctuary_theme_v1';
+const STORAGE_UNLOCKED_THEMES_KEY = 'karmakura_unlocked_themes_v1';
 
 type Listener = (themeId: SanctuaryThemeId) => void;
 const listeners = new Set<Listener>();
 
+export interface ThemeSwitchEvent {
+  themeId: SanctuaryThemeId;
+  isFirstUnlock: boolean;
+  unlockedCount: number;
+  totalCount: number;
+  timestamp: number;
+}
+
+type ThemeSwitchListener = (ev: ThemeSwitchEvent) => void;
+const switchEventListeners = new Set<ThemeSwitchListener>();
+
+export type SanctuaryFlareReason = 'theme' | 'answer' | 'reveal';
+export interface SanctuaryFlareEvent {
+  reason: SanctuaryFlareReason;
+  timestamp: number;
+}
+type FlareListener = (ev: SanctuaryFlareEvent) => void;
+const flareListeners = new Set<FlareListener>();
+
+type PreviewListener = (previewId: SanctuaryThemeId | null) => void;
+const previewListeners = new Set<PreviewListener>();
+let currentPreviewThemeId: SanctuaryThemeId | null = null;
+
 function isValidThemeId(value: string | null): value is SanctuaryThemeId {
   return Boolean(value && Object.prototype.hasOwnProperty.call(SANCTUARY_THEMES, value));
+}
+
+function readUnlockedThemesFromStorage(): SanctuaryThemeId[] {
+  if (typeof window === 'undefined') return ['obsidian_blood'];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_UNLOCKED_THEMES_KEY);
+    if (!raw) return ['obsidian_blood'];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return ['obsidian_blood'];
+    const valid = parsed.filter((id): id is SanctuaryThemeId => isValidThemeId(String(id)));
+    return valid.length > 0 ? Array.from(new Set(valid)) : ['obsidian_blood'];
+  } catch {
+    return ['obsidian_blood'];
+  }
+}
+
+let unlockedThemesSet = new Set<SanctuaryThemeId>(readUnlockedThemesFromStorage());
+
+export function getUnlockedSanctuaryThemes(): SanctuaryThemeId[] {
+  return Array.from(unlockedThemesSet);
 }
 
 let currentThemeId: SanctuaryThemeId = (() => {
   if (typeof window === 'undefined') return 'obsidian_blood';
   try {
     const saved = window.localStorage.getItem(STORAGE_SANCTUARY_THEME_KEY);
-    if (isValidThemeId(saved)) return saved;
+    if (isValidThemeId(saved)) {
+      unlockedThemesSet.add(saved);
+      return saved;
+    }
   } catch {
     // ignore storage errors
   }
   return 'obsidian_blood';
 })();
 
+function applyThemeCssVars(themeId: SanctuaryThemeId) {
+  if (typeof document === 'undefined') return;
+  const cfg = SANCTUARY_THEMES[themeId] || SANCTUARY_THEMES.obsidian_blood;
+  const root = document.documentElement;
+  root.dataset.sanctuaryTheme = themeId;
+  root.style.setProperty('--theme-led', cfg.ledHex);
+  root.style.setProperty('--theme-led-2', cfg.ledSecondaryHex);
+  root.style.setProperty('--theme-led-glow', cfg.ledGlowRgba);
+  root.style.setProperty('--theme-accent', cfg.accentHex);
+  root.style.setProperty('--theme-secondary', cfg.secondaryHex);
+}
+
+if (typeof document !== 'undefined') {
+  applyThemeCssVars(currentThemeId);
+}
+
 export function getSanctuaryTheme(): SanctuaryThemeId {
   return currentThemeId;
 }
 
+export function triggerSanctuaryEdgeFlare(reason: SanctuaryFlareReason = 'answer'): void {
+  const ev: SanctuaryFlareEvent = { reason, timestamp: Date.now() };
+  flareListeners.forEach((fn) => fn(ev));
+}
+
+export function subscribeSanctuaryEdgeFlare(listener: FlareListener): () => void {
+  flareListeners.add(listener);
+  return () => {
+    flareListeners.delete(listener);
+  };
+}
+
+export function useSanctuaryEdgeFlare(durationMs = 760): {
+  flaring: boolean;
+  lastReason: SanctuaryFlareReason | null;
+  flareTick: number;
+} {
+  const [flareTick, setFlareTick] = useState(0);
+  const [flaring, setFlaring] = useState(false);
+  const [lastReason, setLastReason] = useState<SanctuaryFlareReason | null>(null);
+
+  useEffect(() => {
+    let timer: number | null = null;
+    const unsub = subscribeSanctuaryEdgeFlare((ev) => {
+      setLastReason(ev.reason);
+      setFlareTick((n) => n + 1);
+      setFlaring(true);
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setFlaring(false);
+        timer = null;
+      }, durationMs);
+    });
+    return () => {
+      unsub();
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [durationMs]);
+
+  return { flaring, lastReason, flareTick };
+}
+
+export function subscribeThemeSwitchEvent(listener: ThemeSwitchListener): () => void {
+  switchEventListeners.add(listener);
+  return () => {
+    switchEventListeners.delete(listener);
+  };
+}
+
+export function setPreviewSanctuaryTheme(previewId: SanctuaryThemeId | null): void {
+  const normalized = previewId && isValidThemeId(previewId) ? previewId : null;
+  if (normalized === currentPreviewThemeId) return;
+  currentPreviewThemeId = normalized;
+  applyThemeCssVars(normalized || currentThemeId);
+  previewListeners.forEach((fn) => fn(normalized));
+}
+
+export function getPreviewSanctuaryTheme(): SanctuaryThemeId | null {
+  return currentPreviewThemeId;
+}
+
+export function usePreviewSanctuaryTheme(): SanctuaryThemeId | null {
+  const [previewId, setPreviewId] = useState<SanctuaryThemeId | null>(() => currentPreviewThemeId);
+  useEffect(() => {
+    previewListeners.add(setPreviewId);
+    return () => {
+      previewListeners.delete(setPreviewId);
+    };
+  }, []);
+  return previewId;
+}
+
 export function setSanctuaryTheme(nextId: SanctuaryThemeId): void {
-  if (!isValidThemeId(nextId) || nextId === currentThemeId) return;
+  if (!isValidThemeId(nextId)) return;
+  const changed = nextId !== currentThemeId;
+  const isFirstUnlock = !unlockedThemesSet.has(nextId);
+  unlockedThemesSet.add(nextId);
   currentThemeId = nextId;
+  currentPreviewThemeId = null;
+
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_SANCTUARY_THEME_KEY, nextId);
-      document.documentElement.dataset.sanctuaryTheme = nextId;
+      window.localStorage.setItem(
+        STORAGE_UNLOCKED_THEMES_KEY,
+        JSON.stringify(Array.from(unlockedThemesSet))
+      );
+      applyThemeCssVars(nextId);
     } catch {
       // ignore
     }
   }
-  listeners.forEach((fn) => fn(nextId));
+
+  previewListeners.forEach((fn) => fn(null));
+  if (changed) {
+    listeners.forEach((fn) => fn(nextId));
+  }
+  const ev: ThemeSwitchEvent = {
+    themeId: nextId,
+    isFirstUnlock,
+    unlockedCount: unlockedThemesSet.size,
+    totalCount: SANCTUARY_THEME_ORDER.length,
+    timestamp: Date.now(),
+  };
+  switchEventListeners.forEach((fn) => fn(ev));
+  triggerSanctuaryEdgeFlare('theme');
 }
 
 export function subscribeSanctuaryTheme(listener: Listener): () => void {
@@ -552,22 +815,31 @@ export function subscribeSanctuaryTheme(listener: Listener): () => void {
 
 export function useSanctuaryTheme(): {
   themeId: SanctuaryThemeId;
+  effectiveThemeId: SanctuaryThemeId;
+  previewThemeId: SanctuaryThemeId | null;
   theme: SanctuaryThemeConfig;
+  effectiveTheme: SanctuaryThemeConfig;
   setTheme: (next: SanctuaryThemeId) => void;
+  setPreviewTheme: (next: SanctuaryThemeId | null) => void;
 } {
   const [themeId, setThemeId] = useState<SanctuaryThemeId>(() => getSanctuaryTheme());
+  const previewThemeId = usePreviewSanctuaryTheme();
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.sanctuaryTheme = themeId;
-    }
+    applyThemeCssVars(previewThemeId || themeId);
     return subscribeSanctuaryTheme(setThemeId);
-  }, [themeId]);
+  }, [themeId, previewThemeId]);
+
+  const effectiveThemeId = previewThemeId || themeId;
 
   return {
     themeId,
+    effectiveThemeId,
+    previewThemeId,
     theme: SANCTUARY_THEMES[themeId],
+    effectiveTheme: SANCTUARY_THEMES[effectiveThemeId],
     setTheme: setSanctuaryTheme,
+    setPreviewTheme: setPreviewSanctuaryTheme,
   };
 }
 

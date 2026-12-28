@@ -1645,4 +1645,359 @@ html[data-sanctuary-theme='astral_velvet'] .liquid-glass-sheet {
   transform-origin: center;
 }
 
+/* ============================================================================
+   EXTENDED SANCTUARY THEME PACKS + GPU-COMPOSITED REACTIVE MICRO-ACCENTS
+   ============================================================================ */
+
+/* Harvest Midnight — Warm lantern amber & hearth velvet */
+html[data-sanctuary-theme='harvest_midnight'] .gothic-velvet-canvas {
+  background-color: #0b0604;
+  background-image:
+    radial-gradient(ellipse 66% 56% at 16% 86%, rgba(180, 83, 18, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 50% at 84% 16%, rgba(124, 45, 18, 0.28) 0%, transparent 62%),
+    linear-gradient(160deg, #090503 0%, #170c07 52%, #0c0705 100%);
+}
+
+html[data-sanctuary-theme='harvest_midnight'] .liquid-glass-island,
+html[data-sanctuary-theme='harvest_midnight'] .liquid-glass {
+  border-color: rgba(245, 158, 11, 0.24);
+}
+
+/* Ghostline '96 — Cold CRT phosphor slate */
+html[data-sanctuary-theme='ghostline_96'] .gothic-velvet-canvas {
+  background-color: #06090d;
+  background-image:
+    radial-gradient(ellipse 64% 52% at 20% 18%, rgba(56, 102, 112, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 48% at 84% 84%, rgba(34, 118, 76, 0.18) 0%, transparent 62%),
+    linear-gradient(160deg, #05080b 0%, #0b1218 52%, #070b0f 100%);
+}
+
+html[data-sanctuary-theme='ghostline_96'] .liquid-glass-island,
+html[data-sanctuary-theme='ghostline_96'] .liquid-glass {
+  border-color: rgba(74, 222, 128, 0.22);
+}
+
+/* Manor Cellar — Antique sepia timber & chiaroscuro */
+html[data-sanctuary-theme='manor_cellar'] .gothic-velvet-canvas {
+  background-color: #0b0806;
+  background-image:
+    radial-gradient(ellipse 66% 54% at 18% 18%, rgba(126, 88, 52, 0.30) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 84% 86%, rgba(92, 62, 36, 0.24) 0%, transparent 62%),
+    linear-gradient(160deg, #080604 0%, #150f0a 52%, #0a0705 100%);
+}
+
+html[data-sanctuary-theme='manor_cellar'] .liquid-glass-island,
+html[data-sanctuary-theme='manor_cellar'] .liquid-glass {
+  border-color: rgba(197, 158, 112, 0.24);
+}
+
+/* Static Well — Deep submerged cyan */
+html[data-sanctuary-theme='static_well'] .gothic-velvet-canvas {
+  background-color: #040a0d;
+  background-image:
+    radial-gradient(ellipse 66% 54% at 20% 84%, rgba(28, 92, 110, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse 54% 44% at 82% 18%, rgba(56, 189, 248, 0.16) 0%, transparent 62%),
+    linear-gradient(160deg, #03080a 0%, #09151b 52%, #050b0e 100%);
+}
+
+html[data-sanctuary-theme='static_well'] .liquid-glass-island,
+html[data-sanctuary-theme='static_well'] .liquid-glass {
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+/* Stitched Toybox — Rust & antique teal */
+html[data-sanctuary-theme='stitched_toybox'] .gothic-velvet-canvas {
+  background-color: #0a0708;
+  background-image:
+    radial-gradient(ellipse 64% 52% at 16% 84%, rgba(146, 62, 42, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 48% at 84% 18%, rgba(36, 116, 112, 0.24) 0%, transparent 62%),
+    linear-gradient(160deg, #080607 0%, #130e10 52%, #080b0c 100%);
+}
+
+html[data-sanctuary-theme='stitched_toybox'] .liquid-glass-island,
+html[data-sanctuary-theme='stitched_toybox'] .liquid-glass {
+  border-color: rgba(45, 212, 191, 0.22);
+}
+
+/* Camp Fog — Moonlit pine steel blue */
+html[data-sanctuary-theme='camp_fog'] .gothic-velvet-canvas {
+  background-color: #060a0f;
+  background-image:
+    radial-gradient(ellipse 68% 52% at 50% 94%, rgba(64, 102, 140, 0.30) 0%, transparent 68%),
+    radial-gradient(ellipse 54% 44% at 84% 14%, rgba(122, 167, 212, 0.16) 0%, transparent 62%),
+    linear-gradient(160deg, #05080d 0%, #0c141e 52%, #060b11 100%);
+}
+
+html[data-sanctuary-theme='camp_fog'] .liquid-glass-island,
+html[data-sanctuary-theme='camp_fog'] .liquid-glass {
+  border-color: rgba(122, 167, 212, 0.24);
+}
+
+/* Suburban Shadow — Stark monochrome eclipse */
+html[data-sanctuary-theme='suburban_shadow'] .gothic-velvet-canvas {
+  background-color: #070708;
+  background-image:
+    radial-gradient(ellipse 64% 52% at 22% 16%, rgba(148, 152, 164, 0.16) 0%, transparent 62%),
+    radial-gradient(ellipse 60% 48% at 78% 88%, rgba(92, 96, 108, 0.18) 0%, transparent 66%),
+    linear-gradient(160deg, #050506 0%, #101114 52%, #070709 100%);
+}
+
+html[data-sanctuary-theme='suburban_shadow'] .liquid-glass-island,
+html[data-sanctuary-theme='suburban_shadow'] .liquid-glass {
+  border-color: rgba(203, 213, 225, 0.22);
+}
+
+/* GPU-composited one-shot emblem lock-in pulse */
+@keyframes themeEmblemLockPulse {
+  0% {
+    transform: scale(0.92) rotate(-6deg);
+    opacity: 0.85;
+  }
+  42% {
+    transform: scale(1.1) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.theme-emblem-lock-pulse {
+  animation: themeEmblemLockPulse 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes themeEmblemRingBurst {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+.theme-emblem-ring-burst {
+  animation: themeEmblemRingBurst 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* LED edge micro-accent flare on answer / reveal / theme switch */
+@keyframes themeLedFlare {
+  0% {
+    opacity: 0.45;
+    transform: scaleX(0.94);
+  }
+  30% {
+    opacity: 1;
+    transform: scaleX(1.02);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scaleX(1);
+  }
+}
+
+.theme-led-flare {
+  animation: themeLedFlare 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Per-theme low-opacity ambient motion (compositor-only) */
+@keyframes themeOrbitSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.theme-orbit-slow {
+  animation: themeOrbitSlow 72s linear infinite;
+  will-change: transform;
+}
+
+.theme-orbit-reverse {
+  animation: themeOrbitSlow 96s linear infinite reverse;
+  will-change: transform;
+}
+
+@keyframes themeAmbientBreathe {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+.theme-ambient-breathe {
+  animation: themeAmbientBreathe 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeEmberRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  75% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(26px, -82vh, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.theme-ember-rise {
+  animation: themeEmberRise 13s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeScanSweep {
+  0% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+}
+
+.theme-scan-sweep {
+  animation: themeScanSweep 9.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeDustDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0);
+    opacity: 0.48;
+  }
+}
+
+.theme-dust-drift {
+  animation: themeDustDrift 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeRipplePulse {
+  0% {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.36;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.theme-ripple-pulse {
+  animation: themeRipplePulse 9.6s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeFogSlide {
+  0%, 100% {
+    transform: translate3d(-4%, 0, 0);
+  }
+  50% {
+    transform: translate3d(4%, 0, 0);
+  }
+}
+
+.theme-fog-slide {
+  animation: themeFogSlide 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Contextual matching weather overlays (snow/rain only) */
+@keyframes themeSnowFall {
+  0% {
+    transform: translate3d(0, -4vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.42;
+  }
+  88% {
+    opacity: 0.32;
+  }
+  100% {
+    transform: translate3d(38px, 106vh, 0);
+    opacity: 0;
+  }
+}
+
+.theme-snow-fall {
+  animation: themeSnowFall 16s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes themeRainFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(11deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.32;
+  }
+  88% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: translate3d(-64px, 108vh, 0) rotate(11deg);
+    opacity: 0;
+  }
+}
+
+.theme-rain-fall {
+  animation: themeRainFall 2.3s linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Social Battery streak / attunement fill tick shimmer */
+@keyframes themeBatteryTickSweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.theme-battery-tick-sweep {
+  animation: themeBatteryTickSweep 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+
 

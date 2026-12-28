@@ -9,6 +9,7 @@ import {
   Compass,
   Crown,
   Download,
+  Eye,
   EyeOff,
   Feather,
   Globe,
@@ -50,7 +51,7 @@ import {
   VoicePersona,
   VoiceSpeed,
 } from '../lib/soundAndVoice';
-import { AvatarBadge } from './BrandVisuals';
+import { AvatarBadge, KarmakuraLogoMark } from './BrandVisuals';
 import { DobThreeColumnPicker, getSmartDefaultDob } from './DobThreeColumnPicker';
 import { computeDobAstrology } from '../lib/astrology';
 import type { Companion3DKind } from './SanctuaryCompanion3D';
@@ -60,6 +61,7 @@ import {
 } from './LivingSanctuaryAnimals';
 import {
   getSanctuaryThemesTitle,
+  getUnlockedSanctuaryThemes,
   SANCTUARY_THEME_ORDER,
   SANCTUARY_THEMES,
   useSanctuaryTheme,
@@ -181,7 +183,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     isAnonymousTrendsOptedIn()
   );
   const [trendStatsVersion, setTrendStatsVersion] = useState(0);
-  const { themeId: activeSanctuaryThemeId, setTheme: setSanctuaryTheme } = useSanctuaryTheme();
+  const {
+    themeId: activeSanctuaryThemeId,
+    effectiveTheme: effectiveSanctuaryTheme,
+    previewThemeId,
+    setTheme: setSanctuaryTheme,
+    setPreviewTheme,
+  } = useSanctuaryTheme();
 
   useEffect(() => {
     setGooglePhotoFailed(false);
@@ -194,8 +202,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       setDraftDob(profile.dob || getSmartDefaultDob());
       setDraftGender(profile.gender || 'unspecified');
       setSavedNotice(false);
+    } else {
+      setPreviewTheme(null);
     }
-  }, [open, initialSection, profile.nickname, profile.name, profile.dob, profile.gender]);
+  }, [open, initialSection, profile.nickname, profile.name, profile.dob, profile.gender, setPreviewTheme]);
 
   useEffect(() => {
     const unsubAudio = jungleAudioEngine.subscribe(setAudioState);
@@ -404,8 +414,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#14110E]/92 backdrop-blur-2xl backdrop-saturate-150 border border-[#C9A25E]/22 ring-1 ring-inset ring-white/[0.06] text-[#F3ECE0] shadow-[0_28px_80px_rgba(0,0,0,0.86)] overflow-hidden"
+        className="relative w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#14110E]/92 backdrop-blur-2xl backdrop-saturate-150 border border-[#C9A25E]/22 ring-1 ring-inset ring-white/[0.06] text-[#F3ECE0] shadow-[0_28px_80px_rgba(0,0,0,0.86)] overflow-hidden"
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] z-20 transition-all duration-300"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, ${effectiveSanctuaryTheme.ledHex} 45%, ${effectiveSanctuaryTheme.ledSecondaryHex} 55%, transparent 100%)`,
+            boxShadow: `0 0 10px ${effectiveSanctuaryTheme.ledGlowRgba}`,
+          }}
+        />
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
           <h2 className="text-lg font-display font-semibold text-[#F3ECE0]">
@@ -1240,48 +1258,95 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </button>
               </div>
 
-              {/* Sanctuary Themes (Obsidian Blood Default + 8 Midnight / Horror Themes) */}
-              <div className="space-y-2.5 pt-1">
+              {/* Sanctuary Themes (Obsidian Blood Default + 9 Atmospheric Themes with Preview Aura) */}
+              <div className="space-y-2.5 pt-1" onMouseLeave={() => setPreviewTheme(null)}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A]">
                     <Palette className="w-3.5 h-3.5" />
                     <span>{getSanctuaryThemesTitle(lang)}</span>
                   </div>
-                  <span className="text-[11px] text-[#B8A3A8]">
-                    {SANCTUARY_THEMES[activeSanctuaryThemeId].name}
+                  <span className="font-mono-tabular text-[11px] text-[#B8A3A8]">
+                    {getUnlockedSanctuaryThemes().length}/{SANCTUARY_THEME_ORDER.length} ·{' '}
+                    {effectiveSanctuaryTheme.name}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {SANCTUARY_THEME_ORDER.map((id) => {
                     const item = SANCTUARY_THEMES[id];
                     const selected = activeSanctuaryThemeId === id;
+                    const previewing = previewThemeId === id;
                     return (
-                      <button
+                      <div
                         key={id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setSanctuaryTheme(id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
-                          selected
-                            ? 'border-[#D4AF6A] bg-[#9E0B22]/24 ring-1 ring-inset ring-[#D4AF6A]/40'
-                            : 'border-white/10 bg-white/[0.03] hover:border-[#D4AF6A]/45 hover:bg-white/[0.06]'
-                        }`}
+                        onMouseEnter={() => setPreviewTheme(id)}
+                        className="relative overflow-hidden rounded-xl border transition-all flex items-center gap-2 p-2.5"
+                        style={
+                          selected || previewing
+                            ? {
+                                borderColor: selected ? `${item.ledHex}99` : `${item.ledHex}55`,
+                                background: selected
+                                  ? `linear-gradient(135deg, ${item.ledHex}24 0%, rgba(16, 13, 18, 0.72) 100%)`
+                                  : `linear-gradient(135deg, ${item.ledHex}14 0%, rgba(255, 255, 255, 0.04) 100%)`,
+                              }
+                            : {
+                                borderColor: 'rgba(255,255,255,0.1)',
+                                background: 'rgba(255,255,255,0.03)',
+                              }
+                        }
                       >
-                        <span
-                          aria-hidden="true"
-                          className="w-7 h-7 rounded-lg shrink-0 ring-1 ring-white/20 shadow-inner"
-                          style={{ background: item.swatch }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-[#F5ECE6] leading-tight flex items-center justify-between gap-1">
-                            <span className="truncate">{item.name}</span>
-                            {selected && <Check className="w-3.5 h-3.5 shrink-0 text-[#D4AF6A]" />}
+                        {(selected || previewing) && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px]"
+                            style={{
+                              background: `linear-gradient(90deg, transparent, ${item.ledHex}, ${item.ledSecondaryHex}, transparent)`,
+                            }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setPreviewTheme(null);
+                            setSanctuaryTheme(id);
+                            jungleAudioEngine.playThemeSwitchChime(item.chimeFreqs);
+                          }}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center ring-1 ring-white/20 shadow-inner"
+                            style={{ background: item.swatch }}
+                          >
+                            <KarmakuraLogoMark themeId={id} className="w-6 h-6" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold text-[#F5ECE6] leading-tight flex items-center justify-between gap-1">
+                              <span className="truncate">{item.name}</span>
+                              {selected && (
+                                <Check
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  style={{ color: item.ledSecondaryHex }}
+                                />
+                              )}
+                            </div>
+                            <div className="text-[10.5px] text-[#B8A3A8] leading-snug line-clamp-1 mt-0.5">
+                              {item.tagline[lang] || item.tagline.en}
+                            </div>
                           </div>
-                          <div className="text-[10.5px] text-[#B8A3A8] leading-snug line-clamp-1 mt-0.5">
-                            {item.tagline[lang] || item.tagline.en}
-                          </div>
-                        </div>
-                      </button>
+                        </button>
+                        {!selected && (
+                          <button
+                            type="button"
+                            aria-label={`Preview ${item.name} aura`}
+                            title={`Preview ${item.name} aura`}
+                            onClick={() => setPreviewTheme(previewing ? null : id)}
+                            className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

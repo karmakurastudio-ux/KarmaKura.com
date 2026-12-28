@@ -45,6 +45,11 @@ import {
   requestGlobalPortalNavigation,
   saveArchetypeToEcosystem,
 } from '../lib/ecosystemProfileStore';
+import {
+  subscribeThemeSwitchEvent,
+  triggerSanctuaryEdgeFlare,
+  useSanctuaryTheme,
+} from '../lib/sanctuaryThemes';
 
 interface ArchetypePortalProps {
   lang: Language;
@@ -393,9 +398,20 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
 
   const currentSliderValue = currentQuestion ? (answers[currentQuestion.id] ?? 0) : 0;
 
+  const { effectiveTheme } = useSanctuaryTheme();
+  const [batteryTickNonce, setBatteryTickNonce] = useState(0);
+
+  useEffect(() => {
+    return subscribeThemeSwitchEvent(() => {
+      setBatteryTickNonce((n) => n + 1);
+    });
+  }, []);
+
   const setQuestionValue = (val: number) => {
     if (!currentQuestion) return;
     setAnswers((prev) => ({ ...prev, [currentQuestion.id]: val }));
+    setBatteryTickNonce((n) => n + 1);
+    triggerSanctuaryEdgeFlare('answer');
   };
 
   const handleNextOrFinish = () => {
@@ -411,6 +427,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
 
     if (currentIndex < questions.length - 1) {
       setCurrentIndex((i) => i + 1);
+      setBatteryTickNonce((n) => n + 1);
+      triggerSanctuaryEdgeFlare('answer');
       return;
     }
 
@@ -423,6 +441,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
     setSavedToJournal(false);
     setRevealNonce((n) => n + 1);
     setView('results');
+    triggerSanctuaryEdgeFlare('reveal');
     jungleAudioEngine.playSpellPuff({ fromUserGesture: true });
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1081,10 +1100,13 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
             />
           </div>
 
-          {/* Progress Bar + Question Counter */}
+          {/* Progress Bar + Question Counter (Theme-reactive Social Battery & Streak Tick) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#E8C987] font-semibold">
+              <span
+                className="font-semibold transition-colors duration-300"
+                style={{ color: effectiveTheme.ledSecondaryHex }}
+              >
                 {currentAxisDef.name}
                 {showCodeDetails ? ` (${currentAxisDef.leftCode}/${currentAxisDef.rightCode})` : ''}
               </span>
@@ -1092,11 +1114,37 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                 {currentIndex + 1} / {questions.length} · {progressPct}%
               </span>
             </div>
-            <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="relative h-2 rounded-full bg-white/[0.08] overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#C89B4C] via-[#E8C987] to-[#A78BFA] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ width: `${progressPct}%` }}
-              />
+                className="relative h-full rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
+                style={{
+                  width: `${Math.max(progressPct, 4)}%`,
+                  background: `linear-gradient(90deg, ${effectiveTheme.ledHex}, ${effectiveTheme.ledSecondaryHex})`,
+                  boxShadow: `0 0 10px ${effectiveTheme.ledGlowRgba}`,
+                }}
+              >
+                {batteryTickNonce > 0 && (
+                  <span
+                    key={batteryTickNonce}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-16 rounded-full theme-battery-tick-sweep"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.85) 50%, transparent 100%)',
+                    }}
+                  />
+                )}
+              </div>
+              {batteryTickNonce > 0 && (
+                <span
+                  key={`track-${batteryTickNonce}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-24 rounded-full theme-battery-tick-sweep opacity-45"
+                  style={{
+                    background: `linear-gradient(90deg, transparent 0%, ${effectiveTheme.ledSecondaryHex} 50%, transparent 100%)`,
+                  }}
+                />
+              )}
             </div>
           </div>
 

@@ -162,7 +162,7 @@
         },
         "portal": {
           "type": "string",
-          "enum": ["home", "birthday", "meridian", "tarot", "wisdom", "dream", "lottery", "crystal", "horoscope", "ouija", "community", "archetype", "holistic"]
+          "enum": ["home", "birthday", "meridian", "tarot", "wisdom", "dream", "lottery", "crystal", "horoscope", "ouija", "community", "archetype", "holistic", "oracle_scanner", "ghost_mirror", "threshold_check", "cleanser_reset", "sign_ledger", "private_vault"]
         },
         "title": {
           "type": "string",

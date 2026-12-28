@@ -13,7 +13,13 @@ export type PortalId =
   | 'ouija'
   | 'archetype'
   | 'holistic'
-  | 'community';
+  | 'community'
+  | 'oracle_scanner'
+  | 'ghost_mirror'
+  | 'threshold_check'
+  | 'cleanser_reset'
+  | 'sign_ledger'
+  | 'private_vault';
 
 export type TextScale = 'standard' | 'comfort' | 'large';
 
