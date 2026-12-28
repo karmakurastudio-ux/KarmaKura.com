@@ -32,17 +32,43 @@ function getCookie(name: string): string {
   return '';
 }
 
+function getProductionCookieDomain(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'karmakura.com' || host.endsWith('.karmakura.com')) {
+      return '.karmakura.com';
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
 function setCookie(name: string, value: string, maxAge = COOKIE_MAX_AGE_SEC): void {
   if (typeof document === 'undefined') return;
   try {
-    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+    const domain = getProductionCookieDomain();
+    const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+    const domainPart = domain ? `; Domain=${domain}` : '';
+    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax${domainPart}${secure}`;
   } catch {
     // ignore cookie errors
   }
 }
 
 function clearCookie(name: string): void {
-  setCookie(name, '', 0);
+  if (typeof document === 'undefined') return;
+  try {
+    const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax${secure}`;
+    const domain = getProductionCookieDomain();
+    if (domain) {
+      document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax; Domain=${domain}${secure}`;
+    }
+  } catch {
+    // ignore cookie errors
+  }
 }
 
 export function readOnboardingState(): OnboardingState {

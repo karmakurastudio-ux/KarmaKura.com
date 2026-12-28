@@ -159,14 +159,23 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
-export async function signOutGoogle(): Promise<void> {
+export function cancelGoogleAutoSelect(): void {
+  if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem('karmakura_manual_signout', '1');
     const gsi = (window as unknown as {
       google?: { accounts?: { id?: { disableAutoSelect?: () => void; cancel?: () => void } } };
     }).google;
     gsi?.accounts?.id?.disableAutoSelect?.();
     gsi?.accounts?.id?.cancel?.();
+  } catch {
+    // ignore
+  }
+}
+
+export async function signOutGoogle(): Promise<void> {
+  try {
+    window.sessionStorage.setItem('karmakura_manual_signout', '1');
+    cancelGoogleAutoSelect();
   } catch {
     // ignore
   }
@@ -177,96 +186,148 @@ export function subscribeAuth(callback: (user: User | null) => void): () => void
   return onAuthStateChanged(auth, callback);
 }
 
-let oneTapInitialized = false;
+const ONETAP_SESSION_KEY = 'karmakura_onetap_tried_v1';
+let oneTapAttemptedInMemory = false;
+let gsiScriptPromise: Promise<boolean> | null = null;
 
-function loadGoogleGsiScript(): Promise<boolean> {
+export function deriveDisplayNameFromGoogleUser(user: User | null | undefined): string {
+  if (!user) return '';
+  const direct = (user.displayName || '').trim();
+  if (direct) return direct.slice(0, 60);
+  const email = (user.email || '').trim();
+  if (!email || !email.includes('@')) return '';
+  const prefix = email
+    .split('@')[0]
+    .replace(/[._-]+/g, ' ')
+    .trim();
+  if (!prefix) return '';
+  return prefix
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+    .slice(0, 60);
+}
+
+function loadGoogleIdentityScript(): Promise<boolean> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return Promise.resolve(false);
   }
-  const win = window as unknown as {
-    google?: { accounts?: { id?: unknown } };
-  };
-  if (win.google?.accounts?.id) return Promise.resolve(true);
+  const win = window as unknown as { google?: { accounts?: { id?: unknown } } };
+  if (win.google?.accounts?.id) {
+    return Promise.resolve(true);
+  }
+  if (gsiScriptPromise) return gsiScriptPromise;
 
-  return new Promise((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-google-gsi="1"]');
+  gsiScriptPromise = new Promise<boolean>((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
     if (existing) {
-      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('load', () => resolve(Boolean(win.google?.accounts?.id)), {
+        once: true,
+      });
       existing.addEventListener('error', () => resolve(false), { once: true });
+      window.setTimeout(() => resolve(Boolean(win.google?.accounts?.id)), 3500);
       return;
     }
+
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.dataset.googleGsi = '1';
-    script.onload = () => resolve(true);
+    script.onload = () => resolve(Boolean(win.google?.accounts?.id));
     script.onerror = () => resolve(false);
     document.head.appendChild(script);
+    window.setTimeout(() => resolve(Boolean(win.google?.accounts?.id)), 4000);
   });
+
+  return gsiScriptPromise;
 }
 
 /**
- * Enables automatic Google One Tap / FedCM sign-in for returning visitors
- * when no active Firebase session exists and the user did not manually sign out.
- * Fails silently if blocked or unavailable.
+ * Strictly one-time, zero-error Google One Tap auto-login for top-level visits.
+ * Never retries, never loops, skips inside cross-origin iframes and after manual sign-out,
+ * and silently falls back to manual Sign-In / Guest mode if unavailable or dismissed.
  */
 export async function startGoogleOneTapAutoSignIn(
   onSignedIn?: (user: User) => void
 ): Promise<void> {
-  if (oneTapInitialized || typeof window === 'undefined') return;
-  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+  if (typeof window === 'undefined') return;
+  if (oneTapAttemptedInMemory) return;
+  if (auth.currentUser) return;
+
+  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId?.trim();
   if (!clientId) return;
 
+  // Skip inside embedded iframes where FedCM / One Tap is blocked by browser policies
   try {
-    if (window.sessionStorage.getItem('karmakura_manual_signout') === '1') return;
-    // Skip inside third-party embedded iframes where One Tap is disallowed
     if (window.self !== window.top) return;
   } catch {
     return;
   }
 
-  if (auth.currentUser) return;
-  oneTapInitialized = true;
-
-  const loaded = await loadGoogleGsiScript();
-  if (!loaded || auth.currentUser) return;
-
-  type GsiIdApi = {
-    initialize: (cfg: {
-      client_id: string;
-      callback: (resp: { credential?: string }) => void;
-      auto_select?: boolean;
-      cancel_on_tap_outside?: boolean;
-      use_fedcm_for_prompt?: boolean;
-    }) => void;
-    prompt: () => void;
-  };
-  const gsiId = (window as unknown as { google?: { accounts?: { id?: GsiIdApi } } }).google
-    ?.accounts?.id;
-  if (!gsiId) return;
+  try {
+    if (window.sessionStorage.getItem('karmakura_manual_signout') === '1') {
+      cancelGoogleAutoSelect();
+      return;
+    }
+    if (window.sessionStorage.getItem(ONETAP_SESSION_KEY) === '1') {
+      return;
+    }
+    // Latch BEFORE invoking GSI so any error, block, or dismissal can never loop
+    oneTapAttemptedInMemory = true;
+    window.sessionStorage.setItem(ONETAP_SESSION_KEY, '1');
+  } catch {
+    oneTapAttemptedInMemory = true;
+    return;
+  }
 
   try {
-    gsiId.initialize({
+    await persistenceReady;
+    if (auth.currentUser) return;
+
+    const loaded = await loadGoogleIdentityScript();
+    if (!loaded || auth.currentUser) return;
+
+    const gsi = (window as unknown as {
+      google?: {
+        accounts?: {
+          id?: {
+            initialize?: (cfg: Record<string, unknown>) => void;
+            prompt?: (cb?: (notification: unknown) => void) => void;
+          };
+        };
+      };
+    }).google?.accounts?.id;
+
+    if (!gsi?.initialize || !gsi?.prompt) return;
+
+    gsi.initialize({
       client_id: clientId,
       auto_select: true,
       cancel_on_tap_outside: true,
+      context: 'signin',
       use_fedcm_for_prompt: true,
-      callback: async (resp) => {
-        if (!resp?.credential) return;
+      itp_support: true,
+      callback: async (response: { credential?: string }) => {
+        if (!response?.credential || auth.currentUser) return;
         try {
-          await persistenceReady;
-          const cred = GoogleAuthProvider.credential(resp.credential);
+          const cred = GoogleAuthProvider.credential(response.credential);
           const result = await signInWithCredential(auth, cred);
-          onSignedIn?.(result.user);
+          if (result.user) {
+            onSignedIn?.(result.user);
+          }
         } catch {
-          // Silent fallback: user can still click Sign in with Google manually
+          // Silently ignore One Tap credential failures — user can still click Google Sign-In or Guest
         }
       },
     });
-    gsiId.prompt();
+
+    gsi.prompt(() => {
+      // Silently ignore dismissed / suppressed states without showing any error
+    });
   } catch {
-    // Silent fallback
+    // Silent fallback — never surface console or UI errors for opportunistic auto-login
   }
 }
 

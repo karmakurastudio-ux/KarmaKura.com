@@ -12,7 +12,7 @@ import { handleAi, handleSanctumAddon } from './ai';
 import { handleDiscover, requireAdmin } from './admin';
 import { handleAuthRoute } from './auth';
 import { handleTts } from './tts';
-import { json, withApiHeaders } from './util';
+import { getAllowedCorsOrigin, json, withApiHeaders } from './util';
 
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -46,11 +46,18 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (request.method === 'OPTIONS') {
+      const allowed = getAllowedCorsOrigin(request);
+      if (request.headers.get('Origin') && !allowed) {
+        return withApiHeaders(json({ error: 'Forbidden origin.' }, 403), request);
+      }
+      return withApiHeaders(new Response(null, { status: 204 }), request);
+    }
     try {
-      return withApiHeaders(await route(request, env));
+      return withApiHeaders(await route(request, env), request);
     } catch (err) {
       console.error(JSON.stringify({ msg: 'unhandled', path: pathname, error: String(err) }));
-      return withApiHeaders(json({ error: 'Internal error.' }, 500));
+      return withApiHeaders(json({ error: 'Internal error.' }, 500), request);
     }
   },
 } satisfies ExportedHandler<Env>;

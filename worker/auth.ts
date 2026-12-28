@@ -1,7 +1,9 @@
 import {
+  ALLOWED_ORIGINS,
   SESSION_COOKIE,
   clientIp,
   clip,
+  cookieDomainForRequest,
   isSameOrigin,
   isSecure,
   json,
@@ -34,11 +36,9 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 const USER_COLUMNS = 'id, email, name, avatar_url, auth_provider, tier, ai_credits_remaining';
 
-const ALLOWED_PROD_ORIGINS = new Set(['https://www.karmakura.com', 'https://karmakura.com']);
-
 function publicOrigin(request: Request, env: Env): string {
   const reqOrigin = new URL(request.url).origin.replace(/\/$/, '');
-  if (ALLOWED_PROD_ORIGINS.has(reqOrigin)) return reqOrigin;
+  if (ALLOWED_ORIGINS.has(reqOrigin)) return reqOrigin;
   return (env.PUBLIC_ORIGIN || reqOrigin).replace(/\/$/, '');
 }
 
@@ -83,11 +83,24 @@ async function createSession(userId: string, env: Env, request: Request): Promis
   return serializeCookie(SESSION_COOKIE, encodeURIComponent(signed), {
     maxAge: SESSION_TTL_SECONDS,
     secure: isSecure(request),
+    domain: cookieDomainForRequest(request),
   });
 }
 
-function clearSessionCookie(request: Request): string {
-  return serializeCookie(SESSION_COOKIE, '', { maxAge: 0, secure: isSecure(request) });
+function clearSessionCookies(request: Request): string[] {
+  const secure = isSecure(request);
+  const domain = cookieDomainForRequest(request);
+  const cookies = [serializeCookie(SESSION_COOKIE, '', { maxAge: 0, secure })];
+  if (domain) {
+    cookies.push(serializeCookie(SESSION_COOKIE, '', { maxAge: 0, secure, domain }));
+  }
+  return cookies;
+}
+
+function appendSetCookies(headers: Headers, cookies: string[]): void {
+  for (const cookie of cookies) {
+    headers.append('Set-Cookie', cookie);
+  }
 }
 
 async function upsertUser(
@@ -255,7 +268,12 @@ async function googleStart(request: Request, env: Env): Promise<Response> {
   const cookie = serializeCookie(
     OAUTH_COOKIE,
     encodeURIComponent(await signValue(env.SESSION_SECRET, `${state}:${verifier}`)),
-    { maxAge: 600, path: '/api/auth/google', secure: isSecure(request) }
+    {
+      maxAge: 600,
+      path: '/api/auth/google',
+      secure: isSecure(request),
+      domain: cookieDomainForRequest(request),
+    }
   );
   return new Response(null, {
     status: 302,
@@ -272,14 +290,21 @@ async function googleCallback(request: Request, env: Env): Promise<Response> {
   if (limited) return limited;
   const url = new URL(request.url);
   const origin = publicOrigin(request, env);
-  const clearOauth = () =>
-    serializeCookie(OAUTH_COOKIE, '', { maxAge: 0, path: '/api/auth/google', secure: isSecure(request) });
+  const clearOauthCookies = (): string[] => {
+    const secure = isSecure(request);
+    const domain = cookieDomainForRequest(request);
+    const list = [serializeCookie(OAUTH_COOKIE, '', { maxAge: 0, path: '/api/auth/google', secure })];
+    if (domain) {
+      list.push(serializeCookie(OAUTH_COOKIE, '', { maxAge: 0, path: '/api/auth/google', secure, domain }));
+    }
+    return list;
+  };
   const fail = (reason: string) => {
     const headers = new Headers({
       Location: `${origin}/?auth_error=${encodeURIComponent(reason)}`,
       'Cache-Control': 'no-store',
     });
-    headers.append('Set-Cookie', clearOauth());
+    appendSetCookies(headers, clearOauthCookies());
     return new Response(null, { status: 302, headers });
   };
 
@@ -332,7 +357,7 @@ async function googleCallback(request: Request, env: Env): Promise<Response> {
   });
   const headers = new Headers({ Location: `${origin}/`, 'Cache-Control': 'no-store' });
   headers.append('Set-Cookie', await createSession(user.id, env, request));
-  headers.append('Set-Cookie', clearOauth());
+  appendSetCookies(headers, clearOauthCookies());
   return new Response(null, { status: 302, headers });
 }
 
@@ -350,7 +375,10 @@ async function logout(request: Request, env: Env): Promise<Response> {
     const id = await verifySigned(env.SESSION_SECRET, decodeURIComponent(raw));
     if (id) await env.DB.prepare('DELETE FROM sessions WHERE id = ?1').bind(id).run();
   }
-  return json({ ok: true }, 200, { 'Set-Cookie': clearSessionCookie(request) });
+  const res = json({ ok: true }, 200);
+  const headers = new Headers(res.headers);
+  appendSetCookies(headers, clearSessionCookies(request));
+  return new Response(res.body, { status: 200, headers });
 }
 
 /** GDPR erasure: removes the account and everything attached to it. */
@@ -364,7 +392,10 @@ async function deleteProfile(request: Request, env: Env): Promise<Response> {
     env.DB.prepare('DELETE FROM otp_codes WHERE email = ?1').bind(user.email),
     env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(user.id),
   ]);
-  return json({ ok: true, deleted: true }, 200, { 'Set-Cookie': clearSessionCookie(request) });
+  const res = json({ ok: true, deleted: true }, 200);
+  const headers = new Headers(res.headers);
+  appendSetCookies(headers, clearSessionCookies(request));
+  return new Response(res.body, { status: 200, headers });
 }
 
 // -------------------------------------------------------------------- router

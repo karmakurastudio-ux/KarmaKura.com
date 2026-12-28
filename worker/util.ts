@@ -96,13 +96,36 @@ export function parseCookies(request: Request): Record<string, string> {
   return out;
 }
 
+export const ALLOWED_ORIGINS = new Set([
+  'https://karmakura.com',
+  'https://www.karmakura.com',
+]);
+
+/**
+ * Returns the apex cookie domain ('.karmakura.com') on production requests so
+ * session and OAuth state cookies work identically across karmakura.com and
+ * www.karmakura.com. Returns undefined on localhost / preview hosts.
+ */
+export function cookieDomainForRequest(request: Request): string | undefined {
+  try {
+    const host = new URL(request.url).hostname.toLowerCase();
+    if (host === 'karmakura.com' || host.endsWith('.karmakura.com')) {
+      return '.karmakura.com';
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return undefined;
+}
+
 export function serializeCookie(
   name: string,
   value: string,
-  opts: { maxAge: number; path?: string; secure: boolean }
+  opts: { maxAge: number; path?: string; secure: boolean; domain?: string }
 ): string {
   return (
     `${name}=${value}; Path=${opts.path ?? '/'}; Max-Age=${opts.maxAge}; HttpOnly; SameSite=Lax` +
+    (opts.domain ? `; Domain=${opts.domain}` : '') +
     (opts.secure ? '; Secure' : '')
   );
 }
@@ -144,26 +167,62 @@ export function userKey(user: SessionUser | null): string | null {
 /**
  * Browsers always send Origin on cross-origin and same-origin unsafe requests, so
  * this (together with SameSite=Lax cookies) blocks cross-site request forgery.
+ * Allows both apex (https://karmakura.com) and www (https://www.karmakura.com)
+ * so production requests never fail due to www vs non-www mismatches.
  * Requests without an Origin header (curl, server-to-server) are not browser CSRF vectors.
  */
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get('Origin');
   if (!origin) return true;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const reqUrl = new URL(request.url);
+    const originUrl = new URL(origin);
+    if (originUrl.host === reqUrl.host) return true;
+    return ALLOWED_ORIGINS.has(originUrl.origin) && ALLOWED_ORIGINS.has(reqUrl.origin);
   } catch {
     return false;
   }
 }
 
+export function getAllowedCorsOrigin(request?: Request): string | null {
+  if (!request) return null;
+  const origin = request.headers.get('Origin');
+  if (!origin) return null;
+  if (ALLOWED_ORIGINS.has(origin)) return origin;
+  try {
+    const reqUrl = new URL(request.url);
+    const originUrl = new URL(origin);
+    if (originUrl.origin === reqUrl.origin) return originUrl.origin;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 // ------------------------------------------------------------ API headers
 
-export function withApiHeaders(response: Response): Response {
+export function withApiHeaders(response: Response, request?: Request): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Strict-Transport-Security', 'max-age=31536000');
   headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+
+  const allowedOrigin = getAllowedCorsOrigin(request);
+  if (allowedOrigin) {
+    headers.set('Access-Control-Allow-Origin', allowedOrigin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    headers.set('Access-Control-Max-Age', '86400');
+    const existingVary = headers.get('Vary');
+    if (!existingVary) {
+      headers.set('Vary', 'Origin');
+    } else if (!existingVary.toLowerCase().includes('origin')) {
+      headers.set('Vary', `${existingVary}, Origin`);
+    }
+  }
+
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

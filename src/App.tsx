@@ -47,8 +47,10 @@ import {
   subscribeGlobalPortalNavigation,
 } from './lib/ecosystemProfileStore';
 import {
+  cancelGoogleAutoSelect,
   clearCloudReadings,
   deleteCloudReading,
+  deriveDisplayNameFromGoogleUser,
   EmpowermentLogEntry,
   loadCloudEmpowermentLogs,
   loadCloudReadings,
@@ -224,6 +226,49 @@ const DEFAULT_PROFILE: UserProfile = {
   lastPortalSymbol: '',
 };
 
+/**
+ * Scrubs any stale/invalid auth session flags from localStorage BEFORE state
+ * resets so subsequent renders or reloads never re-read a bad session.
+ */
+function clearStaleLocalAuthState(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PROFILE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    if (parsed.signedIn || parsed.email || parsed.photoURL) {
+      window.localStorage.setItem(
+        STORAGE_PROFILE_KEY,
+        JSON.stringify({
+          ...parsed,
+          signedIn: false,
+          email: '',
+          photoURL: '',
+        })
+      );
+    }
+  } catch {
+    try {
+      window.localStorage.removeItem(STORAGE_PROFILE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function isAuthRouteOrErrorCallback(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  if (path.startsWith('/api/auth') || path === '/login' || path.startsWith('/auth/')) {
+    return true;
+  }
+  try {
+    return new URLSearchParams(window.location.search).has('auth_error');
+  } catch {
+    return false;
+  }
+}
+
 function upsertMetaTag(
   selector: string,
   attrName: 'name' | 'property',
@@ -282,17 +327,18 @@ export function App() {
       const raw = window.localStorage.getItem(STORAGE_PROFILE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        // Never mark signedIn true without a verified email/auth session.
-        const hasVerifiedEmail = Boolean(parsed.email && parsed.signedIn);
+        // Never trust localStorage signedIn before live auth verification resolves.
         return {
           ...DEFAULT_PROFILE,
           ...parsed,
-          signedIn: hasVerifiedEmail,
-          name: hasVerifiedEmail ? parsed.name || onboarded.name || '' : '',
-          nickname: hasVerifiedEmail ? parsed.nickname || onboarded.name || '' : '',
+          signedIn: false,
+          email: '',
+          photoURL: '',
+          name: parsed.name || onboarded.name || '',
+          nickname: parsed.nickname || onboarded.name || '',
           dob: parsed.dob || onboarded.dob || '',
           gender: parsed.gender || onboarded.gender || 'unspecified',
-          region: hasVerifiedEmail ? parsed.region || '' : '',
+          region: parsed.region || '',
           voiceAutoRead: false,
         };
       }
@@ -303,8 +349,8 @@ export function App() {
       return {
         ...DEFAULT_PROFILE,
         signedIn: false,
-        name: '',
-        nickname: '',
+        name: onboarded.name || '',
+        nickname: onboarded.name || '',
         dob: onboarded.dob,
         gender: onboarded.gender,
         region: '',
@@ -389,6 +435,8 @@ export function App() {
 
   const [onboardingComplete, setOnboardingComplete] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
+    // If returning from a failed auth callback, land straight on Guest Sanctuary instead of a gate.
+    if (isAuthRouteOrErrorCallback()) return true;
     return readOnboardingState().completed;
   });
   const [showFirstVisit, setShowFirstVisit] = useState<boolean>(false);
@@ -408,6 +456,8 @@ export function App() {
   );
 
   const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const [isAuthResolved, setIsAuthResolved] = useState(false);
+  const authInitGuardRef = useRef(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -615,98 +665,167 @@ export function App() {
     });
   }, [oracleSearch, lang]);
 
-  // Keep production sessions unified on https://www.karmakura.com so browser auth storage is never split
+  // One-time session hydration with terminal resolution and zero automatic redirects/retries.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const host = window.location.hostname.toLowerCase();
-    if (host === 'karmakura.com' && !document.referrer.toLowerCase().startsWith('https://www.karmakura.com')) {
-      const target = `https://www.karmakura.com${window.location.pathname}${window.location.search}${window.location.hash}`;
-      window.location.replace(target);
-    }
-  }, []);
+    if (authInitGuardRef.current) return;
 
-  useEffect(() => {
     let active = true;
-    const unsubscribe = subscribeAuth(async (user) => {
-      if (!active) return;
-      setGoogleUser(user);
-      if (!user) {
-        setProfile((prev) =>
-          prev.signedIn ? { ...prev, signedIn: false, email: '', photoURL: '' } : prev
-        );
-        void startGoogleOneTapAutoSignIn();
-        return;
-      }
 
+    // Exclude login/auth callback or ?auth_error= pages from any auto-login logic;
+    // scrub stale localStorage BEFORE state updates and land cleanly in Guest Sanctuary.
+    if (typeof window !== 'undefined' && isAuthRouteOrErrorCallback()) {
+      authInitGuardRef.current = true;
+      clearStaleLocalAuthState();
+      cancelGoogleAutoSelect();
       try {
-        const bundle = await loadCloudUserProfileWithSync(user.uid);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('auth_error')) {
+          url.searchParams.delete('auth_error');
+          const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+          window.history.replaceState(window.history.state, '', cleanUrl || '/');
+        }
+      } catch {
+        // ignore URL cleanup errors
+      }
+      setGoogleUser(null);
+      setProfile((prev) =>
+        prev.signedIn || prev.email || prev.photoURL
+          ? { ...prev, signedIn: false, email: '', photoURL: '' }
+          : prev
+      );
+      setOnboardingComplete(true);
+      setIsAuthResolved(true);
+      return;
+    }
+
+    // Hard timeout guarantees terminal Guest resolution even if Auth SDK stalls offline.
+    const resolveTimer = window.setTimeout(() => {
+      if (active) {
+        authInitGuardRef.current = true;
+        setIsAuthResolved(true);
+      }
+    }, 4000);
+
+    let unsubscribe: (() => void) | null = null;
+    try {
+      unsubscribe = subscribeAuth(async (user) => {
         if (!active) return;
+        window.clearTimeout(resolveTimer);
+        authInitGuardRef.current = true;
 
-        const cloudProfile = bundle?.profile || null;
-        const cloudSync = bundle?.sync;
-
-        const base = profileRef.current;
-        const mergedProfile: UserProfile = {
-          ...base,
-          ...(cloudProfile || {}),
-          signedIn: true,
-          name: cloudProfile?.name || base.name || user.displayName || '',
-          email: user.email || base.email || '',
-          photoURL: user.photoURL || '',
-          region: cloudProfile?.region || base.region || detectRegionFromTimezone(),
-          voiceAutoRead: false,
-        };
-        setProfile(mergedProfile);
-        if ((mergedProfile.nickname || mergedProfile.name) && mergedProfile.dob) {
-          saveOnboardingState({
-            name: mergedProfile.nickname || mergedProfile.name,
-            dob: mergedProfile.dob,
-            gender: mergedProfile.gender,
-            completed: true,
-          });
-          setOnboardingComplete(true);
+        if (!user) {
+          // Clear stale local auth state BEFORE updating React state so no loop can re-read it.
+          clearStaleLocalAuthState();
+          cancelGoogleAutoSelect();
+          setGoogleUser(null);
+          setProfile((prev) =>
+            prev.signedIn || prev.email || prev.photoURL
+              ? { ...prev, signedIn: false, email: '', photoURL: '' }
+              : prev
+          );
+          setIsAuthResolved(true);
+          return;
         }
 
-        if (cloudSync) {
-          if (typeof cloudSync.wisdomStreakCount === 'number' || cloudSync.wisdomStreakLastDate) {
-            setCloudWisdomStreak({
-              count: cloudSync.wisdomStreakCount ?? 0,
-              lastDate: cloudSync.wisdomStreakLastDate ?? '',
+        setGoogleUser(user);
+
+        try {
+          const bundle = await loadCloudUserProfileWithSync(user.uid);
+          if (!active) return;
+
+          const cloudProfile = bundle?.profile || null;
+          const cloudSync = bundle?.sync;
+
+          const base = profileRef.current;
+          const autoName = deriveDisplayNameFromGoogleUser(user);
+          const mergedProfile: UserProfile = {
+            ...base,
+            ...(cloudProfile || {}),
+            signedIn: true,
+            name: cloudProfile?.name || base.name || autoName,
+            nickname: cloudProfile?.nickname || base.nickname || cloudProfile?.name || autoName,
+            email: user.email || base.email || '',
+            photoURL: user.photoURL || base.photoURL || '',
+            region: cloudProfile?.region || base.region || detectRegionFromTimezone(),
+            preferredLang: cloudProfile?.preferredLang || base.preferredLang || lang,
+            voiceAutoRead: false,
+          };
+          setProfile(mergedProfile);
+          if ((mergedProfile.nickname || mergedProfile.name) && mergedProfile.dob) {
+            saveOnboardingState({
+              name: mergedProfile.nickname || mergedProfile.name,
+              dob: mergedProfile.dob,
+              gender: mergedProfile.gender,
+              completed: true,
+            });
+            setOnboardingComplete(true);
+          }
+
+          if (cloudSync) {
+            if (typeof cloudSync.wisdomStreakCount === 'number' || cloudSync.wisdomStreakLastDate) {
+              setCloudWisdomStreak({
+                count: cloudSync.wisdomStreakCount ?? 0,
+                lastDate: cloudSync.wisdomStreakLastDate ?? '',
+              });
+            }
+            if (cloudSync.wisdomBookmarks && cloudSync.wisdomBookmarks.length > 0) {
+              setCloudWisdomBookmarks(cloudSync.wisdomBookmarks);
+            }
+            if (cloudSync.archetypeCode && cloudSync.archetypeLeftPcts) {
+              hydrateArchetypeFromCloud(
+                cloudSync.archetypeCode,
+                cloudSync.archetypeMode,
+                cloudSync.archetypeCompletedAt,
+                cloudSync.archetypeLeftPcts
+              );
+            }
+          }
+
+          if (!cloudProfile) {
+            await syncCloudUserProfile(user.uid, mergedProfile).catch((createErr) => {
+              console.warn('Initial cloud profile creation skipped:', createErr);
             });
           }
-          if (cloudSync.wisdomBookmarks && cloudSync.wisdomBookmarks.length > 0) {
-            setCloudWisdomBookmarks(cloudSync.wisdomBookmarks);
+
+          const [readingsResult, logsResult] = await Promise.allSettled([
+            loadCloudReadings(user.uid),
+            loadCloudEmpowermentLogs(user.uid),
+          ]);
+          if (!active) return;
+
+          if (readingsResult.status === 'fulfilled' && readingsResult.value.length > 0) {
+            setHistory(readingsResult.value);
           }
-          if (cloudSync.archetypeCode && cloudSync.archetypeLeftPcts) {
-            hydrateArchetypeFromCloud(
-              cloudSync.archetypeCode,
-              cloudSync.archetypeMode,
-              cloudSync.archetypeCompletedAt,
-              cloudSync.archetypeLeftPcts
-            );
+          if (logsResult.status === 'fulfilled' && logsResult.value.length > 0) {
+            setEmpowermentLogs(logsResult.value);
+          }
+        } catch (err) {
+          console.warn('Cloud sanctuary sync fallback:', err);
+          const errMsg = err instanceof Error ? err.message : String(err);
+          // Only drop auth state on genuine token invalidation, never on transient Firestore hiccups
+          if (errMsg.includes('unauthenticated')) {
+            clearStaleLocalAuthState();
+            setGoogleUser(null);
+            setProfile((prev) => ({ ...prev, signedIn: false, email: '', photoURL: '' }));
+          }
+        } finally {
+          if (active) {
+            setIsAuthResolved(true);
           }
         }
-
-        if (!cloudProfile) {
-          await syncCloudUserProfile(user.uid, mergedProfile);
-        }
-
-        const [cloudReadings, cloudLogs] = await Promise.all([
-          loadCloudReadings(user.uid),
-          loadCloudEmpowermentLogs(user.uid),
-        ]);
-        if (!active) return;
-
-        if (cloudReadings.length > 0) setHistory(cloudReadings);
-        if (cloudLogs.length > 0) setEmpowermentLogs(cloudLogs);
-      } catch (err) {
-        console.error('Failed to sync cloud sanctuary data:', err);
-      }
-    });
+      });
+    } catch (err) {
+      console.error('Auth initialization failed; falling back to Guest Sanctuary:', err);
+      authInitGuardRef.current = true;
+      clearStaleLocalAuthState();
+      setGoogleUser(null);
+      setIsAuthResolved(true);
+    }
 
     return () => {
       active = false;
-      unsubscribe();
+      window.clearTimeout(resolveTimer);
+      unsubscribe?.();
     };
   }, []);
 
@@ -863,31 +982,43 @@ export function App() {
     }
   };
 
+  // Opportunistic one-time Google One Tap auto-login on first-time landing (strictly guarded against loops & errors)
+  useEffect(() => {
+    if (!isAuthResolved || onboardingComplete || googleUser) return;
+    if (isAuthRouteOrErrorCallback()) return;
+    void startGoogleOneTapAutoSignIn();
+  }, [isAuthResolved, onboardingComplete, googleUser]);
+
   const handleCompleteOnboarding = useCallback(
     (payload: { name: string; dob: string; gender: UserProfile['gender'] }) => {
       stopSpeaking();
+      const cleanedName = payload.name.trim();
+      const cleanedDob = payload.dob.trim();
       saveOnboardingState({
-        name: payload.name,
-        dob: payload.dob,
+        name: cleanedName,
+        dob: cleanedDob,
         gender: payload.gender || 'unspecified',
         completed: true,
       });
       markWelcomeVideoSeen();
-      persistProfileUpdate((prev) => ({
-        ...prev,
-        signedIn: prev.signedIn && Boolean(prev.email),
-        name: prev.signedIn && prev.email ? payload.name : prev.name,
-        nickname: prev.signedIn && prev.email ? payload.name : prev.nickname,
-        dob: payload.dob,
-        gender: payload.gender || prev.gender || 'unspecified',
-        preferredLang: lang,
-        voiceAutoRead: false,
-      }));
+      persistProfileUpdate((prev) => {
+        const isSigned = Boolean(googleUser || (prev.signedIn && prev.email));
+        return {
+          ...prev,
+          signedIn: isSigned,
+          name: cleanedName || prev.name,
+          nickname: cleanedName || prev.nickname,
+          dob: cleanedDob || prev.dob,
+          gender: payload.gender || prev.gender || 'unspecified',
+          preferredLang: lang,
+          voiceAutoRead: false,
+        };
+      });
       setShowFirstVisit(false);
       setWelcomeVideoOpen(false);
       setOnboardingComplete(true);
     },
-    [lang, persistProfileUpdate]
+    [googleUser, lang, persistProfileUpdate]
   );
 
   const handleResetOnboarding = useCallback(() => {
@@ -955,24 +1086,50 @@ export function App() {
     setAuthError(null);
     try {
       const user = await signInWithGooglePopup();
+      const existingBundle = await loadCloudUserProfileWithSync(user.uid).catch(() => null);
+      const cloudProfile = existingBundle?.profile || null;
+      const autoName = deriveDisplayNameFromGoogleUser(user);
+      const base = profileRef.current;
+
       const nextProfile: UserProfile = {
-        ...profileRef.current,
+        ...base,
+        ...(cloudProfile || {}),
         signedIn: true,
-        name: profileRef.current.name || user.displayName || '',
-        email: user.email || '',
-        photoURL: user.photoURL || '',
-        region: profileRef.current.region || detectRegionFromTimezone(),
-        preferredLang: lang,
+        name: cloudProfile?.name || base.name || autoName,
+        nickname: cloudProfile?.nickname || base.nickname || cloudProfile?.name || autoName,
+        email: user.email || base.email || '',
+        photoURL: user.photoURL || base.photoURL || '',
+        dob: cloudProfile?.dob || base.dob || '',
+        gender: cloudProfile?.gender || base.gender || 'unspecified',
+        region: cloudProfile?.region || base.region || detectRegionFromTimezone(),
+        preferredLang: cloudProfile?.preferredLang || lang,
+        voiceAutoRead: false,
       };
       setProfile(nextProfile);
       if (user.photoURL) {
         updatePreferCustomAvatar(false);
       }
-      await syncCloudUserProfile(user.uid, nextProfile);
+
+      // Auto-create new user document or fill in missing fields without overwriting existing cloud data
+      if (!cloudProfile || (!cloudProfile.dob && nextProfile.dob) || (!cloudProfile.name && nextProfile.name)) {
+        await syncCloudUserProfile(user.uid, nextProfile).catch((syncErr) => {
+          console.warn('Cloud profile auto-create deferred:', syncErr);
+        });
+      }
+
       handleDismissFirstVisit();
       setJustLoggedIn(true);
       setProfileModalOpen(false);
-      navigatePortal('home');
+      if (nextProfile.dob) {
+        saveOnboardingState({
+          name: nextProfile.nickname || nextProfile.name,
+          dob: nextProfile.dob,
+          gender: nextProfile.gender,
+          completed: true,
+        });
+        setOnboardingComplete(true);
+        navigatePortal('home');
+      }
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/unauthorized-domain') {
@@ -1024,7 +1181,9 @@ export function App() {
     setAuthBusy(true);
     setAuthError(null);
     try {
+      clearStaleLocalAuthState();
       await signOutGoogle();
+      setGoogleUser(null);
       setJustLoggedIn(false);
       setProfile((prev) => ({
         ...prev,
@@ -1402,20 +1561,35 @@ export function App() {
     portal === 'tarot' ||
     portal === 'wisdom';
 
+  void isAuthResolved;
+
   if (!onboardingComplete) {
+    const onboardingAuthenticated = Boolean(googleUser || (profile.signedIn && profile.email));
     return (
       <StepOnboardingGate
         lang={lang}
         darkMode={darkMode}
-        initialName={profile.nickname || profile.name}
+        initialName={googleUser?.displayName || profile.nickname || profile.name}
         initialDob={profile.dob}
         initialGender={profile.gender}
         isGoogleAuth={Boolean(googleUser)}
+        isAuthenticated={onboardingAuthenticated}
+        authEmail={googleUser?.email || profile.email || ''}
+        authPhotoURL={googleUser?.photoURL || profile.photoURL || ''}
         authBusy={authBusy}
         authError={authError}
         onSelectLanguage={handleSelectLanguage}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onGoogleSignIn={handleGoogleSignIn}
+        onContinueAsGuest={() => {
+          saveOnboardingState({
+            name: profile.nickname || profile.name || '',
+            dob: profile.dob || '',
+            gender: profile.gender || 'unspecified',
+            completed: true,
+          });
+          setOnboardingComplete(true);
+        }}
         onComplete={handleCompleteOnboarding}
       />
     );
@@ -1489,7 +1663,7 @@ export function App() {
       <ThemeAtmosphereLayer slot="bottom-canvas" />
 
       {/* FLOATING LIQUID GLASS TOP ISLAND */}
-      <header className="relative overflow-visible shrink-0 z-40 h-14 w-full rounded-[24px] liquid-glass-island px-3.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="relative overflow-visible shrink-0 z-40 h-13 sm:h-14 w-full max-w-full rounded-[24px] liquid-glass-island px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <ThemeAtmosphereLayer slot="top-bar" />
         {/* Subtle dismissible Thai locale prompt when browser language is Thai */}
         {showThaiSuggest && lang !== 'th' && (
@@ -1519,7 +1693,7 @@ export function App() {
           </div>
         )}
         {/* LEFT: Mobile Nav Trigger + Karmakura Logo */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
@@ -1537,12 +1711,12 @@ export function App() {
                 navigatePortal('home');
               }
             }}
-            className="group liquid-press inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-full pr-1"
+            className="group liquid-press inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-full pr-1"
           >
             <span className="inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden ring-1 ring-white/25 shrink-0">
               <KarmakuraLogoMark className="w-7 h-7 shrink-0" />
             </span>
-            <span className="text-base sm:text-lg font-wordmark font-semibold neon-rainbow-text">
+            <span className="text-[15px] sm:text-lg font-wordmark font-semibold neon-rainbow-text truncate">
               Karmakura
             </span>
           </a>
@@ -1635,9 +1809,9 @@ export function App() {
           )}
         </div>
 
-        {/* RIGHT: Easy Mode, Guide Me, Language Pill, Avatar + Username Pill & Settings Gear */}
+        {/* RIGHT: Decluttered on mobile (Language + Avatar), Full Controls on Desktop */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Easy Mode Toggle Pill */}
+          {/* Easy Mode Toggle Pill (Desktop/Tablet only to keep mobile header uncluttered) */}
           <button
             type="button"
             aria-pressed={Boolean(profile.easyMode)}
@@ -1654,14 +1828,14 @@ export function App() {
               es: 'Alternar modo fácil',
               en: 'Toggle Simple view',
             })}
-            className={`liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
+            className={`hidden sm:inline-flex liquid-press items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
               profile.easyMode
                 ? 'bg-white/[0.16] border-white/25 text-white'
                 : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/80 hover:text-white'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
-            <span className="hidden sm:inline whitespace-nowrap">
+            <span className="whitespace-nowrap">
               {t(lang, {
                 th: 'โหมดง่าย',
                 ja: 'かんたん',
@@ -1675,7 +1849,7 @@ export function App() {
             </span>
           </button>
 
-          {/* Subtle How It Works Help Button */}
+          {/* Subtle How It Works Help Button (Tablet/Desktop only; available in Menu on mobile) */}
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
@@ -1689,10 +1863,10 @@ export function App() {
               es: 'Abrir guía',
               en: 'How it works',
             })}
-            className="liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
+            className="hidden md:inline-flex liquid-press items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
           >
             <HelpCircle className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
-            <span className="hidden md:inline whitespace-nowrap">
+            <span className="whitespace-nowrap">
               {t(lang, {
                 th: 'แนะนำ',
                 ja: '案内',
@@ -1713,7 +1887,7 @@ export function App() {
               onClick={() => setLangMenuOpen((v) => !v)}
               aria-label="Switch language"
               aria-expanded={langMenuOpen}
-              className="liquid-press inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
+              className="liquid-press inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
             >
               <Globe className="w-3.5 h-3.5 text-[#F3DFB6]" />
               <span className="uppercase hidden sm:inline">{activeLanguageInfo.code}</span>
@@ -1745,7 +1919,7 @@ export function App() {
             )}
           </div>
 
-          {/* Sleek Liquid Glass Avatar + Logged-In Username Pill */}
+          {/* Sleek Liquid Glass Avatar (compact circle on mobile, avatar + name pill on desktop) */}
           <button
             type="button"
             onClick={() => {
@@ -1763,7 +1937,7 @@ export function App() {
               en: 'Switch profile avatar',
             })}
             title={headerDisplayName}
-            className="liquid-press inline-flex items-center gap-2 h-9 pl-1 pr-2.5 sm:pr-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
+            className="liquid-press inline-flex items-center justify-center sm:gap-2 w-9 h-9 sm:w-auto sm:pl-1 sm:pr-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
           >
             <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden shrink-0 ring-1 ring-white/30">
               {effectiveGooglePhoto && !preferCustomAvatar && !headerAvatarImgFailed ? (
@@ -1782,7 +1956,7 @@ export function App() {
                 />
               )}
             </span>
-            <span className="max-w-[82px] sm:max-w-[140px] truncate text-xs font-semibold text-white">
+            <span className="hidden sm:inline max-w-[140px] truncate text-xs font-semibold text-white">
               {headerDisplayName}
             </span>
           </button>
@@ -1813,7 +1987,7 @@ export function App() {
               es: 'Ajustes',
               en: 'Settings',
             })}
-            className="group liquid-press inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/75 hover:text-white shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
+            className="hidden sm:inline-flex group liquid-press items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/75 hover:text-white shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
           >
             <Settings className="w-[18px] h-[18px] transition-transform duration-300 group-hover:rotate-45" />
           </button>
@@ -1845,7 +2019,7 @@ export function App() {
         {/* CENTER STAGE: Floating Rounded Liquid Glass Island */}
         <main
           ref={centerScrollRef}
-          className="relative z-10 flex-1 min-w-0 h-full rounded-[28px] liquid-glass-island overflow-y-auto overscroll-contain chamber-scrollbar"
+          className="relative z-10 flex-1 min-w-0 h-full rounded-[24px] sm:rounded-[28px] liquid-glass-island overflow-y-auto overflow-x-hidden overscroll-contain chamber-scrollbar"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -1854,7 +2028,7 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[1520px] mx-auto px-5 sm:px-6 lg:px-8 py-6 pb-20 sm:pb-24 min-w-0"
+              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-16 sm:pb-20 min-w-0"
             >
               {/* Refined Inner Sanctuary Room Header (chambers with banners render their own integrated header) */}
               {portal !== 'home' && !hasMergedBanner && (
@@ -2308,15 +2482,17 @@ export function App() {
         </Suspense>
       )}
 
-      {/* Behavior-Driven Articulated Spirit Animal (Safe Bottom Rails) + Songbird (Top Tab Percher) */}
+      {/* Behavior-Driven Articulated Spirit Animal & Songbird (Desktop/Tablet only so mobile buttons stay completely unobstructed) */}
       {!customUploadedRecord && (
-        <LivingSanctuaryAnimals
-          lang={lang}
-          activePortal={portal}
-          animalKind={activeLivingAnimal}
-          birdKind={birdKind}
-          reducedMotion={reducedMotionOverride}
-        />
+        <div className="hidden md:block">
+          <LivingSanctuaryAnimals
+            lang={lang}
+            activePortal={portal}
+            animalKind={activeLivingAnimal}
+            birdKind={birdKind}
+            reducedMotion={reducedMotionOverride}
+          />
+        </div>
       )}
 
       {/* Optional Lazy-Loaded Custom Admin-Uploaded 3D .GLB Companion */}
