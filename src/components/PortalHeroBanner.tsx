@@ -155,7 +155,7 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   return (
     <div
       dir={autoDir}
-      className="relative overflow-visible rounded-[28px] liquid-glass border border-[#C9A25E]/22 min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
+      className="relative mb-4 overflow-hidden rounded-[28px] liquid-glass border border-[#C9A25E]/22 min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
     >
       {/* Clipped contextual Renaissance Codex backdrop & drafting arcs */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0 bg-gradient-to-br from-[#1A1512] via-[#15110E] to-[#110E0B]">

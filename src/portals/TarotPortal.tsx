@@ -18,6 +18,7 @@ import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { renderTarotShareCard } from '../lib/tarotCardCanvas';
 import tarotBannerDarkImg from '../assets/images/tarot-reading-sanctuary-banner.jpg';
@@ -104,7 +105,39 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
   const [shuffleNonce, setShuffleNonce] = useState(0);
   const [dealNonce, setDealNonce] = useState(0);
   const [setupOverrideOpen, setSetupOverrideOpen] = useState(false);
+  const [tarotPrompt, setTarotPrompt] = useState('');
   const touchStartX = useRef<number | null>(null);
+
+  const tarotPresets = useMemo<ChamberPromptPreset[]>(
+    () =>
+      TOPICS.map((item) => ({
+        id: item.id,
+        label: item.label[lang],
+        dotHex:
+          item.id === 'love'
+            ? '#E39BB9'
+            : item.id === 'career'
+              ? '#8BB4E8'
+              : item.id === 'wealth'
+                ? '#D4AF6A'
+                : '#C9A25E',
+      })),
+    [lang]
+  );
+
+  const inferTarotTopicFromText = (raw: string): (typeof TOPICS)[number]['id'] => {
+    const q = raw.toLowerCase();
+    if (/(love|heart|partner|crush|relationship|รัก|恋|사랑|愛|感|tình|प्रेम|amor)/i.test(q)) {
+      return 'love';
+    }
+    if (/(work|job|career|boss|craft|project|งาน|仕事|일|事業|việc|करियर|trabajo)/i.test(q)) {
+      return 'career';
+    }
+    if (/(money|wealth|finance|debt|rich|เงิน|金|재물|財|tiền|धन|dinero)/i.test(q)) {
+      return 'wealth';
+    }
+    return 'general';
+  };
 
   const isComplete = drawn.length === spreadSize;
   const activeDrawn = drawn[activeCardIdx] || drawn[0];
@@ -418,168 +451,179 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
         </button>
       }
       setupContent={
-        <div className="space-y-4">
+        <div>
           <PortalHeroBanner
             portal="tarot"
             lang={lang}
             profile={profile}
             imageSrc={tarotBannerDarkImg}
           />
-          {/* Control Bar: Spread + Topic + Instant Draw */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-stone-200 dark:border-stone-800">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center p-1 rounded-lg bg-[#EBE6DF] dark:bg-[#1E1C1A]" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={spreadSize === 1}
-              onClick={() => reshuffle(1)}
-              className={`px-4 py-2.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 min-h-[44px] ${
-                spreadSize === 1
-                  ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {t(lang, {
-                th: 'เปิด 1 ใบ (ด่วน)',
-                ja: '1枚引き（クイック）',
-                ko: '1장 원카드',
-                zh: '單張快速占卜',
-                vi: 'Rút 1 Lá (Nhanh)',
-                hi: '1-कार्ड त्वरित',
-                es: '1 Carta Rápida',
-                en: '1-Card Quick',
+          <div className="space-y-3 pb-4 border-b border-white/[0.08]">
+            <ChamberPromptBar
+              lang={lang}
+              heading={t(lang, {
+                th: 'วันนี้คุณอยากเปิดไพ่ถามเรื่องใด?',
+                ja: '今日のタロットで何を知りたいですか？',
+                ko: '오늘 타로에게 어떤 질문을 묻고 싶나요?',
+                zh: '今天想請塔羅為哪件事指引方向？',
+                vi: 'Hôm nay bạn muốn trải bài Tarot về điều gì?',
+                hi: 'आज आप टैरो से किस विषय पर मार्गदर्शन चाहते हैं?',
+                es: '¿Sobre qué tema deseas consultar el Tarot hoy?',
+                en: 'What question brings you to the Tarot today?',
               })}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={spreadSize === 3}
-              onClick={() => reshuffle(3)}
-              className={`px-4 py-2.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 min-h-[44px] ${
-                spreadSize === 3
-                  ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {t(lang, {
-                th: 'เปิด 3 ใบ (อดีต·ปัจจุบัน·อนาคต)',
-                ja: '3枚引き（過去・現在・未来）',
-                ko: '3장 (과거·현재·미래)',
-                zh: '三張牌陣（過去・現在・未來）',
-                vi: 'Trải 3 Lá (Quá Khứ · Hiện Tại · Tương Lai)',
-                hi: '3-कार्ड पठन (अतीत·वर्तमान·भविष्य)',
-                es: 'Tirada de 3 Cartas',
-                en: '3-Card Spread',
-              })}
-            </button>
-          </div>
+              presets={tarotPresets}
+              activePresetId={topic}
+              value={tarotPrompt}
+              onValueChange={setTarotPrompt}
+              onSelectPreset={(preset) => {
+                setTopic(preset.id as (typeof TOPICS)[number]['id']);
+              }}
+              onSubmitText={(text) => {
+                setTarotPrompt(text);
+                setTopic(inferTarotTopicFromText(text));
+                quickAutoDraw();
+              }}
+            />
 
-          {/* Compact 3-Option Deck Switcher right beside Spread Controls */}
-          <div
-            className="inline-flex items-center p-1 rounded-lg bg-[#EBE6DF] dark:bg-[#1E1C1A]"
-            role="radiogroup"
-            aria-label={t(lang, {
-              th: 'เลือกสไตล์สำรับไพ่ทาโรต์',
-              ja: 'タロットデッキスタイル',
-              ko: '타로 덱 스타일',
-              zh: '塔羅牌組風格',
-              vi: 'Phong cách bộ bài Tarot',
-              hi: 'टैरो डेक शैली',
-              es: 'Estilo de mazo de Tarot',
-              en: 'Tarot Deck Style',
-            })}
-          >
-            {TAROT_DECK_ORDER.map((deckId) => {
-              const active = deckTheme === deckId;
-              const DeckIcon =
-                deckId === 'cute' ? Sparkles : deckId === 'gothic' ? Skull : BookOpen;
-              return (
-                <button
-                  key={deckId}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => handleSelectDeckTheme(deckId)}
-                  title={TAROT_DECK_THEMES[deckId].artDirectionSummary}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 min-h-[44px] ${
-                    active
-                      ? deckId === 'gothic'
-                        ? 'bg-[#17111C] text-[#F2E6D8] border border-[#962D40]/60 shadow-xs'
-                        : deckId === 'cute'
-                          ? 'bg-[#FFF5F9] text-[#5B3B62] border border-[#E7B5CA] shadow-xs'
-                          : 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-                  }`}
-                >
-                  <DeckIcon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      active && deckId === 'gothic'
-                        ? 'text-[#D65A6D]'
-                        : active && deckId === 'cute'
-                          ? 'text-[#D97EA3]'
-                          : ''
+            {/* Control Bar: Spread + Deck + Instant Draw */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10]" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={spreadSize === 1}
+                    onClick={() => reshuffle(1)}
+                    className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                      spreadSize === 1
+                        ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
+                        : 'text-[#B8A99A] hover:text-[#F3ECE0]'
                     }`}
-                  />
-                  <span>{TAROT_DECK_THEMES[deckId].label[lang]}</span>
-                </button>
-              );
-            })}
-          </div>
+                  >
+                    {t(lang, {
+                      th: 'เปิด 1 ใบ (ด่วน)',
+                      ja: '1枚引き（クイック）',
+                      ko: '1장 원카드',
+                      zh: '單張快速占卜',
+                      vi: 'Rút 1 Lá (Nhanh)',
+                      hi: '1-कार्ड त्वरित',
+                      es: '1 Carta Rápida',
+                      en: '1-Card Quick',
+                    })}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={spreadSize === 3}
+                    onClick={() => reshuffle(3)}
+                    className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                      spreadSize === 3
+                        ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
+                        : 'text-[#B8A99A] hover:text-[#F3ECE0]'
+                    }`}
+                  >
+                    {t(lang, {
+                      th: 'เปิด 3 ใบ (อดีต·ปัจจุบัน·อนาคต)',
+                      ja: '3枚引き（過去・現在・未来）',
+                      ko: '3장 (과거·현재·미래)',
+                      zh: '三張牌陣（過去・現在・未來）',
+                      vi: 'Trải 3 Lá (Quá Khứ · Hiện Tại · Tương Lai)',
+                      hi: '3-कार्ड पठन (अतीत·वर्तमान·भविष्य)',
+                      es: 'Tirada de 3 Cartas',
+                      en: '3-Card Spread',
+                    })}
+                  </button>
+                </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {TOPICS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTopic(item.id)}
-                className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 min-h-[44px] ${
-                  topic === item.id
-                    ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#C6A052] dark:bg-[#C6A052] dark:text-[#121110]'
-                    : 'border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-                }`}
-              >
-                {item.label[lang]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={quickAutoDraw}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-[#1E3A8A] text-white hover:bg-[#172E6E] dark:bg-[#C6A052] dark:text-[#121110] dark:hover:bg-[#D4B46A] transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
-          >
-            <Shuffle className="w-4 h-4" />
-            <span>
-              {isComplete
-                ? copy.reset
-                : t(lang, {
-                    th: 'เลือกไพ่อัตโนมัติ',
-                    ja: '直感で引く',
-                    ko: '자동으로 뽑기',
-                    zh: '直覺抽牌',
-                    vi: 'Rút Bài Tự Động',
-                    hi: 'कार्ड चुनें',
-                    es: 'Sacar Carta',
-                    en: 'Draw Card',
+                {/* Compact 3-Option Deck Switcher right beside Spread Controls */}
+                <div
+                  className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10]"
+                  role="radiogroup"
+                  aria-label={t(lang, {
+                    th: 'เลือกสไตล์สำรับไพ่ทาโรต์',
+                    ja: 'タロットデッキスタイル',
+                    ko: '타로 덱 스타일',
+                    zh: '塔羅牌組風格',
+                    vi: 'Phong cách bộ bài Tarot',
+                    hi: 'टैरो डेक शैली',
+                    es: 'Estilo de mazo de Tarot',
+                    en: 'Tarot Deck Style',
                   })}
-            </span>
-          </button>
-          {drawn.length > 0 && (
-            <button
-              type="button"
-              onClick={() => reshuffle()}
-              aria-label={copy.reset}
-              className="inline-flex items-center justify-center p-2.5 rounded-lg border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors min-h-[44px] min-w-[44px]"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          )}
+                >
+                  {TAROT_DECK_ORDER.map((deckId) => {
+                    const active = deckTheme === deckId;
+                    const DeckIcon =
+                      deckId === 'cute' ? Sparkles : deckId === 'gothic' ? Skull : BookOpen;
+                    return (
+                      <button
+                        key={deckId}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => handleSelectDeckTheme(deckId)}
+                        title={TAROT_DECK_THEMES[deckId].artDirectionSummary}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                          active
+                            ? deckId === 'gothic'
+                              ? 'bg-[#26151D] text-[#F2E6D8] border border-[#962D40]/60'
+                              : deckId === 'cute'
+                                ? 'bg-[#2A1D2B] text-[#F5D6E4] border border-[#E7B5CA]/45'
+                                : 'bg-[#C9A25E]/20 text-[#F3DFB6] border border-[#C9A25E]/40'
+                            : 'text-[#B8A99A] hover:text-[#F3ECE0]'
+                        }`}
+                      >
+                        <DeckIcon
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            active && deckId === 'gothic'
+                              ? 'text-[#D65A6D]'
+                              : active && deckId === 'cute'
+                                ? 'text-[#E59AB8]'
+                                : ''
+                          }`}
+                        />
+                        <span>{TAROT_DECK_THEMES[deckId].label[lang]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={quickAutoDraw}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] transition-colors whitespace-nowrap shrink-0 min-h-[42px]"
+                >
+                  <Shuffle className="w-4 h-4" />
+                  <span>
+                    {isComplete
+                      ? copy.reset
+                      : t(lang, {
+                          th: 'เลือกไพ่อัตโนมัติ',
+                          ja: '直感で引く',
+                          ko: '자동으로 뽑기',
+                          zh: '直覺抽牌',
+                          vi: 'Rút Bài Tự Động',
+                          hi: 'कार्ड चुनें',
+                          es: 'Sacar Carta',
+                          en: 'Draw Card',
+                        })}
+                  </span>
+                </button>
+                {drawn.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => reshuffle()}
+                    aria-label={copy.reset}
+                    className="inline-flex items-center justify-center p-2.5 rounded-xl border border-white/[0.12] bg-[#16120F]/85 text-[#EAE1D5] hover:border-[#C9A25E]/50 transition-colors min-h-[42px] min-w-[42px]"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-      </div>
       }
       stageContent={
         isStageFocused && activeDrawn ? (

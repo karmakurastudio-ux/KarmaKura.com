@@ -1818,7 +1818,7 @@ export function App() {
   return (
     <div
       style={{ '--chamber-accent': activeAtmosphere.accentHex } as React.CSSProperties}
-      className="relative h-screen h-[100dvh] w-screen overflow-hidden flex flex-col gap-2.5 sm:gap-3 p-2 sm:p-3 gothic-velvet-canvas text-[#F7F4F8] transition-colors duration-300"
+      className="relative h-[100dvh] max-h-[100dvh] w-full overflow-hidden flex flex-col gap-2.5 sm:gap-3 p-2 sm:p-3 gothic-velvet-canvas text-[#F7F4F8] transition-colors duration-300"
       onTouchStart={(e) => {
         const targetEl = e.target as HTMLElement | null;
         if (
@@ -1885,7 +1885,7 @@ export function App() {
           </div>
         )}
         {/* LEFT: Mobile Nav Trigger + Karmakura Logo */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
@@ -1903,12 +1903,12 @@ export function App() {
                 navigatePortal('home');
               }
             }}
-            className="group liquid-press inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-full pr-1"
+            className="group liquid-press inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#C9A25E] rounded-full pr-1"
           >
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden ring-1 ring-white/25 shrink-0">
-              <KarmakuraLogoMark className="w-7 h-7 shrink-0" />
+            <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0 aspect-square shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+              <KarmakuraLogoMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 aspect-square" />
             </span>
-            <span className="text-[15px] sm:text-lg font-wordmark font-semibold neon-rainbow-text truncate">
+            <span className="text-[15px] sm:text-[17px] font-wordmark font-semibold tracking-[0.06em] uppercase neon-rainbow-text shrink-0">
               Karmakura
             </span>
           </a>
@@ -2199,7 +2199,7 @@ export function App() {
       )}
 
       {/* FLOATING GLASS ISLAND WORKSPACE ROW: Left Rail · Center Stage · Right Companion (Zero hard dividing lines) */}
-      <div className="relative flex-1 min-h-0 flex gap-3 overflow-visible">
+      <div className="relative flex-1 min-h-0 flex gap-3 overflow-hidden">
         <TempleLeftSidebar
           lang={lang}
           activePortal={portal}
@@ -2211,7 +2211,7 @@ export function App() {
         {/* CENTER STAGE: Floating Rounded Liquid Glass Island */}
         <main
           ref={centerScrollRef}
-          className="relative z-10 flex-1 min-w-0 h-full rounded-[24px] sm:rounded-[28px] liquid-glass-island overflow-y-auto overflow-x-hidden overscroll-contain chamber-scrollbar"
+          className="relative z-10 flex-1 min-w-0 min-h-0 h-full rounded-[24px] sm:rounded-[28px] liquid-glass-island overflow-y-auto overflow-x-hidden overscroll-contain chamber-scrollbar"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -2220,7 +2220,7 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-16 sm:pb-20 min-w-0"
+              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 sm:pb-28 min-w-0"
             >
               {/* Refined Inner Sanctuary Room Header (chambers with banners render their own integrated header) */}
               {portal !== 'home' && !hasMergedBanner && (

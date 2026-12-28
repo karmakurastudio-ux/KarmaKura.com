@@ -9,6 +9,7 @@ import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { renderLotteryTicketCard } from '../lib/lotteryCardCanvas';
@@ -552,9 +553,19 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
   const [isStageFocused, setIsStageFocused] = useState(false);
   const [revealNonce, setRevealNonce] = useState(0);
   const [ticketShareUrl, setTicketShareUrl] = useState<string | null>(null);
+  const [lotteryPrompt, setLotteryPrompt] = useState('');
   const prevLangRef = useRef<Language>(lang);
 
-  const suggestedRegion = useMemo(() => defaultRegionForLang(lang), [lang]);
+  const marketPresets = useMemo<ChamberPromptPreset[]>(
+    () =>
+      REGION_ORDER.map((r) => ({
+        id: r,
+        label: `${REGION_META[r].emblem} ${REGION_META[r].label[lang]}`,
+        hint: REGION_META[r].formatNote[lang],
+        dotHex: '#C9A25E',
+      })),
+    [lang]
+  );
 
   // Language and lottery market are independent:
   // Only soft-default to the closest matching market when the user has NOT manually picked one.
@@ -776,34 +787,52 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
         </div>
       }
       setupContent={
-        <div className="space-y-4">
+        <div>
           <PortalHeroBanner
             portal="lottery"
             lang={lang}
             profile={profile}
             imageSrc={lotteryBannerDarkImg}
           />
-          {/* Quiet Market Chips & Harmonic Seed Controls */}
-          <div className="space-y-3 pb-3 border-b border-black/8 dark:border-white/8">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {REGION_ORDER.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={region === r}
-                  onClick={() => handleSelectRegion(r)}
-                  className={`inline-flex items-center gap-1.5 px-3 h-9 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
-                    region === r
-                      ? 'border-[#D4AF6A]/65 bg-[#181A22] text-[#FAF6EE] dark:bg-[#D4AF6A] dark:text-[#0E111D]'
-                      : 'border-black/8 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] text-[#4E5366] dark:text-[#B5AEA1] hover:border-[#D4AF6A]/45'
-                  }`}
-                >
-                  <span aria-hidden="true" className="opacity-75 text-[11px]">{REGION_META[r].emblem}</span>
-                  <span>{REGION_META[r].label[lang]}</span>
-                </button>
-              ))}
-            </div>
+          <div className="space-y-3 pb-4 border-b border-white/[0.08]">
+            <ChamberPromptBar
+              lang={lang}
+              heading={t(lang, {
+                th: 'เลือกตลาดเลขมงคลหรือพิมพ์เลขนำโชคในใจ',
+                ja: '市場を選ぶか、気になる数字を入力してください',
+                ko: '원하는 추첨 시장을 고르거나 행운 숫자를 적어보세요',
+                zh: '選擇彩券市場或輸入你心中的幸運關鍵詞',
+                vi: 'Chọn kỳ quay hoặc nhập con số bạn đang nghĩ đến',
+                hi: 'लॉटरी बाज़ार चुनें या अपने मन के अंक लिखें',
+                es: 'Elige un sorteo o escribe tu intención numérica',
+                en: 'Which draw market or lucky seed calls to you?',
+              })}
+              presets={marketPresets}
+              activePresetId={region}
+              value={lotteryPrompt}
+              onValueChange={setLotteryPrompt}
+              disabled={isRolling}
+              onSelectPreset={(preset) => {
+                handleSelectRegion(preset.id as LotteryRegion);
+              }}
+              onSubmitText={(text) => {
+                setLotteryPrompt(text);
+                const q = text.toLowerCase();
+                const matchedMarket = REGION_ORDER.find(
+                  (r) =>
+                    REGION_META[r].label[lang].toLowerCase().includes(q) ||
+                    REGION_META[r].label.en.toLowerCase().includes(q) ||
+                    REGION_META[r].spokenName[lang].toLowerCase().includes(q)
+                );
+                if (matchedMarket) {
+                  handleSelectRegion(matchedMarket);
+                } else {
+                  rollNumbers(region, useDob, useDreamSeed);
+                }
+              }}
+            />
 
+            {/* Harmonic Seed Toggles & Primary Draw Action */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {profile.dob && (
@@ -814,10 +843,10 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
                       setUseDob(next);
                       rollNumbers(region, next, useDreamSeed);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 h-9 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
                       useDob
-                        ? 'border-[#D4AF6A]/55 bg-[#D4AF6A]/16 text-[#7A5413] dark:text-[#F5DFA9]'
-                        : 'border-black/8 dark:border-white/10 text-[#64687B] dark:text-[#8E94A8]'
+                        ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5DFA9]'
+                        : 'border-white/[0.10] bg-[#16120F]/80 text-[#A39D90]'
                     }`}
                   >
                     <Calendar className="w-3.5 h-3.5" />
@@ -833,10 +862,10 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
                       setUseDreamSeed(next);
                       rollNumbers(region, useDob, next);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 h-9 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap ${
                       useDreamSeed
-                        ? 'border-[#D4AF6A]/55 bg-[#D4AF6A]/16 text-[#7A5413] dark:text-[#F5DFA9]'
-                        : 'border-black/8 dark:border-white/10 text-[#64687B] dark:text-[#8E94A8]'
+                        ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5DFA9]'
+                        : 'border-white/[0.10] bg-[#16120F]/80 text-[#A39D90]'
                     }`}
                   >
                     <Moon className="w-3.5 h-3.5" />
@@ -848,9 +877,9 @@ export const LotteryPortal: React.FC<LotteryPortalProps> = ({
               <button
                 type="button"
                 onClick={() => rollNumbers()}
-                className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 h-10 text-xs font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] transition-colors whitespace-nowrap shrink-0"
               >
-                <Dices className="w-3.5 h-3.5" />
+                <Dices className="w-4 h-4" />
                 <span>
                   {t(lang, {
                     th: 'สุ่มเลข',

@@ -21,6 +21,7 @@ import { MysticTerm } from '../components/MysticTerm';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { renderMeridianShareCard } from '../lib/meridianCardCanvas';
 import type { JourneyMeridianData } from '../lib/journeyEngine';
 import meridianBannerImg from '../assets/images/meridian-observatory-celestial-banner.jpg';
@@ -301,8 +302,98 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
         variant="meridian"
       />
 
+      {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+      <ChamberPromptBar
+        lang={lang}
+        heading={t(lang, {
+          th: 'ปรับเทียบชั่วโมงเกิดหรือวันเกิดของคุณ',
+          ja: '出生時刻や生年月日を合わせる',
+          ko: '출생 시각이나 생년월일을 맞춰보세요',
+          zh: '校準你的出生時辰或生辰日期',
+          vi: 'Hiệu chỉnh giờ sinh hoặc ngày sinh của bạn',
+          hi: 'अपना जन्म समय या जन्मतिथि समायोजित करें',
+          es: 'Calibra tu hora o fecha de nacimiento',
+          en: 'Calibrate your mortal clock & birth hour',
+        })}
+        headingIcon={<Clock className="w-4 h-4 text-[#C9A25E]" />}
+        presets={[
+          {
+            id: '06:00',
+            label: t(lang, { th: 'รุ่งอรุณ · 06:00', ja: '夜明け · 06:00', ko: '새벽 · 06:00', zh: '黎明 · 06:00', vi: 'Bình minh · 06:00', hi: 'भोर · 06:00', es: 'Alba · 06:00', en: 'Dawn Anchor · 06:00' }),
+            hint: '06:00',
+            dotHex: '#E0B46B',
+          },
+          {
+            id: '12:00',
+            label: t(lang, { th: 'เที่ยงวัน · 12:00', ja: '正午 · 12:00', ko: '정오 · 12:00', zh: '正午 · 12:00', vi: 'Chính ngọ · 12:00', hi: 'दोपहर · 12:00', es: 'Cenit · 12:00', en: 'Solar Zenith · 12:00' }),
+            hint: '12:00',
+            dotHex: '#F3DFB6',
+          },
+          {
+            id: '18:00',
+            label: t(lang, { th: 'พลบค่ำ · 18:00', ja: '黄昏 · 18:00', ko: '황혼 · 18:00', zh: '黃昏 · 18:00', vi: 'Hoàng hôn · 18:00', hi: 'संध्या · 18:00', es: 'Ocaso · 18:00', en: 'Quiet Dusk · 18:00' }),
+            hint: '18:00',
+            dotHex: '#C83E4D',
+          },
+          {
+            id: '00:00',
+            label: t(lang, { th: 'เที่ยงคืน · 00:00', ja: '真夜中 · 00:00', ko: '자정 · 00:00', zh: '子夜 · 00:00', vi: 'Nửa đêm · 00:00', hi: 'मध्यरात्रि · 00:00', es: 'Medianoche · 00:00', en: 'Midnight Watch · 00:00' }),
+            hint: '00:00',
+            dotHex: '#8FA9D4',
+          },
+          {
+            id: 'override',
+            label: t(lang, { th: 'กำหนดวันและเวลาเกิดเอง', ja: '日付・時刻を手動入力', ko: '생일 · 시각 직접 입력', zh: '手動輸入日期與時辰', vi: 'Nhập ngày & giờ thủ công', hi: 'तिथि व समय स्वयं दर्ज करें', es: 'Ajustar fecha y hora manualmente', en: 'Custom Date / Birth Hour Override' }),
+            dotHex: '#C9A25E',
+          },
+        ] as ChamberPromptPreset[]}
+        activePresetId={overrideOpen ? 'override' : activeBirthTime || undefined}
+        onSelectPreset={(preset) => {
+          if (preset.id === 'override') {
+            setOverrideOpen(true);
+            return;
+          }
+          setDraftBirthTime(preset.id);
+          setActiveBirthTime(preset.id);
+          if (hasSavedDob) {
+            setIsTemporaryPreview(preset.id !== (profile.birthTime || ''));
+          }
+          triggerRevealFlash();
+        }}
+        onSubmitText={(text) => {
+          const iso = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+          const time = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+          if (iso) {
+            setDraftDob(iso[1]);
+            setActiveDob(iso[1]);
+            setIsTemporaryPreview(iso[1] !== (profile.dob || ''));
+            triggerRevealFlash();
+          }
+          if (time) {
+            const hhmm = `${time[1].padStart(2, '0')}:${time[2]}`;
+            setDraftBirthTime(hhmm);
+            setActiveBirthTime(hhmm);
+            setIsTemporaryPreview(hhmm !== (profile.birthTime || ''));
+            triggerRevealFlash();
+          }
+          if (!iso && !time) {
+            setOverrideOpen(true);
+          }
+        }}
+        presetButtonLabel={t(lang, {
+          th: 'ชั่วโมงเกิด',
+          ja: '時刻プリセット',
+          ko: '시각 선택',
+          zh: '時辰預設',
+          vi: 'Giờ sinh',
+          hi: 'समय चुनें',
+          es: 'Hora',
+          en: 'Hour',
+        })}
+      />
+
       {/* Top Observatory Calibration Strip — Skips Re-Asking DOB When Already Saved */}
-      <div className="flex flex-wrap items-center justify-between gap-3.5 pb-4 border-b border-[#C83E4D]/25">
+      <div className="flex flex-wrap items-center justify-between gap-3.5 pb-4 border-b border-[#C9A25E]/22">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[#D8CBBF]">
           {displayName && (
             <>

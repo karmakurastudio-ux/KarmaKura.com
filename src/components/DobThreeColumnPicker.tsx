@@ -3,8 +3,8 @@ import { Language } from '../types';
 import { t } from '../lib/i18n';
 
 const MIN_YEAR = 1920;
-const ITEM_HEIGHT = 38;
-const VISIBLE_RADIUS = 2; // 2 items above + 1 center + 2 items below = 5 rows
+const ITEM_HEIGHT = 36;
+const VISIBLE_RADIUS = 1; // 1 item above + 1 center + 1 item below = 3 clean rows
 
 const SHORT_MONTHS: Record<Language, readonly string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -284,10 +284,11 @@ function WheelColumn<T extends string | number>({
     }
   };
 
-  // Render only visible window around current float index for silky 60fps
+  // Render strictly visible 3-row window (+1 buffer only during active drag) to prevent clipped ghost rows
   const center = Math.round(floatIndex);
-  const startIdx = Math.max(0, center - (VISIBLE_RADIUS + 2));
-  const endIdx = Math.min(maxIndex, center + (VISIBLE_RADIUS + 2));
+  const buffer = isDragging ? 1 : 0;
+  const startIdx = Math.max(0, center - (VISIBLE_RADIUS + buffer));
+  const endIdx = Math.min(maxIndex, center + (VISIBLE_RADIUS + buffer));
   const visibleRows: { index: number; item: T }[] = [];
   for (let i = startIdx; i <= endIdx; i++) {
     visibleRows.push({ index: i, item: items[i] });
@@ -297,12 +298,6 @@ function WheelColumn<T extends string | number>({
 
   return (
     <div className="min-w-0 flex flex-col">
-      <label
-        htmlFor={id}
-        className="block text-[11px] font-semibold tracking-wide text-center text-[#64687B] dark:text-[#C5BBA8] mb-1.5"
-      >
-        {label}
-      </label>
       <div
         id={id}
         role="listbox"
@@ -320,11 +315,11 @@ function WheelColumn<T extends string | number>({
           perspective: '420px',
           touchAction: 'none',
           WebkitMaskImage:
-            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 18%, #000 38%, #000 62%, rgba(0,0,0,0.45) 82%, transparent 100%)',
+            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.62) 20%, #000 35%, #000 65%, rgba(0,0,0,0.62) 80%, transparent 100%)',
           maskImage:
-            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 18%, #000 38%, #000 62%, rgba(0,0,0,0.45) 82%, transparent 100%)',
+            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.62) 20%, #000 35%, #000 65%, rgba(0,0,0,0.62) 80%, transparent 100%)',
         }}
-        className={`relative w-full overflow-hidden rounded-2xl select-none outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/80 ${
+        className={`relative w-full overflow-hidden rounded-xl select-none outline-none focus-visible:ring-2 focus-visible:ring-[#C9A25E]/80 ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -335,11 +330,12 @@ function WheelColumn<T extends string | number>({
           {visibleRows.map(({ index, item }) => {
             const rel = index - floatIndex; // 0 = center
             const absRel = Math.abs(rel);
-            const rotateX = Math.max(-72, Math.min(72, -rel * 22));
-            const translateY = rel * (ITEM_HEIGHT - 2);
-            const translateZ = -absRel * absRel * 5.2;
-            const scale = Math.max(0.76, 1 - absRel * 0.085);
-            const opacity = Math.max(0.16, 1 - absRel * 0.28);
+            if (absRel > 1.45) return null;
+            const rotateX = Math.max(-44, Math.min(44, -rel * 24));
+            const translateY = rel * ITEM_HEIGHT;
+            const translateZ = -absRel * absRel * 4.5;
+            const scale = Math.max(0.84, 1 - absRel * 0.11);
+            const opacity = absRel > 1.25 ? 0 : Math.max(0.32, 1 - absRel * 0.56);
             const isSelected = absRel < 0.45;
             const text = formatItem ? formatItem(item) : String(item);
 
@@ -358,8 +354,8 @@ function WheelColumn<T extends string | number>({
                 }}
                 className={`absolute inset-x-0 flex items-center justify-center font-mono-tabular whitespace-nowrap pointer-events-none transition-colors duration-100 ${
                   isSelected
-                    ? 'text-[17px] sm:text-[18px] font-bold text-[#141210] dark:text-[#FFF8EC] tracking-[-0.01em]'
-                    : 'text-[14px] sm:text-[15px] font-medium text-[#5A5F72] dark:text-[#C5BBA8]'
+                    ? 'text-[16px] sm:text-[17px] font-bold text-[#141210] dark:text-[#FAF3E3] tracking-[-0.01em]'
+                    : 'text-[13px] sm:text-[14px] font-medium text-[#6B645A] dark:text-[#A99D8E]'
                 }`}
               >
                 {text}
@@ -404,66 +400,94 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
   const monthIndex = Math.max(0, Math.min(11, month - 1));
   const dayIndex = Math.max(0, Math.min(maxDay - 1, day - 1));
 
+  const dayLabel = t(lang, {
+    th: 'วัน',
+    ja: '日',
+    ko: '일',
+    zh: '日',
+    vi: 'Ngày',
+    hi: 'दिन',
+    es: 'Día',
+    en: 'Day',
+  });
+  const monthLabel = t(lang, {
+    th: 'เดือน',
+    ja: '月',
+    ko: '월',
+    zh: '月',
+    vi: 'Tháng',
+    hi: 'माह',
+    es: 'Mes',
+    en: 'Month',
+  });
+  const yearLabel = t(lang, {
+    th: 'ปี (ค.ศ.)',
+    ja: '年',
+    ko: '년',
+    zh: '年',
+    vi: 'Năm',
+    hi: 'वर्ष',
+    es: 'Año',
+    en: 'Year',
+  });
+
   return (
-    <div className="relative rounded-2xl p-2 bg-[#FAF7F1]/85 dark:bg-white/[0.04] border border-black/10 dark:border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
-      {/* Shared frosted Liquid Glass center selection lens across all 3 drums */}
-      <div
-        aria-hidden="true"
-        style={{ height: `${ITEM_HEIGHT}px`, marginTop: `${11 - ITEM_HEIGHT / 2}px` }}
-        className="pointer-events-none absolute inset-x-2 top-1/2 rounded-xl bg-black/[0.055] dark:bg-white/[0.11] border border-[#B88A3B]/35 dark:border-[#D4AF6A]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.26),0_4px_16px_rgba(0,0,0,0.16)]"
-      />
+    <div className="rounded-2xl p-2.5 bg-[#FAF7F1]/85 dark:bg-[#110E0B]/85 border border-black/10 dark:border-[#C9A25E]/18 shadow-[inset_0_1px_0_rgba(234,213,167,0.08)]">
+      {/* Crisp dedicated column headers above the 3-row drum */}
+      <div className="grid grid-cols-3 gap-1.5 mb-1 px-1">
+        <label
+          htmlFor={`${idPrefix}-day`}
+          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+        >
+          {dayLabel}
+        </label>
+        <label
+          htmlFor={`${idPrefix}-month`}
+          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+        >
+          {monthLabel}
+        </label>
+        <label
+          htmlFor={`${idPrefix}-year`}
+          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+        >
+          {yearLabel}
+        </label>
+      </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-1.5 w-full max-w-full min-w-0">
-        <WheelColumn
-          id={`${idPrefix}-day`}
-          label={t(lang, {
-            th: 'วัน',
-            ja: '日',
-            ko: '일',
-            zh: '日',
-            vi: 'Ngày',
-            hi: 'दिन',
-            es: 'Día',
-            en: 'Day',
-          })}
-          items={days}
-          selectedIndex={dayIndex}
-          onSelectIndex={(idx) => onChange(formatDobIso(year, month, days[idx] ?? day))}
+      {/* Drum stage with mathematically centered selection lens */}
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          style={{ height: `${ITEM_HEIGHT}px` }}
+          className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 rounded-xl bg-black/[0.05] dark:bg-[#C9A25E]/[0.11] border border-[#B88A3B]/35 dark:border-[#C9A25E]/38 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]"
         />
 
-        <WheelColumn
-          id={`${idPrefix}-month`}
-          label={t(lang, {
-            th: 'เดือน',
-            ja: '月',
-            ko: '월',
-            zh: '月',
-            vi: 'Tháng',
-            hi: 'माह',
-            es: 'Mes',
-            en: 'Month',
-          })}
-          items={monthLabels}
-          selectedIndex={monthIndex}
-          onSelectIndex={(idx) => onChange(formatDobIso(year, idx + 1, day))}
-        />
+        <div className="relative z-10 grid grid-cols-3 gap-1.5 w-full max-w-full min-w-0">
+          <WheelColumn
+            id={`${idPrefix}-day`}
+            label={dayLabel}
+            items={days}
+            selectedIndex={dayIndex}
+            onSelectIndex={(idx) => onChange(formatDobIso(year, month, days[idx] ?? day))}
+          />
 
-        <WheelColumn
-          id={`${idPrefix}-year`}
-          label={t(lang, {
-            th: 'ปี (ค.ศ.)',
-            ja: '年',
-            ko: '년',
-            zh: '年',
-            vi: 'Năm',
-            hi: 'वर्ष',
-            es: 'Año',
-            en: 'Year',
-          })}
-          items={years}
-          selectedIndex={yearIndex}
-          onSelectIndex={(idx) => onChange(formatDobIso(years[idx] ?? year, month, day))}
-        />
+          <WheelColumn
+            id={`${idPrefix}-month`}
+            label={monthLabel}
+            items={monthLabels}
+            selectedIndex={monthIndex}
+            onSelectIndex={(idx) => onChange(formatDobIso(year, idx + 1, day))}
+          />
+
+          <WheelColumn
+            id={`${idPrefix}-year`}
+            label={yearLabel}
+            items={years}
+            selectedIndex={yearIndex}
+            onSelectIndex={(idx) => onChange(formatDobIso(years[idx] ?? year, month, day))}
+          />
+        </div>
       </div>
     </div>
   );

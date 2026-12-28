@@ -350,9 +350,34 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     },
   ];
 
+  const showGoogleAvatarSlot = Boolean(googlePhotoURL && !googlePhotoFailed);
+  const imageAvatars = AVATARS.filter((av) => av.imageSrc);
+  const balancedAvatars = (() => {
+    if (!showGoogleAvatarSlot) return imageAvatars.slice(0, 8);
+    const base = imageAvatars.slice(0, 7);
+    if (profile.avatarId && !base.some((a) => a.id === profile.avatarId)) {
+      const activeAv = imageAvatars.find((a) => a.id === profile.avatarId);
+      if (activeAv) {
+        return [...base.slice(0, 6), activeAv];
+      }
+    }
+    return base;
+  })();
+
+  const signOutLabel = t(lang, {
+    th: 'ออกจากระบบ',
+    ja: 'サインアウト',
+    ko: '로그아웃',
+    zh: '登出',
+    vi: 'Đăng xuất',
+    hi: 'साइन आउट',
+    es: 'Cerrar sesión',
+    en: 'Sign Out',
+  });
+
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#060203]/72 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#070504]/76 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Sanctuary Settings"
@@ -360,11 +385,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#12070A]/82 backdrop-blur-2xl backdrop-saturate-150 border border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_24px_70px_rgba(0,0,0,0.88),0_0_30px_-10px_rgba(180,20,45,0.28)] overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#14110E]/92 backdrop-blur-2xl backdrop-saturate-150 border border-[#C9A25E]/22 ring-1 ring-inset ring-white/[0.06] text-[#F3ECE0] shadow-[0_28px_80px_rgba(0,0,0,0.86)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
-          <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
+        <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+          <h2 className="text-lg font-display font-semibold text-[#F3ECE0]">
             {t(lang, {
               th: 'ตั้งค่า',
               ja: '設定',
@@ -380,7 +405,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="p-2 rounded-xl text-[#B8A3A8] hover:text-[#F3DFB6] hover:bg-white/10 min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition-colors"
+            className="p-2 rounded-xl text-[#B5A796] hover:text-[#F3DFB6] hover:bg-white/[0.08] min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -388,7 +413,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
         {/* Section Switcher */}
         <div className="px-5 pt-3 pb-1 shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#1B1612]/80 border border-[#C9A25E]/16">
             {tabs.map((tab) => {
               const active = section === tab.id;
               return (
@@ -396,10 +421,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSection(tab.id)}
-                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors border ${
                     active
-                      ? 'bg-[#181A22] text-[#F6F2EA] dark:bg-[#D4AF6A] dark:text-[#0E111D]'
-                      : 'text-[#5A5F72] dark:text-[#B8B1A4] hover:text-[#181A22] dark:hover:text-[#F2EDE2]'
+                      ? 'bg-[#C9A25E]/18 text-[#F5E3BC] border-[#C9A25E]/42 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]'
+                      : 'border-transparent text-[#B5A796] hover:text-[#F3ECE0] hover:bg-white/[0.04]'
                   }`}
                 >
                   {tab.label}
@@ -410,17 +435,17 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1">
+        <div className="p-5 overflow-y-auto space-y-5 flex-1 chamber-scrollbar">
           {section === 'profile' && (
             <>
               {/* Profile & Birth Date Form */}
               <form
                 onSubmit={handleSaveProfile}
-                className="p-4 rounded-xl border border-black/10 dark:border-white/10 bg-white/80 dark:bg-[#171C2E]/90 space-y-3.5"
+                className="p-4 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 space-y-3.5"
               >
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1] inline-flex items-center gap-1.5">
-                    <UserRound className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                  <label className="text-xs font-semibold text-[#C5B8A8] inline-flex items-center gap-1.5">
+                    <UserRound className="w-3.5 h-3.5 text-[#C9A25E]" />
                     <span>
                       {t(lang, {
                         th: 'ชื่อของคุณ',
@@ -448,13 +473,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       es: 'Nombre o apodo',
                       en: 'Name or nickname',
                     })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-black/12 dark:border-white/14 bg-[#FAF7F0] dark:bg-[#0D101B] text-sm font-medium text-[#181A22] dark:text-[#F2EDE2] focus:outline-none focus:border-[#D4AF6A]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#C9A25E]/20 bg-[#110E0B]/88 text-sm font-medium text-[#F3ECE0] placeholder:text-[#8E8275] focus:outline-none focus:border-[#C9A25E]/60 transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5 min-w-0">
-                  <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1] inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                  <div className="text-xs font-semibold text-[#C5B8A8] inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#C9A25E]" />
                     <span>
                       {t(lang, {
                         th: 'วันเดือนปีเกิด',
@@ -478,9 +503,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     const dobAstro = draftDob ? computeDobAstrology(draftDob) : null;
                     if (!dobAstro) return null;
                     return (
-                      <p className="text-xs font-medium text-[#8A6D3B] dark:text-[#E8C97E] flex items-start gap-1.5 pt-0.5">
-                        <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span className="whitespace-normal leading-snug">
+                      <p className="text-xs font-medium text-[#EAD5A7]/90 flex items-center gap-1.5 pt-0.5 min-w-0">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#C9A25E]" />
+                        <span className="truncate whitespace-nowrap leading-none">
                           {dobAstro.westernSign.name[lang]} · {dobAstro.asianZodiac.name[lang]} ·{' '}
                           {t(lang, {
                             th: `เลขชีวิต ${dobAstro.lifePathNumber}`,
@@ -548,8 +573,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClick={() => setDraftGender(g.id)}
                       className={`py-2 rounded-lg border text-xs font-semibold transition-colors ${
                         draftGender === g.id
-                          ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#181A22] dark:text-[#F5DFA9]'
-                          : 'border-black/10 dark:border-white/12 text-[#5A5F72] dark:text-[#B5AEA1]'
+                          ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
+                          : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4] hover:bg-white/[0.06] hover:text-[#F3ECE0]'
                       }`}
                     >
                       {g.label}
@@ -559,7 +584,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#181A22] dark:bg-[#D4AF6A] text-[#F6F2EA] dark:text-[#0E111D] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-92 transition-opacity"
+                  className="w-full py-2.5 rounded-xl bg-[#C9A25E] hover:bg-[#D5B06D] text-[#12100E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-[0_6px_20px_rgba(201,162,94,0.22)]"
                 >
                   {savedNotice ? (
                     <>
@@ -594,9 +619,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </button>
               </form>
 
-              {/* Avatar Picker (Google Photo Sync + Mystical Emblems) */}
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
+              {/* Avatar Picker (Even 4x2 / 8x1 Grid · Zero Orphan Circle · Thin 1.5px Gold Ring) */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-semibold text-[#C5B8A8]">
                   {t(lang, {
                     th: 'รูปโปรไฟล์ & สัญลักษณ์ประจำตัว',
                     ja: 'プロフィール画像・アバター',
@@ -608,8 +633,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     en: 'Avatar & Emblem',
                   })}
                 </div>
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                  {googlePhotoURL && !googlePhotoFailed && (
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5 p-1">
+                  {showGoogleAvatarSlot && (
                     <button
                       type="button"
                       onClick={() => onUseGooglePhoto?.()}
@@ -624,10 +649,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         en: 'Use Google photo',
                       })}
                       title="Google"
-                      className={`relative aspect-square rounded-full overflow-hidden border-2 transition-transform hover:scale-105 ${
+                      className={`relative aspect-square rounded-full overflow-hidden transition-all hover:scale-105 ${
                         !preferCustomAvatar
-                          ? 'border-[#D4AF6A] shadow-[0_0_12px_rgba(212,175,106,0.4)]'
-                          : 'border-black/15 dark:border-white/20 opacity-85 hover:opacity-100'
+                          ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
+                          : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
                       }`}
                     >
                       <img
@@ -637,15 +662,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onError={() => setGooglePhotoFailed(true)}
                         className="w-full h-full object-cover"
                       />
-                      {!preferCustomAvatar && (
-                        <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-[#D4AF6A] text-[#0E111D] flex items-center justify-center">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </span>
-                      )}
                     </button>
                   )}
-                  {AVATARS.filter((av) => av.imageSrc).map((av) => {
-                    const usingGoogle = Boolean(googlePhotoURL && !googlePhotoFailed && !preferCustomAvatar);
+                  {balancedAvatars.map((av) => {
+                    const usingGoogle = Boolean(showGoogleAvatarSlot && !preferCustomAvatar);
                     const selected = !usingGoogle && profile.avatarId === av.id;
                     return (
                       <button
@@ -654,40 +674,35 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => onSelectAvatar(av.id)}
                         aria-label={av.label[lang]}
                         title={av.label[lang]}
-                        className={`relative aspect-square rounded-full overflow-hidden border-2 transition-transform hover:scale-105 ${
+                        className={`relative aspect-square rounded-full overflow-hidden transition-all hover:scale-105 ${
                           selected
-                            ? 'border-[#D4AF6A] shadow-[0_0_12px_rgba(212,175,106,0.4)]'
-                            : 'border-black/10 dark:border-white/15 opacity-80 hover:opacity-100'
+                            ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
+                            : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
                         }`}
                       >
                         <AvatarBadge avatarId={av.id} size="md" className="w-full h-full !rounded-full border-0" />
-                        {selected && (
-                          <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-[#D4AF6A] text-[#0E111D] flex items-center justify-center">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </span>
-                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Utilities: Journal, Guided Journey, Replay Intro, Account Sync, Reset */}
-              <div className="space-y-2 pt-1 border-t border-black/8 dark:border-white/10">
+              {/* Utilities: Journal + Muted Glass Pills (Guided Journey, Replay Intro, Sign Out, Restart Welcome) */}
+              <div className="space-y-2.5 pt-3 border-t border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
                     onOpenJournal();
                   }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-black/10 dark:border-white/12 bg-white/75 dark:bg-[#171C2E] hover:border-[#D4AF6A]/60 text-xs font-semibold text-[#181A22] dark:text-[#F2EDE2] flex items-center justify-between transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 hover:border-[#C9A25E]/40 hover:bg-white/[0.06] text-xs font-semibold text-[#F3ECE0] flex items-center justify-between transition-colors"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <BookMarked className="w-4 h-4 text-[#D4AF6A]" />
+                    <BookMarked className="w-4 h-4 text-[#C9A25E]" />
                     <span>{copy.savedHistory}</span>
                   </span>
                   {historyCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-[#D4AF6A]/20 text-[#8A6D3B] dark:text-[#F0CF85] font-mono-tabular text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-md bg-[#C9A25E]/16 text-[#EAD5A7] font-mono-tabular text-[11px] font-bold">
                       {historyCount}
                     </span>
                   )}
@@ -700,10 +715,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClose();
                       onStartJourney();
                     }}
-                    className="py-2.5 px-2.5 rounded-xl border border-[#D4AF6A]/40 bg-[#D4AF6A]/10 text-[#7A5413] dark:text-[#F0CF85] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#D4AF6A]/18 transition-colors text-center"
+                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
                   >
-                    <Compass className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-normal leading-snug">
+                    <Compass className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                    <span className="whitespace-nowrap">
                       {t(lang, {
                         th: 'เริ่มการเดินทาง',
                         ja: 'ガイド旅',
@@ -722,10 +737,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClose();
                       onReplayWelcome();
                     }}
-                    className="py-2.5 px-2.5 rounded-xl border border-black/10 dark:border-white/12 bg-white/75 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-[#D4AF6A]/45 transition-colors text-center"
+                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
                   >
-                    <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-normal leading-snug">
+                    <PlayCircle className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                    <span className="whitespace-nowrap">
                       {t(lang, {
                         th: 'ชมบทนำอีกครั้ง',
                         ja: '紹介を再再生',
@@ -745,17 +760,17 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     type="button"
                     disabled={authBusy}
                     onClick={isGoogleAuth ? onGoogleSignOut : onGoogleSignIn}
-                    className="py-2.5 px-2.5 rounded-xl border border-black/10 dark:border-white/12 bg-white/75 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-[#D4AF6A]/45 transition-colors disabled:opacity-50 text-center"
+                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 text-center"
                   >
                     {isGoogleAuth ? (
                       <>
-                        <LogOut className="w-3.5 h-3.5 shrink-0" />
-                        <span className="whitespace-normal leading-snug">{copy.signOut}</span>
+                        <LogOut className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                        <span className="whitespace-nowrap">{signOutLabel}</span>
                       </>
                     ) : (
                       <>
-                        <LogIn className="w-3.5 h-3.5 shrink-0" />
-                        <span className="whitespace-normal leading-snug">{copy.signIn}</span>
+                        <LogIn className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                        <span className="whitespace-nowrap">{copy.signIn}</span>
                       </>
                     )}
                   </button>
@@ -766,10 +781,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClose();
                       onResetOnboarding();
                     }}
-                    className="py-2.5 px-2.5 rounded-xl border border-black/10 dark:border-white/12 bg-white/75 dark:bg-[#171C2E] text-[#64687B] dark:text-[#A39D90] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-[#D4AF6A]/45 transition-colors text-center"
+                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#C9BFB4] hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-normal leading-snug">
+                    <RotateCcw className="w-3.5 h-3.5 text-[#C9A25E]/75 shrink-0" />
+                    <span className="whitespace-nowrap">
                       {t(lang, {
                         th: 'เริ่มต้อนรับใหม่',
                         ja: '最初からやり直す',
@@ -785,7 +800,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </div>
 
                 {authError && (
-                  <p className="text-xs text-rose-500 dark:text-rose-400 px-1">{authError}</p>
+                  <p className="text-xs text-rose-400 px-1">{authError}</p>
                 )}
               </div>
             </>
@@ -795,8 +810,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <>
               {/* Voice Persona */}
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
-                  <Volume2 className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C5B8A8]">
+                  <Volume2 className="w-3.5 h-3.5 text-[#C9A25E]" />
                   <span>
                     {t(lang, {
                       th: 'เสียงอ่านคำทำนาย',
@@ -821,8 +836,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => setVoicePersona(p.id)}
                         className={`py-2.5 px-2.5 rounded-xl border text-xs font-semibold transition-colors ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#0E111D]'
-                            : 'border-black/10 dark:border-white/12 bg-white/80 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] hover:border-[#D4AF6A]/45'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35 hover:bg-white/[0.06]'
                         }`}
                       >
                         {p.label}
@@ -834,7 +849,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
               {/* Voice Pace */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
+                <div className="text-xs font-semibold text-[#C5B8A8]">
                   {t(lang, {
                     th: 'จังหวะการอ่าน',
                     ja: '読み上げの速さ',
@@ -857,8 +872,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => setVoiceSpeed(sp.id)}
                         className={`py-2.5 px-2.5 rounded-xl border text-xs font-semibold transition-colors ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#181A22] dark:text-[#F5DFA9]'
-                            : 'border-black/10 dark:border-white/12 bg-white/80 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] hover:border-[#D4AF6A]/45'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35 hover:bg-white/[0.06]'
                         }`}
                       >
                         {sp.label}
@@ -870,7 +885,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
               {/* Voice Engine Preference */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
+                <div className="text-xs font-semibold text-[#C5B8A8]">
                   {t(lang, {
                     th: 'ระบบเสียงอ่าน',
                     ja: '音声エンジン',
@@ -922,8 +937,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => setVoiceEnginePreference(opt.id)}
                         className={`py-2.5 px-2.5 rounded-xl border text-xs font-semibold whitespace-normal leading-snug transition-colors ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/20 text-[#181A22] dark:text-[#F5DFA9]'
-                            : 'border-black/10 dark:border-white/12 bg-white/80 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#D5CEC0] hover:border-[#D4AF6A]/45'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35 hover:bg-white/[0.06]'
                         }`}
                       >
                         {opt.label}
@@ -931,7 +946,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-[#6B6F82] dark:text-[#9D978A] leading-snug whitespace-normal">
+                <p className="text-[11px] text-[#A99D8E] leading-snug whitespace-normal">
                   {t(lang, {
                     th: 'เสียงทันทีเริ่มอ่านได้เลยโดยไม่จำกัดจำนวนครั้ง โหมดเสียงประสาทจะสลับกลับอัตโนมัติหากระบบหนาแน่น',
                     ja: '即時ボイスは待機・制限なしで再生。ニューラルは混雑時に端末音声へ自動切替します。',
@@ -947,7 +962,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
               {/* Text Size */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
+                <div className="text-xs font-semibold text-[#C5B8A8]">
                   {t(lang, {
                     th: 'ขนาดตัวอักษร',
                     ja: '文字サイズ',
@@ -1004,8 +1019,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => onSelectTextScale(opt.id)}
                         className={`py-2.5 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
                           isSelected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#0E111D]'
-                            : 'border-black/12 dark:border-white/15 bg-white/80 dark:bg-[#171C2E] text-[#262936] dark:text-[#E5DDD0]'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35 hover:bg-white/[0.06]'
                         }`}
                       >
                         <span className="font-mono-tabular">{opt.badge}</span>
@@ -1017,10 +1032,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
 
               {/* Ambient Soundscape & Sleep Timer */}
-              <div className="p-3.5 rounded-xl border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#171C2E]/85 space-y-3">
+              <div className="p-3.5 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
-                    <Clock className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C5B8A8]">
+                    <Clock className="w-3.5 h-3.5 text-[#C9A25E]" />
                     <span>
                       {t(lang, {
                         th: 'เสียงบรรยากาศและตั้งเวลาปิด',
@@ -1035,7 +1050,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     </span>
                   </div>
                   {audioState.sleepTimerEndMs && (
-                    <span className="font-mono-tabular text-xs font-semibold text-[#8A6D3B] dark:text-[#F0CF85]">
+                    <span className="font-mono-tabular text-xs font-semibold text-[#EAD5A7]">
                       {formatSleepRemaining(audioState.sleepTimerEndMs, sleepNowMs)}
                     </span>
                   )}
@@ -1052,8 +1067,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => jungleAudioEngine.selectSoundscape(scene.id, { isManual: true })}
                         className={`px-2 py-2 rounded-lg border text-xs font-semibold whitespace-normal leading-snug transition-colors min-h-[38px] ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/18 text-[#181A22] dark:text-[#F5DFA9]'
-                            : 'border-black/10 dark:border-white/10 bg-white/70 dark:bg-[#111524] text-[#4E5366] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/50'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                            : 'border-white/[0.09] bg-[#110E0B]/75 text-[#C5B8A8] hover:border-[#C9A25E]/35 hover:text-[#F3ECE0]'
                         }`}
                       >
                         {scene.labels[lang] || scene.labels.en}
@@ -1063,7 +1078,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <Volume2 className="w-4 h-4 text-[#8A6D3B] dark:text-[#D4AF6A] shrink-0" />
+                  <Volume2 className="w-4 h-4 text-[#C9A25E] shrink-0" />
                   <input
                     type="range"
                     min={0}
@@ -1071,15 +1086,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     value={Math.round(audioState.asmrVolume * 100)}
                     onChange={(e) => jungleAudioEngine.setAsmrVolume(Number(e.target.value) / 100)}
                     aria-label="Ambient volume"
-                    className="flex-1 accent-[#D4AF6A] h-1.5 cursor-pointer"
+                    className="flex-1 accent-[#C9A25E] h-1.5 cursor-pointer"
                   />
-                  <span className="font-mono-tabular text-xs text-[#5A5F72] dark:text-[#B5AEA1] w-9 text-right">
+                  <span className="font-mono-tabular text-xs text-[#C5B8A8] w-9 text-right">
                     {Math.round(audioState.asmrVolume * 100)}%
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/8 dark:border-white/10">
-                  <span className="text-xs font-medium text-[#5A5F72] dark:text-[#B5AEA1]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
+                  <span className="text-xs font-medium text-[#C5B8A8]">
                     {t(lang, {
                       th: 'ค่อยๆ เบาเสียง',
                       ja: 'フェードアウト',
@@ -1098,8 +1113,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       aria-pressed={audioState.sleepTimerMinutes === null}
                       className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold min-h-[32px] transition-colors ${
                         audioState.sleepTimerMinutes === null
-                          ? 'border-[#D4AF6A] bg-[#D4AF6A]/18 text-[#181A22] dark:text-[#F5DFA9]'
-                          : 'border-black/10 dark:border-white/10 text-[#5A5F72] dark:text-[#B5AEA1]'
+                          ? 'border-[#C9A25E]/55 bg-[#C9A25E]/18 text-[#F5E3BC]'
+                          : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4]'
                       }`}
                     >
                       {t(lang, { th: 'ปิด', ja: 'オフ', ko: '끔', zh: '關', vi: 'Tắt', hi: 'बंद', es: 'No', en: 'Off' })}
@@ -1114,8 +1129,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           aria-pressed={active}
                           className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono-tabular font-semibold min-h-[32px] transition-colors ${
                             active
-                              ? 'border-[#D4AF6A] bg-[#D4AF6A] text-[#0E111D]'
-                              : 'border-black/10 dark:border-white/10 text-[#5A5F72] dark:text-[#B5AEA1]'
+                              ? 'border-[#C9A25E]/55 bg-[#C9A25E]/22 text-[#F5E3BC]'
+                              : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4]'
                           }`}
                         >
                           {mins}m
@@ -1135,14 +1150,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onToggleDarkMode}
-                  className="p-3 rounded-xl border border-black/10 dark:border-white/10 bg-white/80 dark:bg-[#171C2E] hover:border-[#D4AF6A]/60 transition-colors flex items-center gap-2.5 text-left"
+                  className="p-3 rounded-xl border border-white/[0.10] bg-[#1B1612]/72 hover:border-[#C9A25E]/40 transition-colors flex items-center gap-2.5 text-left"
                 >
                   {darkMode ? (
-                    <Sun className="w-4 h-4 text-[#D4AF6A] shrink-0" />
+                    <Sun className="w-4 h-4 text-[#C9A25E] shrink-0" />
                   ) : (
-                    <Moon className="w-4 h-4 text-[#6B549E] shrink-0" />
+                    <Moon className="w-4 h-4 text-[#C9A25E] shrink-0" />
                   )}
-                  <span className="text-[13px] font-semibold text-[#181A22] dark:text-[#F2EDE2] whitespace-normal leading-snug">
+                  <span className="text-[13px] font-semibold text-[#F3ECE0] whitespace-normal leading-snug">
                     {darkMode ? copy.lightMode : copy.darkMode}
                   </span>
                 </button>
@@ -1153,18 +1168,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onClick={onToggleSpellPuff}
                   className={`p-3 rounded-xl border transition-colors flex items-center gap-2.5 text-left ${
                     spellPuffEnabled
-                      ? 'border-[#D4AF6A]/70 bg-[#D4AF6A]/15 dark:bg-[#D4AF6A]/12'
-                      : 'border-black/10 dark:border-white/10 bg-white/80 dark:bg-[#171C2E]'
+                      ? 'border-[#C9A25E]/50 bg-[#C9A25E]/14'
+                      : 'border-white/[0.10] bg-[#1B1612]/72'
                   }`}
                 >
                   <Sparkles
                     className={`w-4 h-4 shrink-0 ${
-                      spellPuffEnabled
-                        ? 'text-[#8A6D3B] dark:text-[#D4AF6A]'
-                        : 'text-[#64687B] dark:text-[#7E8294]'
+                      spellPuffEnabled ? 'text-[#C9A25E]' : 'text-[#8E8275]'
                     }`}
                   />
-                  <span className="text-[13px] font-semibold text-[#181A22] dark:text-[#F2EDE2] whitespace-normal leading-snug">
+                  <span className="text-[13px] font-semibold text-[#F3ECE0] whitespace-normal leading-snug">
                     {t(lang, {
                       th: 'เสียงระฆังลม',
                       ja: '優しい鈴音',
@@ -1184,15 +1197,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onClick={onToggleReducedMotion}
                   className={`p-3 rounded-xl border transition-colors flex items-center gap-2.5 text-left ${
                     reducedMotion
-                      ? 'border-[#64A99A]/70 bg-[#64A99A]/15 dark:bg-[#64A99A]/14'
-                      : 'border-black/10 dark:border-white/10 bg-white/80 dark:bg-[#171C2E]'
+                      ? 'border-[#6D8F82]/60 bg-[#6D8F82]/16'
+                      : 'border-white/[0.10] bg-[#1B1612]/72'
                   }`}
                 >
                   <Feather
                     className={`w-4 h-4 shrink-0 ${
-                      reducedMotion
-                        ? 'text-[#14532D] dark:text-[#8CD4C4]'
-                        : 'text-[#64687B] dark:text-[#7E8294]'
+                      reducedMotion ? 'text-[#8CD4C4]' : 'text-[#8E8275]'
                     }`}
                   />
                   <span className="text-[13px] font-semibold text-[#181A22] dark:text-[#F2EDE2] whitespace-normal leading-snug">
@@ -1284,12 +1295,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => onSelectLanguage(item.code)}
                         className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-between gap-1.5 min-h-[38px] transition-colors ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/16 text-[#181A22] dark:text-[#E8C987]'
-                            : 'border-black/10 dark:border-white/10 bg-white/70 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/45'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35'
                         }`}
                       >
                         <span className="text-[13px] whitespace-normal leading-snug text-left">{item.nativeLabel}</span>
-                        {selected && <Check className="w-3.5 h-3.5 shrink-0 text-[#D4AF6A]" />}
+                        {selected && <Check className="w-3.5 h-3.5 shrink-0 text-[#C9A25E]" />}
                       </button>
                     );
                   })}
@@ -1298,7 +1309,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
               {/* Spirit Animal Companions */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#8A6D3B] dark:text-[#D4AF6A]">
+                <div className="text-xs font-semibold text-[#EAD5A7]">
                   {t(lang, {
                     th: 'สัตว์นำทางเคียงข้างคุณ',
                     ja: '精霊アニマル',
@@ -1320,8 +1331,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         onClick={() => onSelectCompanion(pet.companionId)}
                         className={`p-2.5 rounded-xl border text-left transition-colors flex items-center gap-2 ${
                           selected
-                            ? 'border-[#D4AF6A] bg-[#D4AF6A]/16 text-[#181A22] dark:text-[#F2EDE2]'
-                            : 'border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#171C2E] text-[#3F4354] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/45'
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-[#1B1612]/72 text-[#D5CCC0] hover:border-[#C9A25E]/35'
                         }`}
                       >
                         <span
@@ -1339,8 +1350,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClick={() => onSelectCompanion('none')}
                     className={`p-2.5 rounded-xl border text-left transition-colors flex items-center gap-2 ${
                       activeAnimal === 'none'
-                        ? 'border-[#D4AF6A]/70 bg-black/10 dark:bg-white/15 text-[#181A22] dark:text-[#F2EDE2]'
-                        : 'border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#171C2E] text-[#64687B] dark:text-[#A39D90]'
+                        ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
+                        : 'border-white/[0.10] bg-[#1B1612]/72 text-[#A99D8E]'
                     }`}
                   >
                     <EyeOff className="w-3.5 h-3.5 shrink-0" />
@@ -1361,9 +1372,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
 
               {/* Privacy, Data Export & Account Deletion (GDPR) */}
-              <div className="pt-3 border-t border-white/10 space-y-3">
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A]">
-                  <Shield className="w-3.5 h-3.5" />
+              <div className="pt-3 border-t border-white/[0.08] space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EAD5A7]">
+                  <Shield className="w-3.5 h-3.5 text-[#C9A25E]" />
                   <span>
                     {t(lang, {
                       th: 'ความเป็นส่วนตัวและข้อมูลของคุณ (GDPR)',
@@ -1385,8 +1396,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClick={onTogglePersonalization}
                     className={`w-full p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 text-left ${
                       profile.personalizationConsent !== false
-                        ? 'border-[#D4AF6A]/65 bg-[#D4AF6A]/12'
-                        : 'border-white/10 bg-[#171C2E]/80'
+                        ? 'border-[#C9A25E]/50 bg-[#C9A25E]/12'
+                        : 'border-white/[0.10] bg-[#1B1612]/72'
                     }`}
                   >
                     <div className="space-y-0.5 min-w-0">

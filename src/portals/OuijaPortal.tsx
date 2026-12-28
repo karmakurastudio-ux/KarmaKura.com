@@ -23,6 +23,7 @@ import { ResilientMedia } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { renderOuijaShareCard } from '../lib/ouijaCardCanvas';
@@ -296,30 +297,10 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [isStageFocused, setIsStageFocused] = useState(false);
   const [ouijaCardUrl, setOuijaCardUrl] = useState<string | null>(null);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [trendingSeed] = useState(() => Math.floor(Math.random() * 4));
-  const inputWrapperRef = useRef<HTMLDivElement | null>(null);
   const timeoutsRef = useRef<number[]>([]);
 
-  useEffect(() => {
-    if (!suggestionsOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (inputWrapperRef.current && !inputWrapperRef.current.contains(e.target as Node)) {
-        setSuggestionsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSuggestionsOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [suggestionsOpen]);
-
-  const dropdownSuggestions = useMemo(() => {
+  const ouijaPresets = useMemo<ChamberPromptPreset[]>(() => {
     const quick = QUICK_QUESTIONS[lang] || QUICK_QUESTIONS.en;
     const trendingPool = TRENDING_QUESTIONS[lang] || TRENDING_QUESTIONS.en;
     const trending = [
@@ -327,16 +308,47 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
       trendingPool[(trendingSeed + 2) % trendingPool.length],
     ].filter((item) => !quick.includes(item));
 
-    const allItems = [
-      ...quick.map((text) => ({ text, kind: 'quick' as const })),
-      ...trending.map((text) => ({ text, kind: 'trending' as const })),
-    ];
+    const quickHint = t(lang, {
+      th: 'คำถามแนะนำ',
+      ja: '定番',
+      ko: '추천',
+      zh: '精選',
+      vi: 'Gợi ý',
+      hi: 'सुझाव',
+      es: 'Sugerida',
+      en: 'Quick',
+    });
+    const trendingHint = t(lang, {
+      th: 'ยอดนิยม',
+      ja: '人気',
+      ko: '인기',
+      zh: '熱門',
+      vi: 'Phổ biến',
+      hi: 'लोकप्रिय',
+      es: 'Popular',
+      en: 'Trending',
+    });
 
-    const q = question.trim().toLowerCase();
-    if (!q) return allItems;
-    const filtered = allItems.filter((item) => item.text.toLowerCase().includes(q));
-    return filtered.length > 0 ? filtered : allItems;
-  }, [lang, question, trendingSeed]);
+    return [
+      ...quick.map((text, idx) => ({
+        id: `quick-${idx}`,
+        label: text,
+        hint: quickHint,
+        dotHex: '#C9A25E',
+      })),
+      ...trending.map((text, idx) => ({
+        id: `trending-${idx}`,
+        label: text,
+        hint: trendingHint,
+        dotHex: '#E8C574',
+      })),
+    ];
+  }, [lang, trendingSeed]);
+
+  const activeOuijaPresetId = useMemo(
+    () => ouijaPresets.find((p) => p.label === question)?.id ?? null,
+    [ouijaPresets, question]
+  );
 
   const clearTimers = () => {
     timeoutsRef.current.forEach((id) => window.clearTimeout(id));
@@ -487,7 +499,7 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
     });
 
   const setupContent = (
-    <div className="space-y-4">
+    <div>
       <PortalHeroBanner
         portal="ouija"
         lang={lang}
@@ -495,139 +507,74 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
         imageSrc={ouijaBoardImg}
       />
 
-      {/* Clean Ask Form with Integrated Click/Tap Suggestion Dropdown */}
-      <div className="relative z-30 pb-4 border-b border-black/10 dark:border-white/10">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSuggestionsOpen(false);
-            askBoard(question);
+      <div className="space-y-3 pb-4 border-b border-white/[0.08]">
+        <ChamberPromptBar
+          lang={lang}
+          heading={t(lang, {
+            th: 'คุณอยากถามกระดานวิญญาณเรื่องใด?',
+            ja: 'スピリットボードに何を尋ねますか？',
+            ko: '스피릿 보드에 무엇을 묻고 싶나요?',
+            zh: '你想向胡桃木靈盤詢問什麼？',
+            vi: 'Bạn muốn hỏi bảng cầu cơ điều gì?',
+            hi: 'आप स्पिरिट बोर्ड से क्या पूछना चाहते हैं?',
+            es: '¿Qué deseas consultar al tablero?',
+            en: 'What do you wish to ask the board?',
+          })}
+          presets={ouijaPresets}
+          activePresetId={activeOuijaPresetId}
+          value={question}
+          onValueChange={setQuestion}
+          disabled={isMoving}
+          placeholder={t(lang, {
+            th: 'ถามกระดาน...',
+            ja: '盤に問いかける...',
+            ko: '보드에 질문하기...',
+            zh: '向靈盤發問...',
+            vi: 'Hỏi bảng cầu cơ...',
+            hi: 'बोर्ड से पूछें...',
+            es: 'Pregunta al tablero...',
+            en: 'Ask the board...',
+          })}
+          onSelectPreset={(preset) => {
+            setQuestion(preset.label);
+            askBoard(preset.label);
           }}
-          className="flex flex-col sm:flex-row gap-2.5"
-        >
-          <div ref={inputWrapperRef} className="relative flex-1 min-w-0">
-            <input
-              type="text"
-              value={question}
-              autoComplete="off"
-              aria-expanded={suggestionsOpen}
-              aria-haspopup="listbox"
-              aria-controls="ouija-question-suggestions"
-              onFocus={() => setSuggestionsOpen(true)}
-              onClick={() => setSuggestionsOpen(true)}
-              onChange={(e) => {
-                setQuestion(e.target.value);
-                setSuggestionsOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setSuggestionsOpen(false);
-                }
-              }}
-              placeholder={t(lang, {
-                th: 'ถามกระดาน...',
-                ja: '盤に問いかける...',
-                ko: '보드에 질문하기...',
-                zh: '向靈盤發問...',
-                vi: 'Hỏi bảng cầu cơ...',
-                hi: 'बोर्ड से पूछें...',
-                es: 'Pregunta al tablero...',
-                en: 'Ask the board...',
+          onSubmitText={(text) => {
+            setQuestion(text);
+            askBoard(text);
+          }}
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!question.trim() || isMoving}
+            onClick={() => askBoard(question)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] disabled:opacity-50 transition-colors whitespace-nowrap min-h-[42px]"
+          >
+            <Send className="w-4 h-4" />
+            <span>
+              {t(lang, {
+                th: 'ถามกระดาน',
+                ja: '問いかける',
+                ko: '질문하기',
+                zh: '向靈盤發問',
+                vi: 'Hỏi Bảng Cầu Cơ',
+                hi: 'बोर्ड से पूछें',
+                es: 'Consultar',
+                en: 'Ask Board',
               })}
-              className="w-full px-4 py-2.5 text-sm sm:text-base rounded-xl bg-white/90 dark:bg-[#111524] border border-black/12 dark:border-white/14 text-[#181A22] dark:text-[#F2EDE2] placeholder:text-[#7E8294] focus:outline-none focus:border-[#D4AF6A] min-h-[44px]"
-            />
-
-            {suggestionsOpen && (
-              <div
-                id="ouija-question-suggestions"
-                role="listbox"
-                aria-label={t(lang, {
-                  th: 'คำถามแนะนำสำหรับกระดาน',
-                  ja: 'おすすめの質問',
-                  ko: '추천 질문',
-                  zh: '靈盤提問建議',
-                  vi: 'Câu hỏi gợi ý',
-                  hi: 'सुझाए गए प्रश्न',
-                  es: 'Preguntas sugeridas',
-                  en: 'Suggested questions',
-                })}
-                className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 rounded-2xl overflow-hidden bg-[#FBF8F2]/96 dark:bg-[#110A14]/96 backdrop-blur-2xl border border-black/12 dark:border-[#D4AF6A]/28 shadow-[0_22px_54px_rgba(0,0,0,0.68)] p-1.5"
-              >
-                <div className="px-3 py-1.5 flex items-center justify-between text-[11px] font-medium text-[#666A7C] dark:text-[#C9B799]/80">
-                  <span>
-                    {t(lang, {
-                      th: 'คำถามยอดนิยม · แตะเพื่อถามทันที',
-                      ja: '人気の問いかけ · タップしてすぐ開始',
-                      ko: '인기 질문 · 탭하여 바로 묻기',
-                      zh: '熱門提問 · 輕點立即發問',
-                      vi: 'Gợi ý phổ biến · Chạm để hỏi ngay',
-                      hi: 'लोकप्रिय प्रश्न · तुरंत पूछने के लिए टैप करें',
-                      es: 'Preguntas populares · Toca para consultar',
-                      en: 'Suggested prompts · Tap to ask immediately',
-                    })}
-                  </span>
-                </div>
-                <div className="max-h-64 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.06]">
-                  {dropdownSuggestions.map((item) => (
-                    <button
-                      key={item.text}
-                      type="button"
-                      role="option"
-                      aria-selected={question === item.text}
-                      disabled={isMoving}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setQuestion(item.text);
-                        setSuggestionsOpen(false);
-                        askBoard(item.text);
-                      }}
-                      className="w-full px-3 py-2.5 text-left text-xs sm:text-sm text-[#1F2230] dark:text-[#F2ECE2] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:bg-[#D4AF6A]/15 rounded-xl flex items-center gap-2.5 transition-colors disabled:opacity-50"
-                    >
-                      <Sparkles
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          item.kind === 'trending'
-                            ? 'text-[#B88A3B] dark:text-[#F3DFB6]'
-                            : 'text-[#8C90A4] dark:text-white/45'
-                        }`}
-                      />
-                      <span className="leading-snug flex-1">{item.text}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="submit"
-              disabled={!question.trim() || isMoving}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] disabled:opacity-50 transition-colors whitespace-nowrap min-h-[44px]"
-            >
-              <Send className="w-4 h-4" />
-              <span>
-                {t(lang, {
-                  th: 'ถามกระดาน',
-                  ja: '問いかける',
-                  ko: '질문하기',
-                  zh: '向靈盤發問',
-                  vi: 'Hỏi Bảng Cầu Cơ',
-                  hi: 'बोर्ड से पूछें',
-                  es: 'Consultar',
-                  en: 'Ask Board',
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={sayGoodbye}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-black/12 dark:border-white/14 bg-white/80 dark:bg-[#111524] text-[#3F4354] dark:text-[#D5CFC2] hover:border-[#D4AF6A]/60 transition-colors whitespace-nowrap min-h-[44px]"
-            >
-              <Hand className="w-4 h-4" />
-              <span>Goodbye</span>
-            </button>
-          </div>
-        </form>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={sayGoodbye}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-white/[0.12] bg-[#16120F]/85 text-[#D5CFC2] hover:border-[#C9A25E]/55 transition-colors whitespace-nowrap min-h-[42px]"
+          >
+            <Hand className="w-4 h-4 text-[#C9A25E]" />
+            <span>Goodbye</span>
+          </button>
+        </div>
       </div>
     </div>
   );

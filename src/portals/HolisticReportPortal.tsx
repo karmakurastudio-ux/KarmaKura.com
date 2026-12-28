@@ -22,6 +22,7 @@ import { PORTALS, t } from '../lib/i18n';
 import { PORTAL_THEMES } from '../lib/portalTheme';
 import { PortalVisualIcon } from '../components/PortalVisualIcon';
 import { InlinePlayButton } from '../components/InlinePlayButton';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { renderDiplomaStoryCard } from '../lib/diplomaStoryCard';
 import {
   ALL_ECOSYSTEM_MODULES,
@@ -326,7 +327,7 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
       <section className="space-y-4">
         <div
           ref={diplomaRef}
-          className="diploma-print-target relative overflow-hidden rounded-3xl ring-1 ring-inset ring-[#D4AF6A]/35 bg-[#0D0508] text-[#F5ECE6] p-6 sm:p-10 shadow-2xl"
+          className="diploma-print-target relative mb-4 overflow-hidden rounded-3xl ring-1 ring-inset ring-[#D4AF6A]/35 bg-[#0D0508] text-[#F5ECE6] p-6 sm:p-10 shadow-2xl"
         >
           <img
             src={CHAMBER_ATMOSPHERE.holistic.banner}
@@ -493,6 +494,91 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Shared Chamber Prompt Bar directly beneath the Soul Diploma banner */}
+        <div className="diploma-no-print">
+          <ChamberPromptBar
+            lang={lang}
+            heading={t(lang, {
+              th: 'เปิดห้องใดเพื่อเติมเต็มใบรับรองจิตวิญญาณของคุณ?',
+              ja: '次に紡ぐチャンバーや書き出しを選ぶ',
+              ko: '소울 디플로마에 연결할 챔버를 선택하세요',
+              zh: '接下來想織入哪一座聖殿或匯出證書？',
+              vi: 'Bạn muốn mở cổng nào tiếp theo cho bản tổng hợp?',
+              hi: 'अपनी समग्र रिपोर्ट में अगला कौन सा कक्ष जोड़ें?',
+              es: '¿Qué cámara deseas tejer en tu síntesis?',
+              en: 'Which chamber would you like to weave into your summary?',
+            })}
+            headingIcon={<Sparkles className="w-4 h-4 text-[#C9A25E]" />}
+            presets={[
+              ...ALL_ECOSYSTEM_MODULES.map<ChamberPromptPreset>((modId) => {
+                const unlocked = completedIds.includes(modId);
+                return {
+                  id: `portal-${modId}`,
+                  label: PORTALS[modId].shortTitle[lang],
+                  hint: unlocked
+                    ? t(lang, { th: 'ปลดล็อกแล้ว', ja: '完了', ko: '완료', zh: '已收錄', vi: 'Đã mở', hi: 'पूर्ण', es: 'Tejido', en: 'Woven' })
+                    : t(lang, { th: 'เปิดห้องนี้', ja: '開く', ko: '열기', zh: '前往', vi: 'Mở cổng', hi: 'खोलें', es: 'Abrir', en: 'Open' }),
+                  dotHex: unlocked ? '#5AC4A8' : '#C9A25E',
+                };
+              }),
+              {
+                id: 'export-png',
+                label: t(lang, { th: 'ดาวน์โหลดใบรับรอง PNG', ja: 'PNG証書を保存', ko: 'PNG 디플로마 저장', zh: '下載 PNG 證書', vi: 'Tải chứng nhận PNG', hi: 'PNG डिप्लोमा डाउनलोड', es: 'Descargar Diploma PNG', en: 'Download Diploma PNG' }),
+                hint: 'PNG',
+                dotHex: '#E0B46B',
+              },
+              {
+                id: 'export-story',
+                label: t(lang, { th: 'สร้างการ์ดสตอรี่ 9:16', ja: '9:16ストーリーカード', ko: '9:16 스토리 카드', zh: '9:16 動態卡', vi: 'Thẻ 9:16 Story', hi: '9:16 स्टोरी कार्ड', es: 'Tarjeta 9:16 Story', en: '9:16 Story Card' }),
+                hint: '9:16',
+                dotHex: '#A684F0',
+              },
+            ]}
+            onSelectPreset={(preset) => {
+              if (preset.id === 'export-png') {
+                void handleDownloadDiplomaPng();
+                return;
+              }
+              if (preset.id === 'export-story') {
+                void handleOpenStoryCard();
+                return;
+              }
+              if (preset.id.startsWith('portal-')) {
+                onSelectPortal(preset.id.slice(7) as PortalId);
+              }
+            }}
+            onSubmitText={(text) => {
+              const lower = text.toLowerCase();
+              if (lower.includes('png') || lower.includes('download')) {
+                void handleDownloadDiplomaPng();
+                return;
+              }
+              if (lower.includes('story') || lower.includes('9:16')) {
+                void handleOpenStoryCard();
+                return;
+              }
+              const matched = ALL_ECOSYSTEM_MODULES.find(
+                (modId) =>
+                  modId.toLowerCase().includes(lower) ||
+                  PORTALS[modId].shortTitle[lang].toLowerCase().includes(lower)
+              );
+              if (matched) {
+                onSelectPortal(matched);
+              }
+            }}
+            presetButtonLabel={t(lang, {
+              th: 'ห้องต่างๆ',
+              ja: 'チャンバー',
+              ko: '챔버 선택',
+              zh: '聖殿模組',
+              vi: 'Chọn cổng',
+              hi: 'कक्ष चुनें',
+              es: 'Cámaras',
+              en: 'Chambers',
+            })}
+          />
         </div>
 
         {/* Keepsake Export & Actions Bar */}

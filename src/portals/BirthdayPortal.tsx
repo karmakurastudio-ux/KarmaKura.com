@@ -20,6 +20,7 @@ import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { DobThreeColumnPicker } from '../components/DobThreeColumnPicker';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { renderBirthdayShareCard } from '../lib/birthdayCardCanvas';
 import celestialObservatoryImg from '../assets/images/birth-chart-zodiac-constellation.jpg';
 
@@ -273,8 +274,93 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
             imageSrc={celestialObservatoryImg}
           />
 
+          {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+          <ChamberPromptBar
+            lang={lang}
+            heading={t(lang, {
+              th: 'เปิดดูรหัสวันเกิดส่วนใดดี?',
+              ja: '誕生日の設計図のどこを見ますか？',
+              ko: '생일 설계도의 어떤 부분을 살펴볼까요?',
+              zh: '想探索生辰星盤的哪一章？',
+              vi: 'Bạn muốn khám phá phần nào của bản đồ ngày sinh?',
+              hi: 'अपनी जन्म कुंडली का कौन सा भाग देखना चाहेंगे?',
+              es: '¿Qué parte de tu mapa natal deseas explorar?',
+              en: 'Which layer of your birth cipher calls to you?',
+            })}
+            headingIcon={<Calendar className="w-4 h-4 text-[#C9A25E]" />}
+            presets={[
+              {
+                id: 'all',
+                label: t(lang, { th: 'ภาพรวมวันเกิดทั้งหมด', ja: '誕生チャート全体', ko: '전체 생일 차트', zh: '完整生辰星盤', vi: 'Toàn bộ bản đồ ngày sinh', hi: 'संपूर्ण जन्म मानचित्र', es: 'Mapa natal completo', en: 'Full Birth Blueprint' }),
+                dotHex: '#C9A25E',
+              },
+              {
+                id: 'pillars',
+                label: t(lang, { th: '4 เสาหลักและธาตุประจำตัว', ja: '四柱と守護エレメント', ko: '4기둥과 수호 원소', zh: '四柱命盤與本命元素', vi: '4 Trụ & Nguyên Tố', hi: '4 स्तंभ और तत्व', es: 'Cuatro Pilares y Elemento', en: 'Four Pillars & Element' }),
+                dotHex: '#818CF8',
+              },
+              {
+                id: 'allies',
+                label: t(lang, { th: 'สัญลักษณ์และผู้พิทักษ์ประจำวันเกิด', ja: '守護シンボルとカード', ko: '수호 상징과 아르카나', zh: '守護象徵與本命牌', vi: 'Biểu tượng & Lá bài hộ mệnh', hi: 'रक्षक प्रतीक और अर्काना', es: 'Aliados y Carta Guardiana', en: 'Guardian Allies & Arcana' }),
+                dotHex: '#5AC4A8',
+              },
+              {
+                id: 'edit_dob',
+                label: t(lang, { th: 'เปลี่ยนวันเดือนปีเกิด', ja: '生年月日を変更する', ko: '생년월일 변경하기', zh: '更改出生日期', vi: 'Đổi ngày tháng năm sinh', hi: 'जन्मतिथि बदलें', es: 'Cambiar fecha de nacimiento', en: 'Edit Date of Birth' }),
+                dotHex: '#E08A4B',
+              },
+              {
+                id: 'share_card',
+                label: t(lang, { th: 'สร้างการ์ดวันเกิดสำหรับแชร์', ja: 'バースデーカードを作成', ko: '생일 공유 카드 만들기', zh: '生成生辰分享卡', vi: 'Tạo thẻ ngày sinh', hi: 'बर्थडे शेयर कार्ड बनाएँ', es: 'Crear tarjeta natal', en: 'Open Birth Share Card' }),
+                dotHex: '#E0687E',
+              },
+            ] as ChamberPromptPreset[]}
+            activePresetId={dobDrawerOpen ? 'edit_dob' : activeChartPanel}
+            onSelectPreset={(preset) => {
+              if (preset.id === 'all' || preset.id === 'pillars' || preset.id === 'allies') {
+                setActiveChartPanel(preset.id);
+              } else if (preset.id === 'edit_dob') {
+                setDobDrawerOpen(true);
+              } else if (preset.id === 'share_card' && blueprint) {
+                handleOpenBirthdayCard();
+              }
+            }}
+            onSubmitText={(text) => {
+              const iso = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+              if (iso) {
+                setDobInput(iso[1]);
+                onUpdateDob(iso[1], genderInput);
+                setJustSavedChronicle(true);
+                return;
+              }
+              const lower = text.toLowerCase();
+              if (lower.includes('pillar') || lower.includes('4')) {
+                setActiveChartPanel('pillars');
+              } else if (lower.includes('all') || lower.includes('full')) {
+                setActiveChartPanel('all');
+              } else if (lower.includes('guard') || lower.includes('ally') || lower.includes('symbol')) {
+                setActiveChartPanel('allies');
+              } else if (lower.includes('card') || lower.includes('share')) {
+                if (blueprint) handleOpenBirthdayCard();
+              } else {
+                setDobDrawerOpen(true);
+              }
+            }}
+            presetButtonLabel={t(lang, {
+              th: 'มุมมอง',
+              ja: 'セクション',
+              ko: '섹션',
+              zh: '章節',
+              vi: 'Mục xem',
+              hi: 'अनुभाग',
+              es: 'Capas',
+              en: 'Layers',
+            })}
+            className="mb-3"
+          />
+
       {/* Unified Quiet Inline DOB + Panel Control Bar */}
-      <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/8 dark:border-white/10 overflow-hidden">
+      <div className="rounded-xl bg-[#16120F]/86 backdrop-blur-xl border border-[#C9A25E]/22 overflow-hidden">
         <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-[#4E5366] dark:text-[#C5BEB2] min-w-0">
             <span className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold text-[#181A22] dark:text-[#F5EFE6]">

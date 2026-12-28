@@ -149,7 +149,7 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
   return (
     <>
       {/* Desktop Floating Rounded Liquid Glass Left Island */}
-      <aside className="relative z-40 overflow-visible hidden lg:flex w-[224px] xl:w-[236px] shrink-0 flex-col rounded-[26px] liquid-glass-island select-none">
+      <aside className="relative z-40 h-full min-h-0 overflow-hidden hidden lg:flex w-[224px] xl:w-[236px] shrink-0 flex-col rounded-[26px] liquid-glass-island select-none">
         <ThemeAtmosphereLayer slot="left-rail" />
         {railContent()}
       </aside>
@@ -324,7 +324,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
   ];
 
   return (
-    <aside className="relative z-40 overflow-visible hidden xl:flex w-[268px] shrink-0 flex-col rounded-[26px] liquid-glass-island select-none">
+    <aside className="relative z-40 h-full min-h-0 overflow-hidden hidden xl:flex w-[268px] shrink-0 flex-col rounded-[26px] liquid-glass-island select-none">
       {/* Unclipped High Perch: Crow / Raven watching quietly from the upper outer corner above SubtleAdCard */}
       <ThemeAtmosphereLayer slot="right-rail" />
 

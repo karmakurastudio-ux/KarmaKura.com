@@ -1,42 +1,58 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AVATARS } from '../lib/i18n';
 
-export const KarmakuraLogoMark: React.FC<{ className?: string }> = ({ className = 'w-10 h-10' }) => (
-  <svg
-    viewBox="0 0 64 64"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <defs>
-      <linearGradient id="kk-sacred-gold" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#F3E0B2" />
-        <stop offset="50%" stopColor="#D4AF6A" />
-        <stop offset="100%" stopColor="#A68241" />
-      </linearGradient>
-    </defs>
-    <rect
-      x="2"
-      y="2"
-      width="60"
-      height="60"
-      rx="14"
-      className="fill-[#121626]"
-      stroke="url(#kk-sacred-gold)"
-      strokeWidth="2"
-    />
-    <circle cx="32" cy="32" r="20.5" stroke="url(#kk-sacred-gold)" strokeWidth="1.15" strokeOpacity="0.45" />
-    <path
-      d="M37 15.5C29 17.8 24 24.2 24 32C24 39.8 29 46.2 37 48.5C26.8 47.8 18.5 40.8 18.5 32C18.5 23.2 26.8 16.2 37 15.5Z"
-      fill="url(#kk-sacred-gold)"
-    />
-    <path
-      d="M38.5 22.5L40.5 28.8L46.5 31L40.5 33.2L38.5 39.5L36.5 33.2L30.5 31L36.5 28.8L38.5 22.5Z"
-      fill="#F7F1E3"
-    />
-  </svg>
-);
+export const KarmakuraLogoMark: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => {
+  const uid = useId().replace(/:/g, '');
+  const goldId = `kk-gold-${uid}`;
+  const bgId = `kk-bg-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`shrink-0 aspect-square block ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={goldId} x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FAF0D3" />
+          <stop offset="48%" stopColor="#D4AF6A" />
+          <stop offset="100%" stopColor="#946E30" />
+        </linearGradient>
+        <radialGradient id={bgId} cx="32" cy="24" r="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#261E18" />
+          <stop offset="68%" stopColor="#14100D" />
+          <stop offset="100%" stopColor="#0C0907" />
+        </radialGradient>
+      </defs>
+      <circle
+        cx="32"
+        cy="32"
+        r="29.5"
+        fill={`url(#${bgId})`}
+        stroke={`url(#${goldId})`}
+        strokeWidth="2.2"
+      />
+      <circle
+        cx="32"
+        cy="32"
+        r="23"
+        stroke={`url(#${goldId})`}
+        strokeWidth="1"
+        strokeOpacity="0.48"
+      />
+      <path
+        d="M36.8 15.2C28.8 17.6 23.6 24.1 23.6 32C23.6 39.9 28.8 46.4 36.8 48.8C26.4 48.1 18.2 40.9 18.2 32C18.2 23.1 26.4 15.9 36.8 15.2Z"
+        fill={`url(#${goldId})`}
+      />
+      <path
+        d="M39 21.5L41.1 28.3L47.5 30.8L41.1 33.3L39 40.1L36.9 33.3L30.5 30.8L36.9 28.3L39 21.5Z"
+        fill="#FFF8E8"
+      />
+    </svg>
+  );
+};
 
 export const AvatarBadge: React.FC<{
   avatarId: string;

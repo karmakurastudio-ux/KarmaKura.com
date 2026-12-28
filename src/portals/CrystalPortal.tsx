@@ -9,6 +9,7 @@ import { ResilientMedia } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
@@ -154,6 +155,45 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     ? activePreset.label[lang]
     : `${activeStone.name[lang]}${castCount === 3 ? ' · 3' : ''}`;
 
+  const crystalPromptPresets: ChamberPromptPreset[] = useMemo(
+    () =>
+      SITUATION_CRYSTAL_PRESETS.map((preset) => ({
+        id: preset.id,
+        label: preset.label[lang],
+        dotHexes: preset.stoneIds
+          .map((sid) => CRYSTALS.find((c) => c.id === sid)?.accentHex)
+          .filter((hex): hex is string => Boolean(hex)),
+      })),
+    [lang]
+  );
+
+  const handleCrystalFreeformPrompt = (text: string) => {
+    const q = text.toLowerCase();
+    const keywordMap: { id: LifeTopic; re: RegExp }[] = [
+      { id: 'family', re: /family|home|parent|mom|dad|sister|brother|house|ครอบครัว|บ้าน|家族|가족|家庭|gia đình/i },
+      { id: 'work', re: /work|job|boss|career|burnout|stress|office|งาน|เหนื่อย|仕事|직장|職場|công việc/i },
+      { id: 'financial', re: /money|finance|debt|bill|pay|wealth|income|เงิน|การเงิน|お金|재정|財務|tài chính/i },
+      { id: 'relationship', re: /love|heart|partner|crush|breakup|relation|friend|รัก|ความสัมพันธ์|恋|연애|感情|tình cảm/i },
+      { id: 'peace', re: /sleep|anx|overthink|mind|calm|rest|peace|tired|คิดมาก|นอน|眠|불면|失眠|mất ngủ/i },
+    ];
+    const matchedKey = keywordMap.find((k) => k.re.test(q));
+    if (matchedKey) {
+      const preset = SITUATION_CRYSTAL_PRESETS.find((p) => p.id === matchedKey.id);
+      if (preset) {
+        applySituationPreset(preset);
+        return;
+      }
+    }
+    const labelMatch = SITUATION_CRYSTAL_PRESETS.find((p) =>
+      p.label[lang].toLowerCase().includes(q) || q.includes(p.label[lang].toLowerCase())
+    );
+    if (labelMatch) {
+      applySituationPreset(labelMatch);
+      return;
+    }
+    performCast(3);
+  };
+
   const setupContent = (
     <div className="space-y-4">
       <PortalHeroBanner
@@ -163,57 +203,39 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
         imageSrc={crystalAltarImg}
       />
 
-      {/* Premade Situation-Awareness Crystal Presets for Real-Life Emotional Support */}
-      <div className="p-4 sm:p-5 rounded-xl bg-white/95 dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-3">
-        <div className="space-y-0.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14532D] dark:text-[#86B8A8]">
-            <HeartHandshake className="w-4 h-4 shrink-0" />
-            <span>
-              {t(lang, {
-                th: 'วันนี้ใจของคุณกำลังถือเรื่องอะไรอยู่?',
-                ja: '今、心にある想いは？',
-                ko: '지금 마음에 담긴 이야기는?',
-                zh: '此刻心頭最牽掛的是什麼？',
-                vi: 'Hôm nay lòng bạn đang bận tâm điều gì?',
-                hi: 'आज आपके मन में क्या चल रहा है?',
-                es: '¿Qué guarda tu corazón hoy?',
-                en: 'What is on your heart today?',
-              })}
-            </span>
-          </div>
-        </div>
+      {/* Shared Chamber Prompt Bar directly beneath the banner */}
+      <ChamberPromptBar
+        lang={lang}
+        heading={t(lang, {
+          th: 'วันนี้ใจของคุณกำลังถือเรื่องอะไรอยู่?',
+          ja: '今、心にある想いは？',
+          ko: '지금 마음에 담긴 이야기는?',
+          zh: '此刻心頭最牽掛的是什麼？',
+          vi: 'Hôm nay lòng bạn đang bận tâm điều gì?',
+          hi: 'आज आपके मन में क्या चल रहा है?',
+          es: '¿Qué guarda tu corazón hoy?',
+          en: 'What is on your heart today?',
+        })}
+        headingIcon={<HeartHandshake className="w-4 h-4 shrink-0" />}
+        presets={crystalPromptPresets}
+        activePresetId={activePreset?.id || null}
+        onSelectPreset={(item) => {
+          const found = SITUATION_CRYSTAL_PRESETS.find((p) => p.id === item.id);
+          if (found) applySituationPreset(found);
+        }}
+        onSubmitText={handleCrystalFreeformPrompt}
+      />
 
-        <div className="flex flex-wrap gap-2">
-          {SITUATION_CRYSTAL_PRESETS.map((preset) => {
-            const selected = activePreset?.id === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applySituationPreset(preset)}
-                className={`px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors text-left min-h-[40px] ${
-                  selected
-                    ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#C6A052] dark:bg-[#C6A052] dark:text-[#121110]'
-                    : 'border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-[#F7F4EE] dark:hover:bg-[#1E1C1A]'
-                }`}
-              >
-                {preset.label[lang]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Control Bar: Random Intuition Cast */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-200 dark:border-stone-800">
-        <div className="inline-flex items-center p-1 rounded-lg bg-[#EBE6DF] dark:bg-[#1E1C1A] self-start">
+      {/* Control Bar: 1-Stone Cast, 3-Crystal Heart Spread, and Cast Stones directly below */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#C9A25E]/15">
+        <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/85 border border-[#C9A25E]/18 self-start">
           <button
             type="button"
             onClick={() => performCast(1)}
-            className={`px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-normal leading-snug min-h-[38px] ${
+            className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-normal leading-snug min-h-[38px] ${
               !activePreset && castCount === 1
-                ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                : 'text-stone-600 dark:text-stone-400'
+                ? 'bg-[#C9A25E]/20 text-[#F5E3BC] border border-[#C9A25E]/40'
+                : 'text-[#B5A796] hover:text-[#F3ECE0] border border-transparent'
             }`}
           >
             {t(lang, {
@@ -230,10 +252,10 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
           <button
             type="button"
             onClick={() => performCast(3)}
-            className={`px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-normal leading-snug min-h-[38px] ${
+            className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-normal leading-snug min-h-[38px] ${
               !activePreset && castCount === 3
-                ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                : 'text-stone-600 dark:text-stone-400'
+                ? 'bg-[#C9A25E]/20 text-[#F5E3BC] border border-[#C9A25E]/40'
+                : 'text-[#B5A796] hover:text-[#F3ECE0] border border-transparent'
             }`}
           >
             {t(lang, {
@@ -253,7 +275,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
           <button
             type="button"
             onClick={() => performCast(castCount)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-[13px] sm:text-sm font-medium rounded-lg bg-[#1E3A8A] text-white hover:bg-[#172E6E] dark:bg-[#C6A052] dark:text-[#121110] transition-colors whitespace-normal leading-snug min-h-[42px]"
+            className="inline-flex items-center gap-2 px-4 py-2 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B06D] transition-colors whitespace-normal leading-snug min-h-[42px] shadow-[0_6px_18px_rgba(201,162,94,0.22)]"
           >
             <Gem className="w-4 h-4 shrink-0" />
             <span>
@@ -273,7 +295,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
             type="button"
             onClick={() => performCast(castCount)}
             aria-label={copy.reset}
-            className="p-2 rounded-lg border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 min-h-[42px] min-w-[42px] inline-flex items-center justify-center"
+            className="p-2 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-[#EAD5A7] min-h-[42px] min-w-[42px] inline-flex items-center justify-center transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
           </button>

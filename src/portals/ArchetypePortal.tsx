@@ -39,6 +39,7 @@ import { jungleAudioEngine } from '../lib/jungleAudioEngine';
 import { t } from '../lib/i18n';
 import { InlinePlayButton } from '../components/InlinePlayButton';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import {
   loadUnifiedEcosystemProfile,
   requestGlobalPortalNavigation,
@@ -525,7 +526,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
       {view === 'landing' && (
         <>
           {/* HERO SECTION */}
-          <section className="relative overflow-hidden rounded-[28px] liquid-glass text-[#F5ECE6]">
+          <section className="relative mb-4 overflow-hidden rounded-[28px] liquid-glass text-[#F5ECE6]">
             <img
               src={CHAMBER_ATMOSPHERE.archetype.banner}
               alt={CHAMBER_ATMOSPHERE.archetype.alt}
@@ -736,6 +737,130 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
               </div>
             </div>
           </section>
+
+          {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+          <div className="space-y-3.5">
+            <ChamberPromptBar
+              lang={lang}
+              heading={t(lang, {
+                th: 'เลือกโหมดแบบทดสอบหรือค้นหาต้นแบบจิตวิญญาณ',
+                ja: '診断モードや64の原型を選ぶ',
+                ko: '퀴즈 모드나 64가지 원형을 선택하세요',
+                zh: '選擇測驗模式或搜尋 64 靈魂原型',
+                vi: 'Chọn chế độ trắc nghiệm hoặc tìm nguyên mẫu',
+                hi: 'क्विज़ मोड या 64 व्यक्तित्व रूप चुनें',
+                es: 'Elige tu modo o explora los 64 arquetipos',
+                en: 'Which mirror or archetype would you like to explore?',
+              })}
+              headingIcon={<Compass className="w-4 h-4 text-[#C9A25E]" />}
+              presets={[
+                {
+                  id: 'mode-quick',
+                  label: t(lang, { th: 'Quick Match (24 ข้อ)', ja: 'クイック診断 (24問)', ko: '퀵 매치 (24문항)', zh: '快速測驗 (24 題)', vi: 'Trắc nghiệm nhanh (24)', hi: 'क्विक मैच (24)', es: 'Rápido (24 preguntas)', en: 'Quick Match (24 questions)' }),
+                  hint: '3 min',
+                  dotHex: '#C9A25E',
+                },
+                {
+                  id: 'mode-deep',
+                  label: t(lang, { th: 'Deep Dive (60 ข้อ)', ja: 'ディープ診断 (60問)', ko: '딥 다이브 (60문항)', zh: '深度解析 (60 題)', vi: 'Chuyên sâu (60)', hi: 'डीप डाइव (60)', es: 'Profundo (60 preguntas)', en: 'Deep Dive (60 questions)' }),
+                  hint: '8 min',
+                  dotHex: '#A78BFA',
+                },
+                ...FEATURED_HERO_CODES.map<ChamberPromptPreset>((code) => {
+                  const sample = resolveArchetypeProfile(code);
+                  return {
+                    id: `code-${code}`,
+                    label: sample.baseTitle,
+                    hint: `${code} · ${sample.element}`,
+                    dotHex: '#E8C987',
+                  };
+                }),
+              ]}
+              activePresetId={`code-${featuredCode}`}
+              onSelectPreset={(preset) => {
+                if (preset.id === 'mode-quick') {
+                  setMode('quick');
+                  return;
+                }
+                if (preset.id === 'mode-deep') {
+                  setMode('deep');
+                  return;
+                }
+                if (preset.id.startsWith('code-')) {
+                  const code = preset.id.slice(5);
+                  setFeaturedCode(code);
+                  if (savedResult) {
+                    handleInspectCodeInCompare(code);
+                  }
+                }
+              }}
+              onSubmitText={(text) => {
+                const lower = text.trim().toLowerCase();
+                const matched = ALL_64_ARCHETYPES.find(
+                  (a) =>
+                    a.code.toLowerCase() === lower ||
+                    a.baseTitle.toLowerCase().includes(lower) ||
+                    a.spiritAnimal.toLowerCase().includes(lower)
+                );
+                if (matched) {
+                  setFeaturedCode(matched.code);
+                  if (savedResult) {
+                    handleInspectCodeInCompare(matched.code);
+                  }
+                  return;
+                }
+                if (lower.includes('deep') || lower.includes('60')) {
+                  startTest('deep');
+                } else {
+                  startTest(mode);
+                }
+              }}
+              presetButtonLabel={t(lang, {
+                th: 'ต้นแบบ',
+                ja: '原型',
+                ko: '원형',
+                zh: '原型',
+                vi: 'Nguyên mẫu',
+                hi: 'रूप',
+                es: 'Arquetipos',
+                en: 'Archetypes',
+              })}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <LiquidSegmentedPill
+                ariaLabel="Quiz mode"
+                value={mode}
+                onChange={(next) => setMode(next)}
+                options={[
+                  { value: 'quick', label: 'Quick Match (24)' },
+                  { value: 'deep', label: 'Deep Dive (60)' },
+                ]}
+              />
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {savedResult && (
+                  <button
+                    type="button"
+                    onClick={handleOpenSavedResult}
+                    className="liquid-press inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16120F]/90 border border-[#C9A25E]/30 hover:border-[#C9A25E]/60 text-[#F3ECE0] text-xs sm:text-sm font-medium transition-all min-h-[42px]"
+                  >
+                    <Eye className="w-4 h-4 text-[#C9A25E]" />
+                    <span>View my last mirror</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => startTest(mode)}
+                  className="liquid-press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#DFBE7B] to-[#C4964B] hover:brightness-105 text-[#14100C] font-semibold text-xs sm:text-sm transition-all min-h-[42px]"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Start Quiz</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
 
           {/* 3 VALUE CARDS */}
           <section className="space-y-4">

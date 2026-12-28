@@ -508,7 +508,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
       />
 
       {/* TIER 1: Visual-First Atmospheric Sanctuary Banner */}
-      <section className="relative overflow-visible rounded-[28px] liquid-glass min-h-[220px] sm:min-h-[270px] flex items-end">
+      <section className="relative mb-4 overflow-hidden rounded-[28px] liquid-glass min-h-[220px] sm:min-h-[270px] flex items-end">
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0">
           <ResilientMedia
             src={CHAMBER_ATMOSPHERE.home.banner}

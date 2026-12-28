@@ -32,13 +32,14 @@ import {
   TRADITION_ORDER,
 } from '../data/sacredWisdomData';
 import { renderIlluminatedWisdomCard } from '../lib/wisdomCardCanvas';
-import { getLanguageDirection, isRtlLanguage } from '../lib/i18n';
+import { getLanguageDirection, isRtlLanguage, t } from '../lib/i18n';
 import { InlinePlayButton } from '../components/InlinePlayButton';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { TraditionGuideSilhouette } from '../components/TraditionGuideSilhouette';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import {
   hasInstalledVoiceForLang,
   sanitizeTtsText,
@@ -727,13 +728,69 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
         imageSrc={sacredTempleHallImg}
       />
 
-      {/* Top Utility Ribbon: Daily Morning Verse Streak + Bookmarks */}
-      <section className="rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-[#FBF9F5] dark:bg-[#181614] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+      <ChamberPromptBar
+        lang={lang}
+        heading={t(lang, {
+          th: 'เรื่องใดที่อยู่ในใจคุณวันนี้?',
+          ja: '今、あなたの心にある問いは？',
+          ko: '오늘 마음에 품고 있는 주제는 무엇인가요?',
+          zh: '今天你心中牽掛什麼？',
+          vi: 'Điều gì đang ở trong lòng bạn hôm nay?',
+          hi: 'आज आपके मन में क्या विषय है?',
+          es: '¿Qué llevas hoy en tu corazón?',
+          en: 'What is on your heart today?',
+        })}
+        headingIcon={<BookOpen className="w-4 h-4 text-[#C9A25E]" />}
+        presets={SACRED_FOCUS_OPTIONS.map<ChamberPromptPreset>((opt) => ({
+          id: opt.id,
+          label: pickSacredText(opt.label, lang, rtlMode),
+          hint: pickSacredText(opt.prompt, lang, rtlMode),
+          dotHex: trad.colors.primary || '#C9A25E',
+        }))}
+        activePresetId={focus}
+        onSelectPreset={(preset) => handleSelectFocus(preset.id as SacredFocusId)}
+        onSubmitText={(text) => {
+          const lower = text.toLowerCase();
+          const matchedTrad = TRADITION_ORDER.find((id) => {
+            const item = SACRED_TRADITIONS[id];
+            return (
+              id.toLowerCase().includes(lower) ||
+              pickSacredText(item.title, lang, rtlMode).toLowerCase().includes(lower)
+            );
+          });
+          if (matchedTrad) {
+            handleSelectTradition(matchedTrad);
+          }
+          const matchedFocus = SACRED_FOCUS_OPTIONS.find(
+            (opt) =>
+              pickSacredText(opt.label, lang, rtlMode).toLowerCase().includes(lower) ||
+              pickSacredText(opt.prompt, lang, rtlMode).toLowerCase().includes(lower)
+          );
+          if (matchedFocus) {
+            handleSelectFocus(matchedFocus.id);
+          }
+          handlePerformRitualDraw();
+        }}
+        presetButtonLabel={t(lang, {
+          th: 'หัวข้อใจ',
+          ja: 'テーマ',
+          ko: '주제',
+          zh: '心境主題',
+          vi: 'Chủ đề',
+          hi: 'विषय',
+          es: 'Enfoque',
+          en: 'Focus',
+        })}
+      />
+
+      {/* Top Utility Ribbon: Daily Morning Verse Streak + Bookmarks + Draw Verse */}
+      <section className="rounded-2xl border border-[#C9A25E]/22 bg-[#16120F]/88 backdrop-blur-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
             style={{
-              backgroundColor: `${SACRED_TRADITIONS[dailyVerse.tradition].colors.primary}18`,
+              backgroundColor: `${SACRED_TRADITIONS[dailyVerse.tradition].colors.primary}20`,
               color: SACRED_TRADITIONS[dailyVerse.tradition].colors.primary,
             }}
           >
@@ -743,9 +800,9 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
             />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
-              <span className="font-semibold text-stone-800 dark:text-stone-200 inline-flex items-center gap-1.5">
-                <Sun className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#A89882]">
+              <span className="font-semibold text-[#F3ECE0] inline-flex items-center gap-1.5">
+                <Sun className="w-3.5 h-3.5 text-[#D8B46D] shrink-0" />
                 {tx('Morning Verse & Daily Blessing', 'ข้อคิดยามเช้าและพรประจำวัน', 'פסוק הבוקר וברכה יומית')}
               </span>
               <span aria-hidden="true">·</span>
@@ -759,7 +816,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                   : tx('Begin your morning streak', 'เริ่มสะสมพรประจำวันวันนี้', 'התחל רצף התבוננות יומי')}
               </span>
             </div>
-            <p className="text-[13px] sm:text-sm text-stone-700 dark:text-stone-300 whitespace-normal leading-snug max-w-xl">
+            <p className="text-[13px] sm:text-sm text-[#D8CBB8] whitespace-normal leading-snug max-w-xl">
               “{pickSacredText(dailyVerse.quote, lang, rtlMode)}”
             </p>
           </div>
@@ -768,10 +825,21 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={handleOpenMorningVerse}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-medium bg-stone-900 text-[#FAF7F0] dark:bg-[#E7C983] dark:text-[#181410] hover:opacity-90 transition-opacity whitespace-normal leading-snug min-h-[42px]"
+            onClick={handlePerformRitualDraw}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold bg-gradient-to-b from-[#DFBE7B] to-[#C4964B] text-[#14100C] hover:brightness-105 transition-all whitespace-normal leading-snug min-h-[42px]"
           >
-            <Flame className="w-4 h-4 shrink-0" />
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>
+              {tx('Receive Verse', 'รับข้อคิดศักดิ์สิทธิ์', 'קבל פסוק')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenMorningVerse}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-medium border border-[#C9A25E]/30 bg-[#1B1612]/90 text-[#F3ECE0] hover:border-[#C9A25E]/60 transition-colors whitespace-normal leading-snug min-h-[42px]"
+          >
+            <Flame className="w-4 h-4 text-[#D8B46D] shrink-0" />
             <span>
               {claimedDailyToday
                 ? tx('Read Today’s Verse', 'อ่านข้อคิดวันนี้', 'קרא את פסוק היום')
@@ -782,7 +850,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
           <button
             type="button"
             onClick={() => setBookmarksOpen((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-medium border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-normal leading-snug min-h-[42px]"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-medium border border-[#C9A25E]/22 bg-[#14110E]/85 text-[#D8CBB8] hover:border-[#C9A25E]/50 hover:text-[#F3ECE0] transition-colors whitespace-normal leading-snug min-h-[42px]"
           >
             <Bookmark className="w-4 h-4 shrink-0" />
             <span>
@@ -951,45 +1019,6 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
               {trad.figures.join(', ')} — <span className="italic">{trad.sources.join(', ')}</span>
             </p>
-          </div>
-        </div>
-
-        {/* Heart Focus Area Selector — Single-Column on Mobile/Tablet */}
-        <div className="space-y-3">
-          <div className="text-xs text-stone-500 dark:text-stone-400">
-            {tx('02. What is on Your Heart Today?', '02. เรื่องใดที่อยู่ในใจคุณวันนี้?', '02. מה יושב על לבך היום?')}
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-            {SACRED_FOCUS_OPTIONS.map((opt) => {
-              const active = focus === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleSelectFocus(opt.id)}
-                  style={
-                    active
-                      ? {
-                          borderColor: trad.colors.primary,
-                          backgroundColor: `${trad.colors.primary}12`,
-                        }
-                      : undefined
-                  }
-                  className={`p-4 rounded-xl border text-start transition-colors min-h-[68px] flex flex-col justify-between gap-1.5 ${
-                    active
-                      ? 'text-stone-950 dark:text-stone-50 font-semibold'
-                      : 'border-stone-200 dark:border-stone-800 bg-[#FBF9F5]/70 dark:bg-[#171513] text-stone-700 dark:text-stone-300 hover:border-stone-300 dark:hover:border-stone-700'
-                  }`}
-                >
-                  <span className="text-[13px] sm:text-sm leading-snug whitespace-normal">
-                    {pickSacredText(opt.label, lang, rtlMode)}
-                  </span>
-                  <span className="text-xs font-normal text-stone-500 dark:text-stone-400 whitespace-normal leading-snug">
-                    {pickSacredText(opt.prompt, lang, rtlMode)}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
       </section>

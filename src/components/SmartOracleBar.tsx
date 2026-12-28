@@ -26,6 +26,7 @@ import { buildLifeChronicle } from '../lib/lifeChronicle';
 import { stopSpeaking } from '../lib/soundAndVoice';
 import { TraditionGuideSilhouette } from './TraditionGuideSilhouette';
 import { InlinePlayButton } from './InlinePlayButton';
+import { ChamberPromptBar, ChamberPromptPreset } from './ChamberPromptBar';
 
 interface SmartOracleBarProps {
   lang: Language;
@@ -178,81 +179,10 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
 }) => {
   const copy = UI_COPY[lang];
   const [query, setQuery] = useState('');
+  const [activePresetId, setActivePresetId] = useState<string>('tarot');
   const [output, setOutput] = useState<SmartOutput | null>(null);
   const [ritual, setRitual] = useState<RitualState | null>(null);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const timerRef = useRef<number | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  const rotatingPlaceholders = [
-    t(lang, {
-      th: 'กระซิบคำถามในใจ...',
-      ja: '問いをささやく...',
-      ko: '질문을 속삭여 보세요...',
-      zh: '輕聲低語疑問...',
-      vi: 'Thì thầm một câu hỏi...',
-      hi: 'अपना प्रश्न फुसफुसाएँ...',
-      es: 'Susurra una pregunta...',
-      en: 'Whisper a question...',
-    }),
-    t(lang, {
-      th: 'เปิดไพ่ลางสังหรณ์วันนี้...',
-      ja: '今日の予兆を引く...',
-      ko: '오늘의 징조를 뽑아보세요...',
-      zh: '抽取今日預兆...',
-      vi: 'Rút một điềm báo cho hôm nay...',
-      hi: 'आज का शकुन चुनें...',
-      es: 'Saca un presagio para hoy...',
-      en: 'Pull a Tarot omen for today...',
-    }),
-    t(lang, {
-      th: 'ถอดรหัสความฝันเมื่อคืน...',
-      ja: '昨夜の夢を読み解く...',
-      ko: '어젯밤 꿈의 의미를 물어보세요...',
-      zh: '解讀昨晚的夢境...',
-      vi: 'Giải mã giấc mơ đêm qua...',
-      hi: 'रात के सपने का अर्थ जानें...',
-      es: 'Descifra el sueño de anoche...',
-      en: 'Decode last night’s dream...',
-    }),
-    t(lang, {
-      th: 'รับเลขมงคลหรือหินยึดใจ...',
-      ja: '今日の数字や守護石を探す...',
-      ko: '오늘의 행운 숫자나 수호석 찾기...',
-      zh: '領取今日數字或心靈錨石...',
-      vi: 'Nhận số may mắn hoặc đá hộ mệnh...',
-      hi: 'आज के शुभ अंक या रत्न जानें...',
-      es: 'Encuentra tus cifras o cristal de hoy...',
-      en: 'Claim today’s digits or crystal anchor...',
-    }),
-  ];
-
-  useEffect(() => {
-    if (query.trim().length > 0) return;
-    const id = window.setInterval(() => {
-      setPlaceholderIndex((prev) => (prev + 1) % rotatingPlaceholders.length);
-    }, 3600);
-    return () => window.clearInterval(id);
-  }, [query, rotatingPlaceholders.length]);
-
-  useEffect(() => {
-    if (!suggestionsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setSuggestionsOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSuggestionsOpen(false);
-    };
-    window.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [suggestionsOpen]);
 
   useEffect(() => {
     return () => {
@@ -448,9 +378,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
     });
   };
 
-  const handleSmartSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const raw = query.trim();
+  const submitSmartText = (inputRaw: string) => {
+    const raw = inputRaw.trim();
     if (!raw) {
       runTarotDraw();
       return;
@@ -514,16 +443,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
     }
   };
 
-  const activeKind = ritual?.kind || output?.kind || null;
-  void activeKind;
-
-  const quickSuggestions: {
-    id: string;
-    label: string;
-    hint: string;
-    icon: React.ReactNode;
-    onSelect: () => void;
-  }[] = [
+  const oraclePresets: ChamberPromptPreset[] = [
     {
       id: 'tarot',
       label: t(lang, {
@@ -537,8 +457,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: 'Pull Your Omen',
       }),
       hint: 'Tarot',
+      dotHex: '#E0687E',
       icon: <Sparkles className="w-4 h-4 text-[#E0687E] shrink-0" />,
-      onSelect: () => runTarotDraw(),
     },
     {
       id: 'ouija',
@@ -553,8 +473,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: 'Dare to Ask · Yes or No',
       }),
       hint: 'Spirit Sign',
+      dotHex: '#E0687E',
       icon: <Flame className="w-4 h-4 text-[#E0687E] shrink-0" />,
-      onSelect: () => runSpiritYesNo(query),
     },
     {
       id: 'lucky',
@@ -569,8 +489,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: "Claim Today's Digits",
       }),
       hint: 'Lucky Seed',
+      dotHex: '#D4AF6A',
       icon: <Dices className="w-4 h-4 text-[#D4AF6A] shrink-0" />,
-      onSelect: () => runLuckySeed(),
     },
     {
       id: 'crystal',
@@ -585,8 +505,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: 'Find Your Anchor',
       }),
       hint: 'Crystal',
+      dotHex: '#5AC4A8',
       icon: <Gem className="w-4 h-4 text-[#5AC4A8] shrink-0" />,
-      onSelect: () => runCrystalMatch(),
     },
     {
       id: 'dream',
@@ -601,8 +521,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: 'Decode the Shadow',
       }),
       hint: 'Dream',
+      dotHex: '#9CB8E6',
       icon: <Moon className="w-4 h-4 text-[#9CB8E6] shrink-0" />,
-      onSelect: () => runDreamDecode(query),
     },
     {
       id: 'wisdom',
@@ -617,55 +537,92 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         en: 'Sacred Verse',
       }),
       hint: 'Scripture',
+      dotHex: '#D4AF6A',
       icon: <BookOpen className="w-4 h-4 text-[#D4AF6A] shrink-0" />,
-      onSelect: () => runSacredVerse(),
     },
   ];
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const filteredSuggestions = normalizedQuery
-    ? quickSuggestions.filter(
-        (item) =>
-          item.label.toLowerCase().includes(normalizedQuery) ||
-          item.hint.toLowerCase().includes(normalizedQuery)
-      )
-    : quickSuggestions;
-  const visibleSuggestions = filteredSuggestions.length > 0 ? filteredSuggestions : quickSuggestions;
+  const handleSelectOraclePreset = (preset: ChamberPromptPreset) => {
+    setActivePresetId(preset.id);
+    switch (preset.id) {
+      case 'tarot':
+        runTarotDraw();
+        break;
+      case 'ouija':
+        runSpiritYesNo(query);
+        break;
+      case 'lucky':
+        runLuckySeed();
+        break;
+      case 'crystal':
+        runCrystalMatch();
+        break;
+      case 'dream':
+        runDreamDecode(query);
+        break;
+      case 'wisdom':
+        runSacredVerse();
+        break;
+      default:
+        runTarotDraw();
+    }
+  };
 
   return (
-    <section
-      ref={containerRef}
-      className="relative z-20 rounded-[24px] sm:rounded-[26px] liquid-glass p-3 sm:p-5 space-y-3"
-    >
-      {/* Unified Single-Row Smart Input + Predictive Suggestions Dropdown */}
-      <div className="relative">
-        <form
-          onSubmit={(e) => {
-            setSuggestionsOpen(false);
-            handleSmartSubmit(e);
-          }}
-          className="flex items-center gap-2"
+    <section className="relative z-20 space-y-3.5">
+      <ChamberPromptBar
+        lang={lang}
+        heading={t(lang, {
+          th: 'วันนี้คุณอยากเปิดเผยสัญญาณใด?',
+          ja: '今日、どんな啓示を受け取りますか？',
+          ko: '오늘 어떤 징조를 열어볼까요?',
+          zh: '今天想揭開哪一道啟示？',
+          vi: 'Hôm nay bạn muốn hé lộ điều gì?',
+          hi: 'आज आप कौन सा संकेत जानना चाहते हैं?',
+          es: '¿Qué señal deseas revelar hoy?',
+          en: 'What do you wish to uncover today?',
+        })}
+        headingIcon={<Sparkles className="w-4 h-4 text-[#C9A25E]" />}
+        presets={oraclePresets}
+        activePresetId={activePresetId}
+        value={query}
+        onValueChange={setQuery}
+        onSelectPreset={handleSelectOraclePreset}
+        onSubmitText={(text) => submitSmartText(text)}
+        presetButtonLabel={t(lang, {
+          th: 'เลือกคำทำนาย',
+          ja: 'リーディング',
+          ko: '리딩 선택',
+          zh: '選擇啟示',
+          vi: 'Chọn gợi ý',
+          hi: 'संकेत चुनें',
+          es: 'Lecturas',
+          en: 'Readings',
+        })}
+      />
+
+      {/* Primary Reveal Action Row directly beneath the shared prompt bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <span className="text-xs text-[#A89882]">
+          {t(lang, {
+            th: 'พิมพ์คำถาม ความฝัน หรือวันเกิด (YYYY-MM-DD)',
+            ja: '質問・夢・生年月日（YYYY-MM-DD）を入力',
+            ko: '질문, 꿈 또는 생년월일(YYYY-MM-DD)을 입력하세요',
+            zh: '輸入問題、夢境或出生日期（YYYY-MM-DD）',
+            vi: 'Nhập câu hỏi, giấc mơ hoặc ngày sinh (YYYY-MM-DD)',
+            hi: 'प्रश्न, सपना या जन्मतिथि (YYYY-MM-DD) लिखें',
+            es: 'Escribe una pregunta, sueño o fecha (YYYY-MM-DD)',
+            en: 'Ask a question, dream symbol, or birth date (YYYY-MM-DD)',
+          })}
+        </span>
+        <button
+          type="button"
+          onClick={() => submitSmartText(query)}
+          className="group liquid-press inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-gradient-to-b from-[#DFBE7B] to-[#C4964B] text-[#14100C] shadow-[0_10px_28px_-10px_rgba(201,162,94,0.6)] hover:brightness-105 transition-all whitespace-nowrap min-h-[42px] shrink-0"
         >
-          <div className="relative flex-1 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#E8C987]/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onFocus={() => setSuggestionsOpen(true)}
-              onClick={() => setSuggestionsOpen(true)}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setSuggestionsOpen(true);
-              }}
-              placeholder={rotatingPlaceholders[placeholderIndex]}
-              aria-expanded={suggestionsOpen}
-              aria-autocomplete="list"
-              className="w-full pl-10 pr-3.5 py-2.5 sm:py-3 text-sm sm:text-[15px] rounded-2xl bg-white/[0.06] backdrop-blur-xl border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] text-white placeholder:text-white/45 focus:outline-none focus:border-[#E04864]/65 focus:bg-white/[0.09] focus:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_0_24px_rgba(201,24,52,0.22)] transition-all min-h-[44px] sm:min-h-[48px]"
-            />
-          </div>
-          <button
-            type="submit"
-            aria-label={t(lang, {
+          <Send className="w-4 h-4 shrink-0" />
+          <span>
+            {t(lang, {
               th: 'เปิดเผย',
               ja: '明かす',
               ko: '열어보기',
@@ -675,65 +632,8 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
               es: 'Revelar',
               en: 'Reveal',
             })}
-            className="group liquid-press cue-reveal-crimson inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold rounded-2xl whitespace-nowrap min-h-[44px] sm:min-h-[48px] shrink-0"
-          >
-            <Send className="w-4 h-4 text-[#FFD6DC] cue-icon-anim shrink-0" />
-            <span className="hidden xs:inline sm:inline">
-              {t(lang, {
-                th: 'เปิดเผย',
-                ja: '明かす',
-                ko: '열어보기',
-                zh: '揭示',
-                vi: 'Hé Lộ',
-                hi: 'प्रकट करें',
-                es: 'Revelar',
-                en: 'Reveal',
-              })}
-            </span>
-          </button>
-        </form>
-
-        {/* Google-Style Predictive Quick-Select Dropdown on Focus */}
-        {suggestionsOpen && (
-          <div
-            role="listbox"
-            className="ios-spring-up absolute left-0 right-0 top-[calc(100%+8px)] z-40 rounded-2xl liquid-glass-sheet p-1.5 border border-white/[0.14] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
-          >
-            <div className="px-3 py-1.5 text-[11px] font-medium text-white/55">
-              {t(lang, {
-                th: 'คำถามและสัญญาณยอดนิยม',
-                ja: '人気のリーディング',
-                ko: '추천 리딩 바로가기',
-                zh: '熱門占卜提示',
-                vi: 'Gợi ý phổ biến',
-                hi: 'लोकप्रिय संकेत',
-                es: 'Lecturas sugeridas',
-                en: 'Trending readings',
-              })}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
-              {visibleSuggestions.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  onClick={() => {
-                    setQuery(item.label);
-                    setSuggestionsOpen(false);
-                    item.onSelect();
-                  }}
-                  className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm text-white/88 hover:bg-white/[0.09] hover:text-white transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2.5 min-w-0">
-                    {item.icon}
-                    <span className="font-medium truncate">{item.label}</span>
-                  </span>
-                  <span className="text-[11px] text-white/45 shrink-0">{item.hint}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+          </span>
+        </button>
       </div>
 
       {/* 0.5s Tactile Ritual Reveal State (Shimmer Sweep + Sigil Spin) */}

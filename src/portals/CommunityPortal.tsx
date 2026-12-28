@@ -24,6 +24,7 @@ import { playSanctuaryTone, speakText, stopSpeaking } from '../lib/soundAndVoice
 import { AvatarBadge } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import communityBannerDarkImg from '../assets/images/support-circle-community-banner.jpg';
 
 const STORAGE_COMMUNITY_KEY = 'karmakura_community_v1';
@@ -677,10 +678,66 @@ export const CommunityPortal: React.FC<CommunityPortalProps> = ({
         imageSrc={communityBannerDarkImg}
       />
 
+      {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+      <ChamberPromptBar
+        lang={lang}
+        heading={t(lang, {
+          th: 'อยากคุยหรือแบ่งปันเรื่องใดในวงล้อมวันนี้?',
+          ja: '今日サークルで分かち合いたいことは？',
+          ko: '오늘 서클에서 나누고 싶은 이야기는 무엇인가요?',
+          zh: '今天想在暖心圈聊聊什麼？',
+          vi: 'Hôm nay bạn muốn chia sẻ điều gì cùng vòng tròn?',
+          hi: 'आज मंडल में आप क्या साझा करना चाहते हैं?',
+          es: '¿Qué deseas compartir hoy con el círculo?',
+          en: 'What would you like to share with the circle today?',
+        })}
+        headingIcon={<MessageCircle className="w-4 h-4 text-[#C9A25E]" />}
+        presets={(['all', 'family', 'work', 'financial', 'relationship', 'peace'] as const).map<ChamberPromptPreset>(
+          (topicId) => ({
+            id: topicId,
+            label: TOPIC_LABELS[topicId][lang],
+            dotHex:
+              topicId === 'all'
+                ? '#C9A25E'
+                : topicId === 'family'
+                ? '#E08A4B'
+                : topicId === 'work'
+                ? '#818CF8'
+                : topicId === 'financial'
+                ? '#E5C57F'
+                : topicId === 'relationship'
+                ? '#E0687E'
+                : '#5AC4A8',
+          })
+        )}
+        activePresetId={filterTopic}
+        onSelectPreset={(preset) => {
+          const next = preset.id as LifeTopic | 'all';
+          setFilterTopic(next);
+          if (next !== 'all') {
+            setNewTopic(next);
+          }
+        }}
+        onSubmitText={(text) => {
+          setNewTitle(text.slice(0, 120));
+          setComposerOpen(true);
+        }}
+        presetButtonLabel={t(lang, {
+          th: 'หัวข้อ',
+          ja: 'トピック',
+          ko: '주제',
+          zh: '話題',
+          vi: 'Chủ đề',
+          hi: 'विषय',
+          es: 'Temas',
+          en: 'Topics',
+        })}
+      />
+
       {/* Calm Compact Action Strip: Self-Moderation Note + Ask Toggle + Profile */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-white/90 dark:bg-[#151822] border border-stone-200 dark:border-stone-800">
-        <div className="inline-flex items-center gap-2 text-xs sm:text-sm text-stone-700 dark:text-stone-300 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-[#14532D] dark:text-[#86B8A8] shrink-0" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-[#16120F]/88 backdrop-blur-xl border border-[#C9A25E]/22">
+        <div className="inline-flex items-center gap-2 text-xs sm:text-sm text-[#D8CBB8] min-w-0">
+          <ShieldCheck className="w-4 h-4 text-[#5AC4A8] shrink-0" />
           <span className="whitespace-normal leading-snug font-medium">
             {t(lang, {
               th: 'พื้นที่ปลอดภัยดูแลกันเอง · ถามแบบนิรนามได้',
@@ -699,7 +756,7 @@ export const CommunityPortal: React.FC<CommunityPortalProps> = ({
           <button
             type="button"
             onClick={() => setComposerOpen((open) => !open)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1E3A8A] text-white hover:bg-[#172E6E] dark:bg-[#C6A052] dark:text-[#121110] transition-colors whitespace-nowrap min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-b from-[#DFBE7B] to-[#C4964B] text-[#14100C] hover:brightness-105 transition-all whitespace-nowrap min-h-[38px]"
           >
             {composerOpen ? (
               <>
@@ -739,7 +796,7 @@ export const CommunityPortal: React.FC<CommunityPortalProps> = ({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="px-3 py-2 text-xs font-medium rounded-lg border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-nowrap min-h-[38px]"
+            className="px-3.5 py-2 text-xs font-medium rounded-xl border border-[#C9A25E]/28 bg-[#1B1612]/88 text-[#F3ECE0] hover:border-[#C9A25E]/55 transition-colors whitespace-nowrap min-h-[38px]"
           >
             {t(lang, {
               th: 'โปรไฟล์',
@@ -907,31 +964,14 @@ export const CommunityPortal: React.FC<CommunityPortalProps> = ({
 
         {/* Filterable Q&A Feed (Full Clean Reading Column) */}
         <div className="space-y-4 min-w-0 max-w-4xl mx-auto w-full">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-              {(['all', 'family', 'work', 'financial', 'relationship', 'peace'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setFilterTopic(t)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 min-h-[38px] ${
-                    filterTopic === t
-                      ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#C6A052] dark:bg-[#C6A052] dark:text-[#121110]'
-                      : 'border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300'
-                  }`}
-                >
-                  {TOPIC_LABELS[t][lang]}
-                </button>
-              ))}
-            </div>
-
-            {hiddenCount > 0 && (
+          {hiddenCount > 0 && (
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() =>
                   setQuestions((prev) => prev.map((q) => ({ ...q, hiddenByMe: false })))
                 }
-                className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 underline"
+                className="inline-flex items-center gap-1 text-xs text-[#C9A25E] hover:text-[#F3ECE0] underline"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>
@@ -947,8 +987,8 @@ export const CommunityPortal: React.FC<CommunityPortalProps> = ({
                   })}
                 </span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="space-y-4">
             {visibleQuestions.map((q) => {

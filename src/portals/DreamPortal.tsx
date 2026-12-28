@@ -1,20 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, ArrowRight, Sun, Compass, AlertTriangle, HeartHandshake, Sparkles, Mic, MicOff, X, Share2, Download } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Sun, Compass, AlertTriangle, HeartHandshake, Sparkles, X, Share2, Download } from 'lucide-react';
 import { DreamCategory, DreamEntry, ElementAffinity, Language, LifeTopic, SavedReading, UserProfile } from '../types';
 import { createGentleCustomDream, DREAM_BOOK } from '../data/dreamBook';
 import { t, UI_COPY } from '../lib/i18n';
 import { buildDeepDobSynthesis } from '../lib/astrology';
 import { playSanctuaryTone, speakText, stopSpeaking, subscribeSpeechSync } from '../lib/soundAndVoice';
 import {
-  BrowserSpeechRecognition,
-  createSpeechRecognition,
   findBestSpokenDreamMatch,
-  isSpeechRecognitionSupported,
   rankDreamMatches,
 } from '../lib/dreamVoiceSearch';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
+import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
@@ -66,13 +64,21 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [dreamCardUrl, setDreamCardUrl] = useState<string | null>(null);
 
-  // Voice-to-text dream search state (gracefully hidden when unsupported)
-  const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
-  const [isListening, setIsListening] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
-  const latestTranscriptsRef = useRef<string[]>([]);
-  const speechCommittedRef = useRef(false);
+  const dreamPresets = useMemo<ChamberPromptPreset[]>(
+    () =>
+      DREAM_BOOK.slice(0, 12).map((entry) => ({
+        id: entry.id,
+        label: entry.title[lang],
+        hint: entry.luckyNumbers.slice(0, 2).join(' · '),
+        dotHex:
+          entry.omen === 'auspicious'
+            ? '#64A99A'
+            : entry.omen === 'transformative'
+              ? '#7DD3FC'
+              : '#D4AF6A',
+      })),
+    [lang]
+  );
 
   const filtered = useMemo(() => {
     const baseEntries =
@@ -132,180 +138,25 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
     [lang, onJourneyCapture, onResonanceSignal, profile.soundFx]
   );
 
-  const applySpokenTranscript = useCallback(
-    (transcripts: string[]) => {
-      const cleaned = transcripts.map((item) => item.trim()).filter(Boolean);
-      if (cleaned.length === 0) return;
-
-      const { transcript, bestMatch } = findBestSpokenDreamMatch(cleaned, lang, DREAM_BOOK);
-      if (!transcript) return;
-
-      setQuery(transcript);
-      setVoiceNotice(null);
-
+  const handleSubmitDreamPrompt = useCallback(
+    (raw: string) => {
+      const cleaned = raw.trim();
+      if (!cleaned) return;
+      setQuery(cleaned);
+      const { bestMatch } = findBestSpokenDreamMatch([cleaned], lang, DREAM_BOOK);
       if (bestMatch) {
         if (category !== 'all' && bestMatch.entry.category !== category) {
           setCategory('all');
         }
         handleSelect(bestMatch.entry);
       } else {
-        const customEntry = createGentleCustomDream(transcript, lang);
+        const customEntry = createGentleCustomDream(cleaned, lang);
         setExplainStyle('gentle');
         handleSelect(customEntry);
       }
     },
     [category, handleSelect, lang]
   );
-
-  const stopVoiceListening = useCallback(() => {
-    const active = recognitionRef.current;
-    if (active) {
-      try {
-        active.stop();
-      } catch {
-        // ignore stop errors on already-ended sessions
-      }
-    }
-    setIsListening(false);
-  }, []);
-
-  const handleToggleVoiceSearch = useCallback(() => {
-    if (!speechSupported) return;
-
-    if (isListening) {
-      stopVoiceListening();
-      return;
-    }
-
-    // Stop any active TTS narration so the microphone doesn't pick up playback
-    stopSpeaking();
-    setIsSpeaking(false);
-    setVoiceNotice(null);
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
-
-    const recognition = createSpeechRecognition(lang);
-    if (!recognition) return;
-
-    recognitionRef.current = recognition;
-    latestTranscriptsRef.current = [];
-    speechCommittedRef.current = false;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-    };
-
-    recognition.onresult = (event) => {
-      const altBuckets: string[] = [];
-      let hasFinal = false;
-
-      for (let i = 0; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) hasFinal = true;
-        const maxAlt = Math.min(result.length, 3);
-        for (let a = 0; a < maxAlt; a++) {
-          const piece = result[a]?.transcript || '';
-          altBuckets[a] = `${altBuckets[a] || ''} ${piece}`.trim();
-        }
-      }
-
-      const primary = altBuckets[0] || '';
-      if (primary) {
-        latestTranscriptsRef.current = altBuckets.filter(Boolean);
-        setQuery(primary);
-      }
-
-      if (hasFinal && !speechCommittedRef.current && latestTranscriptsRef.current.length > 0) {
-        speechCommittedRef.current = true;
-        applySpokenTranscript(latestTranscriptsRef.current);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      setIsListening(false);
-      if (event.error === 'aborted') return;
-
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceNotice(
-          t(lang, {
-            th: 'ไม่สามารถเข้าถึงไมโครโฟนได้ คุณสามารถพิมพ์คำค้นความฝันแทนได้ตามปกติ',
-            ja: 'マイクへのアクセスが許可されていません。このまま文字入力で検索できます。',
-            ko: '마이크 권한이 허용되지 않았습니다. 평소처럼 직접 입력해 검색해 주세요.',
-            zh: '無法使用麥克風，您仍可直接輸入夢境關鍵字查詢。',
-            vi: 'Chưa cấp quyền micro. Bạn vẫn có thể gõ giấc mơ bình thường.',
-            hi: 'माइक्रोफ़ोन की अनुमति नहीं मिली। आप सामान्य रूप से टाइप करके खोज सकते हैं।',
-            es: 'No se pudo usar el micrófono. Puedes escribir tu sueño normalmente.',
-            en: 'Microphone permission was blocked. You can still type your dream normally.',
-          })
-        );
-      } else if (event.error === 'no-speech') {
-        setVoiceNotice(
-          t(lang, {
-            th: 'ยังไม่ได้ยินเสียงพูด ลองแตะไมโครโฟนอีกครั้งหรือพิมพ์คำค้นได้เลย',
-            ja: '音声が聞き取れませんでした。もう一度マイクを押すか文字で入力してください。',
-            ko: '음성이 감지되지 않았습니다. 다시 시도하거나 직접 입력해 주세요.',
-            zh: '未偵測到語音，請再輕點麥克風一次或直接輸入。',
-            vi: 'Chưa nghe thấy giọng nói. Hãy thử chạm lại micro hoặc gõ từ khóa.',
-            hi: 'कोई आवाज़ सुनाई नहीं दी। दोबारा कोशिश करें या सीधे टाइप करें।',
-            es: 'No se detectó voz. Inténtalo de nuevo o escribe tu sueño.',
-            en: 'No speech detected. Tap the mic to try again, or type your dream.',
-          })
-        );
-      } else {
-        setVoiceNotice(
-          t(lang, {
-            th: 'ระบบรับเสียงไม่พร้อมใช้งานชั่วคราว กรุณาพิมพ์คำค้นแทน',
-            ja: '音声入力を一時的に利用できません。文字入力をお使いください。',
-            ko: '음성 인식을 잠시 사용할 수 없습니다. 직접 입력해 주세요.',
-            zh: '語音辨識暫時無法使用，請直接輸入文字搜尋。',
-            vi: 'Nhận diện giọng nói tạm gián đoạn. Bạn hãy gõ từ khóa nhé.',
-            hi: 'वॉइस खोज अभी उपलब्ध नहीं है। कृपया टाइप करके खोजें।',
-            es: 'El dictado por voz no estuvo disponible. Puedes escribir normalmente.',
-            en: 'Voice input is unavailable right now. Please type your dream instead.',
-          })
-        );
-      }
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-      }
-      if (!speechCommittedRef.current && latestTranscriptsRef.current.length > 0) {
-        speechCommittedRef.current = true;
-        applySpokenTranscript(latestTranscriptsRef.current);
-      }
-    };
-
-    try {
-      recognition.start();
-    } catch {
-      setIsListening(false);
-      recognitionRef.current = null;
-    }
-  }, [applySpokenTranscript, isListening, lang, speechSupported, stopVoiceListening]);
-
-  // Stop active voice capture if language changes so locale always stays synced
-  useEffect(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-      setIsListening(false);
-    }
-    setVoiceNotice(null);
-  }, [lang]);
 
   // Keep Listen / Stop Voice state accurately synced with active TTS playback
   useEffect(() => {
@@ -334,14 +185,6 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // ignore
-        }
-        recognitionRef.current = null;
-      }
       stopSpeaking();
     };
   }, []);
@@ -463,7 +306,7 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
         </button>
       }
       setupContent={
-        <>
+        <div>
           {/* Unified Dark Moonlit Dream Lagoon Header Banner */}
           <PortalHeroBanner
             portal="dream"
@@ -472,163 +315,93 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
             imageSrc={dreamMoonlightSeaImg}
           />
 
-      {/* Low-friction Search, Custom Dream Support & Mode Switch */}
-      <div className="space-y-4 pb-6 border-b border-stone-200 dark:border-stone-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-col gap-1.5 flex-1 max-w-2xl">
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1 min-w-0">
-                <Search className="w-4 h-4 text-stone-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  inputMode="search"
-                  enterKeyHint="search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    if (voiceNotice) setVoiceNotice(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && query.trim()) {
-                      e.preventDefault();
-                      if (filtered.length > 0) {
-                        handleSelect(filtered[0]);
-                      } else {
-                        handleExplainCustomDream();
-                      }
-                    }
-                  }}
-                  placeholder={t(lang, {
-                    th: 'พิมพ์หรือกดไมค์เล่าสิ่งที่ฝัน เช่น งู ทอง น้ำ ฟันหลุด...',
-                    ja: '夢を入力またはマイクで話す（例：蛇、金、海、歯）...',
-                    ko: '꿈을 입력하거나 마이크로 말해보세요 (예: 뱀, 황금, 바다, 이빨)...',
-                    zh: '輸入或點擊麥克風說出夢境（如：蛇、黃金、大海、掉牙）...',
-                    vi: 'Nhập hoặc nhấn micro kể giấc mơ (vd: rắn, vàng, nước, rụng răng)...',
-                    hi: 'सपना लिखें या माइक से बोलें (जैसे: साँप, सोना, पानी, दाँत)...',
-                    es: 'Escribe o dicta tu sueño (ej.: serpiente, oro, agua, dientes)...',
-                    en: 'Type or speak a dream (e.g., snake, teeth, flying, lost key)...',
+          <div className="space-y-3 pb-4 border-b border-white/[0.08]">
+            <ChamberPromptBar
+              lang={lang}
+              heading={t(lang, {
+                th: 'เมื่อคืนคุณฝันเห็นอะไร?',
+                ja: '昨夜、どんな夢を見ましたか？',
+                ko: '어젯밤 어떤 꿈을 꾸셨나요?',
+                zh: '昨晚你夢見了什麼景象？',
+                vi: 'Đêm qua bạn đã mơ thấy điều gì?',
+                hi: 'आपने अपने सपने में क्या देखा?',
+                es: '¿Qué soñaste anoche?',
+                en: 'What appeared in your dream?',
+              })}
+              presets={dreamPresets}
+              activePresetId={selected.id}
+              value={query}
+              onValueChange={setQuery}
+              placeholder={t(lang, {
+                th: 'พิมพ์หรือพูดสิ่งที่ฝัน เช่น งู ทอง น้ำ ฟันหลุด...',
+                ja: '夢を入力または話す（例：蛇、金、海、歯）...',
+                ko: '꿈을 입력하거나 말해보세요 (예: 뱀, 황금, 바다)...',
+                zh: '輸入或說出夢境（如：蛇、黃金、大海、掉牙）...',
+                vi: 'Nhập hoặc kể giấc mơ (vd: rắn, vàng, nước)...',
+                hi: 'सपना लिखें या बोलें (जैसे: साँप, सोना, पानी)...',
+                es: 'Escribe o dicta tu sueño (ej.: serpiente, oro, agua)...',
+                en: 'Type or speak a dream (e.g., snake, teeth, flying)...',
+              })}
+              onSelectPreset={(preset) => {
+                const entry = DREAM_BOOK.find((d) => d.id === preset.id);
+                if (entry) {
+                  setQuery(entry.title[lang]);
+                  handleSelect(entry);
+                }
+              }}
+              onSubmitText={handleSubmitDreamPrompt}
+            />
+
+            {/* Mode Toggle + Custom Gentle Explainer + Category Row */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setExplainStyle('gentle')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap min-h-[36px] ${
+                    explainStyle === 'gentle'
+                      ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
+                      : 'text-[#B8A99A] hover:text-[#F3ECE0]'
+                  }`}
+                >
+                  {t(lang, {
+                    th: 'เข้าใจง่าย · จิตใต้สำนึก',
+                    ja: 'やさしい深層心理',
+                    ko: '쉬운 무의식 · 위로',
+                    zh: '白話暖心・潛意識',
+                    vi: 'Dễ Hiểu · Tiềm Thức',
+                    hi: 'सरल व अवचेतन अर्थ',
+                    es: 'Simple y Reconfortante',
+                    en: 'Simple & Supportive',
                   })}
-                  className={`w-full ps-10 ${
-                    speechSupported
-                      ? query && !isListening
-                        ? 'pe-20'
-                        : 'pe-12'
-                      : query
-                        ? 'pe-10'
-                        : 'pe-4'
-                  } py-3 text-sm rounded-lg bg-white dark:bg-[#191816] border ${
-                    isListening
-                      ? 'border-[#C6A052] ring-2 ring-[#D4AF6A]/35'
-                      : 'border-stone-300 dark:border-stone-700'
-                  } text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A] dark:focus:border-[#C6A052] min-h-[44px] transition-colors`}
-                />
-
-                <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                  {query && !isListening && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuery('');
-                        setVoiceNotice(null);
-                      }}
-                      aria-label={t(lang, {
-                        th: 'ล้างคำค้นหา',
-                        ja: '検索をクリア',
-                        ko: '검색어 지우기',
-                        zh: '清除搜尋',
-                        vi: 'Xóa tìm kiếm',
-                        hi: 'खोज साफ़ करें',
-                        es: 'Limpiar búsqueda',
-                        en: 'Clear search',
-                      })}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-
-                  {speechSupported && (
-                    <button
-                      type="button"
-                      onClick={handleToggleVoiceSearch}
-                      aria-pressed={isListening}
-                      aria-label={
-                        isListening
-                          ? t(lang, {
-                              th: 'หยุดฟังเสียง',
-                              ja: '音声入力を停止',
-                              ko: '음성 인식 중지',
-                              zh: '停止語音輸入',
-                              vi: 'Dừng nghe giọng nói',
-                              hi: 'सुनना बंद करें',
-                              es: 'Detener dictado',
-                              en: 'Stop voice input',
-                            })
-                          : t(lang, {
-                              th: 'พูดเล่าความฝันด้วยเสียง',
-                              ja: '声で夢を検索',
-                              ko: '음성으로 꿈 검색',
-                              zh: '語音說出夢境',
-                              vi: 'Nói để tìm giấc mơ',
-                              hi: 'बोलकर सपना खोजें',
-                              es: 'Hablar para buscar tu sueño',
-                              en: 'Speak your dream',
-                            })
-                      }
-                      title={
-                        isListening
-                          ? t(lang, {
-                              th: 'กำลังฟัง… แตะเพื่อหยุด',
-                              ja: '聞き取り中… タップで停止',
-                              ko: '듣는 중… 탭하여 중지',
-                              zh: '正在聆聽… 輕點停止',
-                              vi: 'Đang nghe… chạm để dừng',
-                              hi: 'सुन रहे हैं… रोकने के लिए टैप करें',
-                              es: 'Escuchando… toca para detener',
-                              en: 'Listening… tap to stop',
-                            })
-                          : t(lang, {
-                              th: 'พูดเล่าความฝัน',
-                              ja: 'マイクで夢を話す',
-                              ko: '마이크로 꿈 말하기',
-                              zh: '點擊麥克風說出夢境',
-                              vi: 'Chạm micro để kể giấc mơ',
-                              hi: 'अपना सपना बोलें',
-                              es: 'Hablar tu sueño',
-                              en: 'Speak your dream',
-                            })
-                      }
-                      className={`relative inline-flex items-center justify-center w-9 h-9 rounded-md transition-colors ${
-                        isListening
-                          ? 'bg-[#D4AF6A]/25 text-[#8A6D3B] dark:bg-[#C6A052]/25 dark:text-[#F3D895] ring-1 ring-[#C6A052]'
-                          : 'text-stone-500 hover:text-[#8A6D3B] hover:bg-[#D4AF6A]/15 dark:text-stone-400 dark:hover:text-[#E5C878] dark:hover:bg-[#C6A052]/15'
-                      }`}
-                    >
-                      {isListening ? (
-                        <>
-                          <MicOff className="w-4 h-4" />
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[#C6A052] animate-ping"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[#B58938]"
-                          />
-                        </>
-                      ) : (
-                        <Mic className="w-4 h-4" />
-                      )}
-                    </button>
-                  )}
-                </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExplainStyle('classic')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap min-h-[36px] ${
+                    explainStyle === 'classic'
+                      ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
+                      : 'text-[#B8A99A] hover:text-[#F3ECE0]'
+                  }`}
+                >
+                  {t(lang, {
+                    th: 'ตำราโบราณ',
+                    ja: '伝統夢辞典',
+                    ko: '전통 해몽서',
+                    zh: '周公解夢典籍',
+                    vi: 'Sổ Mơ Truyền Thống',
+                    hi: 'पारंपरिक स्वप्न शास्त्र',
+                    es: 'Libro Tradicional',
+                    en: 'Classic Book',
+                  })}
+                </button>
               </div>
 
               {query.trim() && (
                 <button
                   type="button"
                   onClick={handleExplainCustomDream}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-lg bg-[#1E3A8A] text-white hover:bg-[#172E6E] dark:bg-[#C6A052] dark:text-[#121110] transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
                 >
                   <HeartHandshake className="w-4 h-4" />
                   <span>
@@ -647,101 +420,24 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
               )}
             </div>
 
-            {(isListening || voiceNotice) && (
-              <div
-                aria-live="polite"
-                className={`text-xs px-1 flex items-center gap-1.5 ${
-                  isListening
-                    ? 'text-[#8A6D3B] dark:text-[#E5C878] font-medium'
-                    : 'text-stone-500 dark:text-stone-400'
-                }`}
-              >
-                {isListening ? (
-                  <>
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#C6A052] animate-pulse shrink-0" />
-                    <span>
-                      {t(lang, {
-                        th: 'กำลังฟังความฝันของคุณ… พูดได้เลย (เช่น ฝันเห็นงู ทอง หรือน้ำใส)',
-                        ja: '聞き取り中です… 見た夢を話してください（例：蛇、金、海など）',
-                        ko: '듣고 있습니다… 꿈 이야기를 말씀해 주세요 (예: 뱀, 황금, 바다)',
-                        zh: '正在聆聽… 請說出你的夢境（例如：蛇、黃金、大海）',
-                        vi: 'Đang lắng nghe… hãy kể giấc mơ của bạn (vd: rắn, vàng, nước)',
-                        hi: 'सुन रहे हैं… अपना सपना बोलें (जैसे: साँप, सोना, पानी)',
-                        es: 'Escuchando… cuenta tu sueño (ej.: serpiente, oro, agua)',
-                        en: 'Listening… speak your dream (e.g., snake, golden water, flying)',
-                      })}
-                    </span>
-                  </>
-                ) : (
-                  <span>{voiceNotice}</span>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Reading Perspective Toggle: Simple Subconscious (10yo-friendly) vs Traditional Book */}
-          <div className="inline-flex items-center p-1 rounded-lg bg-[#EBE6DF] dark:bg-[#1E1C1A] self-start shrink-0">
-            <button
-              type="button"
-              onClick={() => setExplainStyle('gentle')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
-                explainStyle === 'gentle'
-                  ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {t(lang, {
-                th: 'เข้าใจง่าย · จิตใต้สำนึก',
-                ja: 'やさしい深層心理',
-                ko: '쉬운 무의식 · 위로',
-                zh: '白話暖心・潛意識',
-                vi: 'Dễ Hiểu · Tiềm Thức',
-                hi: 'सरल व अवचेतन अर्थ',
-                es: 'Simple y Reconfortante',
-                en: 'Simple & Supportive',
-              })}
-            </button>
-            <button
-              type="button"
-              onClick={() => setExplainStyle('classic')}
-              className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
-                explainStyle === 'classic'
-                  ? 'bg-white dark:bg-[#2C2926] text-stone-900 dark:text-stone-50 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-              }`}
-            >
-              {t(lang, {
-                th: 'ตำราโบราณ',
-                ja: '伝統夢辞典',
-                ko: '전통 해몽서',
-                zh: '周公解夢典籍',
-                vi: 'Sổ Mơ Truyền Thống',
-                hi: 'पारंपरिक स्वप्न शास्त्र',
-                es: 'Libro Tradicional',
-                en: 'Classic Book',
-              })}
-            </button>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategory(cat.id)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
+                    category === cat.id
+                      ? 'border-[#C9A25E]/60 bg-[#C9A25E]/20 text-[#F3DFB6]'
+                      : 'border-white/[0.10] bg-[#16120F]/75 text-[#B8A99A] hover:border-[#C9A25E]/40 hover:text-[#F3ECE0]'
+                  }`}
+                >
+                  {cat.label[lang]}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategory(cat.id)}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
-                category === cat.id
-                  ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white dark:border-[#C6A052] dark:bg-[#C6A052] dark:text-[#121110]'
-                  : 'border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-              }`}
-            >
-              {cat.label[lang]}
-            </button>
-          ))}
-        </div>
-      </div>
-        </>
       }
       stageContent={
         isStageFocused ? (
