@@ -23,7 +23,20 @@ import {
 } from './ArticulatedCompanionRigs';
 
 export type LivingAnimalKind = ArticulatedAnimalSpecies | 'none';
-export type LivingBirdKind = 'raven' | 'crow' | 'owl' | 'robin' | 'mystic_bird' | 'none';
+export type LivingBirdKind =
+  | 'raven'
+  | 'crow'
+  | 'owl'
+  | 'robin'
+  | 'mystic_bird'
+  | 'dino_bird'
+  | 'none';
+
+/** Shared spatial registry so ground companions detect nearby friends and greet */
+const groundCompanionRegistry = new Map<
+  number,
+  { x: number; mode: CompanionGaitMode; lastGreetMs: number }
+>();
 
 export interface LivingAnimalSpec {
   id: ArticulatedAnimalSpecies;
@@ -708,6 +721,47 @@ const SingleLivingSanctuaryPair: React.FC<
       }
 
       const maxSpeed = window.innerWidth < 640 ? spec.speedPx * 0.78 : spec.speedPx;
+      const nowMs = Date.now();
+
+      // Update shared spatial registry so other companions can detect and greet this one
+      const myEntry = groundCompanionRegistry.get(slotIndex) || {
+        x: s.x,
+        mode: s.mode,
+        lastGreetMs: 0,
+      };
+      myEntry.x = s.x;
+      myEntry.mode = s.mode;
+      groundCompanionRegistry.set(slotIndex, myEntry);
+
+      // Check for a nearby companion to trigger the "greet" state
+      if (
+        (s.mode === 'roam' || s.mode === 'sit' || s.mode === 'sniff') &&
+        nowMs - myEntry.lastGreetMs > 12000
+      ) {
+        for (const [otherSlot, other] of groundCompanionRegistry.entries()) {
+          if (otherSlot === slotIndex) continue;
+          const dist = Math.abs(other.x - s.x);
+          if (dist < 108 && other.mode !== 'sleep' && nowMs - other.lastGreetMs > 9000) {
+            const faceDir: 1 | -1 = other.x >= s.x ? 1 : -1;
+            if (faceDir !== s.facing) {
+              s.facing = faceDir;
+              setAnimalFacing(faceDir);
+            }
+            s.vx = 0;
+            s.mode = 'greet';
+            s.modeTimerSec = 2.4;
+            s.happyPulse = 0.9;
+            myEntry.lastGreetMs = nowMs;
+            other.lastGreetMs = nowMs;
+            const heartId = nowMs + slotIndex;
+            setHearts((prev) => [...prev.slice(-2), heartId]);
+            window.setTimeout(() => {
+              setHearts((prev) => prev.filter((item) => item !== heartId));
+            }, 1250);
+            break;
+          }
+        }
+      }
 
       if (s.mode === 'roam') {
         s.targetX = Math.max(activeSpan.minX, Math.min(activeSpan.maxX, s.targetX));
@@ -718,13 +772,13 @@ const SingleLivingSanctuaryPair: React.FC<
           s.vx = 0;
           if (spec.id === 'cat') {
             s.mode = 'crouch';
-            s.modeTimerSec = 3.4 + Math.random() * 2.8;
+            s.modeTimerSec = 3.0 + Math.random() * 2.4;
           } else if (spec.id === 'turtle' || spec.id === 'snail') {
             s.mode = 'sit';
-            s.modeTimerSec = 4.6 + Math.random() * 3.5;
+            s.modeTimerSec = 4.2 + Math.random() * 3.0;
           } else {
             s.mode = 'sniff';
-            s.modeTimerSec = 2.0 + Math.random() * 1.2;
+            s.modeTimerSec = 2.2 + Math.random() * 1.4;
           }
         } else {
           const dir: 1 | -1 = dx >= 0 ? 1 : -1;
@@ -751,9 +805,15 @@ const SingleLivingSanctuaryPair: React.FC<
 
         s.modeTimerSec -= dt;
         if (s.modeTimerSec <= 0) {
-          if (s.mode === 'sniff') {
-            s.mode = 'sit';
-            s.modeTimerSec = 4.2 + Math.random() * 3.0;
+          if (s.mode === 'greet') {
+            s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+            s.mode = 'roam';
+          } else if (s.mode === 'sniff') {
+            s.mode = Math.random() < 0.45 ? 'roam' : 'sit';
+            s.modeTimerSec = s.mode === 'sit' ? 3.6 + Math.random() * 2.6 : 0;
+            if (s.mode === 'roam') {
+              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+            }
           } else if (s.mode === 'crouch') {
             s.mode = Math.random() < 0.36 ? 'sleep' : 'roam';
             s.modeTimerSec = s.mode === 'sleep' ? 7.5 + Math.random() * 4.0 : 0;
@@ -855,6 +915,7 @@ const SingleLivingSanctuaryPair: React.FC<
 
     return () => {
       disposed = true;
+      groundCompanionRegistry.delete(slotIndex);
       if (ledgeSwitchTimeoutRef.current !== null) {
         window.clearTimeout(ledgeSwitchTimeoutRef.current);
         ledgeSwitchTimeoutRef.current = null;
@@ -862,7 +923,7 @@ const SingleLivingSanctuaryPair: React.FC<
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
     };
-  }, [spec, isReduced, pickSafeGroundTarget]);
+  }, [spec, isReduced, pickSafeGroundTarget, slotIndex]);
 
   const triggerSparkleBurst = (tone: 'gold' | 'aqua' = 'gold') => {
     const id = Date.now() + Math.floor(Math.random() * 100);
@@ -1482,51 +1543,194 @@ const SingleLivingSanctuaryPair: React.FC<
           </div>
         </CompanionRigGuard>
       )}
-
-      {/* 2. ARTICULATED SONGBIRD (RESPONSIVE PERCH + FLIGHT TAP) */}
-      {birdKind !== 'none' && birdReady && (
-        <CompanionRigGuard resetKey={birdKind}>
-          <div
-            ref={birdNodeRef}
-            style={{
-              willChange: 'transform',
-              transform: `translate3d(${Math.round(birdSimRef.current.x)}px, ${Math.round(birdSimRef.current.y)}px, 0)`,
-            }}
-            className="fixed top-0 left-0 z-[56] pointer-events-none select-none opacity-95"
-          >
-            <div
-              style={{
-                transform: `scaleX(${birdFacing})`,
-                transition: 'transform 160ms ease-out',
-              }}
-              className="relative w-[44px] h-[35px] sm:w-[52px] sm:h-[42px] drop-shadow-[0_3px_6px_rgba(0,0,0,0.28)]"
-            >
-              <ArticulatedBirdRig species={birdKind} pose={birdPose} />
-              <button
-                type="button"
-                onClick={handleTapBird}
-                aria-label={uiCopy.birdAria}
-                title={uiCopy.birdTitle}
-                className="pointer-events-auto absolute inset-0 rounded-full cursor-pointer"
-              />
-              {birdSparkle !== null && !isReduced && (
-                <span
-                  key={birdSparkle}
-                  aria-hidden="true"
-                  className="companion-float-sparkle absolute -top-1 left-1/2 -translate-x-1/2 text-[#F3DFB6] pointer-events-none"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                </span>
-              )}
-            </div>
-          </div>
-        </CompanionRigGuard>
-      )}
     </>
   );
 
   if (typeof document === 'undefined') return null;
   return createPortal(companionNodes, document.body);
+};
+
+interface SkyBirdFlightState {
+  x: number;
+  y: number;
+  vx: number;
+  facing: 1 | -1;
+  wingPhase: number;
+  timeSec: number;
+  baseY: number;
+  ampY: number;
+  phaseOffset: number;
+  speedPx: number;
+}
+
+/**
+ * Dedicated upper-viewport Sky-Bird Overlay Layer (`pointer-events-none`, `z-30`).
+ * Flying birds and prehistoric dino-birds soar smoothly across the visible upper sky band
+ * right below the top header bar — never clipped behind header or blocking UI interactions.
+ */
+const SkyBirdFlier: React.FC<{
+  species: Exclude<LivingBirdKind, 'none'>;
+  slotIndex: number;
+  reducedMotion: boolean;
+}> = ({ species, slotIndex, reducedMotion }) => {
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  const isDino = species === 'dino_bird';
+  const baseWidth = isDino ? 84 : 52;
+  const baseHeight = isDino ? 58 : 42;
+
+  const simRef = useRef<SkyBirdFlightState>({
+    x: 64 + slotIndex * 220,
+    y: 78 + slotIndex * 36,
+    vx: slotIndex % 2 === 0 ? 48 : -44,
+    facing: slotIndex % 2 === 0 ? 1 : -1,
+    wingPhase: slotIndex * 1.9,
+    timeSec: slotIndex * 2.3,
+    baseY: isDino ? 96 + (slotIndex % 2) * 34 : 74 + (slotIndex % 3) * 28,
+    ampY: isDino ? 22 : 16,
+    phaseOffset: slotIndex * 2.1,
+    speedPx: isDino ? 56 : 44 + (slotIndex % 2) * 10,
+  });
+
+  const [facing, setFacing] = useState<1 | -1>(slotIndex % 2 === 0 ? 1 : -1);
+  const [pose, setPose] = useState<BirdRigPose>({
+    phase: 'glide',
+    timeSec: 0,
+    wingPhase: 0,
+    pitchDeg: 0,
+    bankFactor: 0,
+    hopOffset: 0,
+    blink: 0,
+    headTurnDeg: 0,
+  });
+
+  useEffect(() => {
+    const s = simRef.current;
+    const vw = typeof window !== 'undefined' ? window.innerWidth || 1024 : 1024;
+    s.x = Math.max(24, Math.min(vw - baseWidth - 24, (slotIndex % 2 === 0 ? 0.16 : 0.72) * vw));
+    s.y = s.baseY;
+    if (nodeRef.current) {
+      nodeRef.current.style.transform = `translate3d(${Math.round(s.x)}px, ${Math.round(s.y)}px, 0)`;
+    }
+
+    if (reducedMotion) {
+      setPose((prev) => ({ ...prev, phase: 'glide', pitchDeg: 0 }));
+      return;
+    }
+
+    let disposed = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let uiAccum = 0;
+
+    const tick = (now: number) => {
+      if (disposed) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const curVw = window.innerWidth || 1024;
+      const minX = 16;
+      const maxX = Math.max(minX + 60, curVw - baseWidth - 16);
+
+      s.timeSec += dt;
+      s.x += s.vx * dt;
+
+      if (s.x >= maxX) {
+        s.x = maxX;
+        s.vx = -Math.abs(s.speedPx);
+        s.facing = -1;
+        setFacing(-1);
+      } else if (s.x <= minX) {
+        s.x = minX;
+        s.vx = Math.abs(s.speedPx);
+        s.facing = 1;
+        setFacing(1);
+      }
+
+      // Gentle soaring altitude wave within the visible upper sky band (below header)
+      const wave = Math.sin(s.timeSec * 0.85 + s.phaseOffset);
+      const dWave = Math.cos(s.timeSec * 0.85 + s.phaseOffset) * 0.85;
+      s.y = Math.max(62, Math.min(185, s.baseY + wave * s.ampY));
+
+      // Natural alternating cycle: brief flapping climb -> long effortless glide
+      const cycle = (s.timeSec + s.phaseOffset) % 6.2;
+      const isFlapping = cycle < 2.2 || dWave < -0.25;
+      const flightPhase: BirdFlightPhase = isFlapping ? 'climb' : 'glide';
+      s.wingPhase += dt * (isFlapping ? (isDino ? 10 : 19) : 3.2);
+
+      const pitchDeg = Math.max(-16, Math.min(16, (Math.atan2(dWave * s.ampY, Math.abs(s.vx) + 10) * 180) / Math.PI));
+
+      if (nodeRef.current) {
+        nodeRef.current.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
+      }
+
+      uiAccum += dt;
+      if (uiAccum >= 0.04) {
+        uiAccum = 0;
+        setPose({
+          phase: flightPhase,
+          timeSec: s.timeSec,
+          wingPhase: s.wingPhase,
+          pitchDeg,
+          bankFactor: wave * 0.35,
+          hopOffset: 0,
+          blink: 0,
+          headTurnDeg: 0,
+        });
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [reducedMotion, slotIndex, baseWidth, isDino]);
+
+  return (
+    <div
+      ref={nodeRef}
+      style={{
+        width: baseWidth,
+        height: baseHeight,
+        willChange: 'transform',
+        transform: `translate3d(${Math.round(simRef.current.x)}px, ${Math.round(simRef.current.y)}px, 0)`,
+      }}
+      className="fixed top-0 left-0 pointer-events-none select-none opacity-90"
+    >
+      <div
+        style={{
+          transform: `scaleX(${facing})`,
+          transition: 'transform 220ms ease-out',
+        }}
+        className="w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.34)]"
+      >
+        <ArticulatedBirdRig species={species} pose={pose} />
+      </div>
+    </div>
+  );
+};
+
+const SkyBirdOverlayLayer: React.FC<{
+  birds: Exclude<LivingBirdKind, 'none'>[];
+  reducedMotion: boolean;
+}> = ({ birds, reducedMotion }) => {
+  if (typeof document === 'undefined' || birds.length === 0) return null;
+  return createPortal(
+    <div
+      aria-hidden="true"
+      data-sky-bird-overlay="true"
+      className="fixed inset-x-0 top-0 h-[38vh] pointer-events-none z-30 overflow-hidden"
+    >
+      {birds.map((species, idx) => (
+        <CompanionRigGuard key={`sky-bird-${idx}-${species}`} resetKey={species}>
+          <SkyBirdFlier species={species} slotIndex={idx} reducedMotion={reducedMotion} />
+        </CompanionRigGuard>
+      ))}
+    </div>,
+    document.body
+  );
 };
 
 /**
@@ -1550,33 +1754,29 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
         ? [animalKind]
         : [];
 
-  const effectiveBirds: LivingBirdKind[] =
+  const effectiveBirds: Exclude<LivingBirdKind, 'none'>[] =
     birdSquad !== undefined
-      ? birdSquad.filter((id) => id !== 'none')
+      ? birdSquad.filter((id): id is Exclude<LivingBirdKind, 'none'> => id !== 'none')
       : birdKind !== 'none'
         ? [birdKind]
         : [];
 
-  const slotCount = Math.max(effectiveGround.length, effectiveBirds.length);
-  if (slotCount === 0) return null;
+  if (effectiveGround.length === 0 && effectiveBirds.length === 0) return null;
 
   return (
     <>
-      {Array.from({ length: slotCount }).map((_, idx) => {
-        const g = effectiveGround[idx] ?? 'none';
-        const b = effectiveBirds[idx] ?? 'none';
-        return (
-          <SingleLivingSanctuaryPair
-            key={`squad-slot-${idx}-${g}-${b}`}
-            slotIndex={idx}
-            animalKind={g}
-            birdKind={b}
-            activePortal={activePortal}
-            lang={lang}
-            reducedMotion={reducedMotion}
-          />
-        );
-      })}
+      {effectiveGround.map((g, idx) => (
+        <SingleLivingSanctuaryPair
+          key={`ground-slot-${idx}-${g}`}
+          slotIndex={idx}
+          animalKind={g}
+          birdKind="none"
+          activePortal={activePortal}
+          lang={lang}
+          reducedMotion={reducedMotion}
+        />
+      ))}
+      <SkyBirdOverlayLayer birds={effectiveBirds} reducedMotion={reducedMotion} />
     </>
   );
 };

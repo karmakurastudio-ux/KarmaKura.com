@@ -16,23 +16,29 @@ const STORAGE_KEY = 'karmakura_companion_squad_v1';
 
 const DEFAULT_SQUAD: CompanionSquadState = {
   groundIds: ['golden'],
-  birdIds: ['robin'],
+  birdIds: ['robin', 'dino_bird'],
 };
 
 const VALID_GROUND_SET = new Set<string>([
   'golden',
-  'puppy',
-  'cat',
-  'turtle',
-  'fox',
-  'rabbit',
   'wolf',
-  'beagle',
-  'squirrel',
-  'hedgehog',
+  'fox',
+  'shepherd',
+  'cat',
+  'rabbit',
+  'capybara',
+  'turtle',
+  'snail',
 ]);
 
-const VALID_BIRD_SET = new Set<string>(['raven', 'crow', 'owl', 'robin', 'mystic_bird']);
+const VALID_BIRD_SET = new Set<string>([
+  'raven',
+  'crow',
+  'owl',
+  'robin',
+  'mystic_bird',
+  'dino_bird',
+]);
 
 function sanitizeSquad(raw: unknown): CompanionSquadState {
   if (!raw || typeof raw !== 'object') return DEFAULT_SQUAD;

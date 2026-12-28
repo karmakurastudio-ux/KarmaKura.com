@@ -117,7 +117,7 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
 
   const isCollapsed = adState === 'unfilled' && !alwaysShowFrame ? true : adState === 'unfilled';
   const isCompact = variant === 'compact';
-  const maxSlotPx = isCompact ? 60 : 80;
+  const maxSlotPx = isCompact ? 42 : 44;
 
   return (
     <aside
@@ -130,14 +130,12 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       className={`relative w-full transition-all duration-300 ${
         isCollapsed
           ? 'max-h-0 min-h-0 h-0 p-0 m-0 border-0 opacity-0 overflow-hidden pointer-events-none'
-          : `min-w-0 rounded-[16px] liquid-glass border border-[#C9A25E]/20 bg-[#16120F]/72 ${
-              isCompact ? 'p-2 gap-1 max-h-[96px]' : 'p-2 gap-1.5 max-h-[112px]'
-            } flex flex-col overflow-hidden ${className}`
+          : `min-w-0 max-h-[68px] rounded-[12px] liquid-glass border border-[#C9A25E]/18 bg-[#16120F]/68 px-2 py-1.5 gap-1 flex flex-col overflow-hidden ${className}`
       }`}
     >
       {!isCollapsed && (
         <div className="relative z-10 flex items-center justify-between px-0.5 select-none shrink-0">
-          <span className="text-[9px] font-medium text-[#EAD5A7]/55 tracking-[0.1em] uppercase leading-none truncate">
+          <span className="text-[8.5px] font-medium text-[#EAD5A7]/55 tracking-[0.1em] uppercase leading-none truncate">
             Sponsored
           </span>
         </div>
@@ -146,7 +144,7 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       {!isCollapsed && (
         <div
           style={{ maxHeight: `${maxSlotPx}px`, height: `${maxSlotPx}px` }}
-          className="relative z-10 w-full min-w-0 rounded-xl bg-[#120F0C]/65 border border-[#C9A25E]/15 overflow-hidden flex items-center justify-center shrink-0"
+          className="relative z-10 w-full min-w-0 rounded-lg bg-[#120F0C]/60 border border-[#C9A25E]/12 overflow-hidden flex items-center justify-center shrink-0"
         >
           <ins
             ref={insRef}

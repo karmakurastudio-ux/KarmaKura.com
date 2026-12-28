@@ -170,6 +170,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_DM_KEY, JSON.stringify(messages.slice(-30)));
+      window.dispatchEvent(new Event('karmakura:dm-updated'));
     } catch {
       // ignore
     }

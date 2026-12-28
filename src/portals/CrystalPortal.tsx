@@ -1,15 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Gem, RotateCcw, HeartHandshake, MessageCircle, Share2, Download, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Gem, Mic, MicOff, MessageCircle, RotateCcw, Share2, Shuffle, Download, Sparkles, X } from 'lucide-react';
 import { CrystalStone, ElementAffinity, Language, LifeTopic, SavedReading, UserProfile } from '../types';
 import { CRYSTALS, SITUATION_CRYSTAL_PRESETS, SituationCrystalPreset } from '../data/crystals';
 import { t, UI_COPY } from '../lib/i18n';
 import { buildDeepDobSynthesis } from '../lib/astrology';
 import { playSanctuaryTone, speakText, stopSpeaking } from '../lib/soundAndVoice';
+import {
+  BrowserSpeechRecognition,
+  createSpeechRecognition,
+  isSpeechRecognitionSupported,
+} from '../lib/dreamVoiceSearch';
 import { ResilientMedia } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
-import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
@@ -67,6 +71,19 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
   const [revealNonce, setRevealNonce] = useState(0);
   const [cardShareUrl, setCardShareUrl] = useState<string | null>(null);
   const [keepsakeOpen, setKeepsakeOpen] = useState(false);
+
+  // Unified Crystal Input Bar state
+  const [query, setQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [typedText, setTypedText] = useState('');
+  const [typePhase, setTypePhase] = useState<'typing' | 'pausing' | 'clearing'>('typing');
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const barRootRef = useRef<HTMLDivElement | null>(null);
+  const barInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   const activeStone = castStones[activeIdx] || castStones[0];
   const activeMineralDrop = useMemo(
@@ -171,17 +188,225 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     ? activePreset.label[lang]
     : `${activeStone.name[lang]}${castCount === 3 ? ' · 3' : ''}`;
 
-  const crystalPromptPresets: ChamberPromptPreset[] = useMemo(
-    () =>
-      SITUATION_CRYSTAL_PRESETS.map((preset) => ({
-        id: preset.id,
-        label: preset.label[lang],
-        dotHexes: preset.stoneIds
-          .map((sid) => CRYSTALS.find((c) => c.id === sid)?.accentHex)
-          .filter((hex): hex is string => Boolean(hex)),
-      })),
-    [lang]
-  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (barRootRef.current && !barRootRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+        setIsFocused(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+        barInputRef.current?.blur();
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [dropdownOpen]);
+
+  type CrystalSuggestion = {
+    id: string;
+    label: string;
+    description: string;
+    dotHexes: string[];
+    run: () => void;
+  };
+
+  const crystalSuggestions: CrystalSuggestion[] = useMemo(() => {
+    const modeItems: CrystalSuggestion[] = [
+      {
+        id: 'cast_1',
+        label: t(lang, {
+          th: 'เสี่ยงทาย 1 ก้อน',
+          ja: '1石リーディング',
+          ko: '원석 1개 뽑기',
+          zh: '單石直覺占卜',
+          vi: 'Rút 1 Viên Đá',
+          hi: '1-रत्न चयन',
+          es: '1 Cristal',
+          en: '1-Stone Cast',
+        }),
+        description: t(lang, {
+          th: 'จับคู่หินนำทางหนึ่งก้อนเพื่อคำตอบที่เรียบง่ายทันที',
+          ja: '今のあなたに必要な一石を直感で引き当てます。',
+          ko: '지금 마음을 비추는 원석 한 개를 바로 뽑습니다.',
+          zh: '抽取一顆最貼近此刻心境的單石指引。',
+          vi: 'Rút một viên đá duy nhất cho lời nhắc ngắn gọn.',
+          hi: 'तुरंत स्पष्टता के लिए एक मार्गदर्शक रत्न चुनें।',
+          es: 'Saca una sola piedra para una guía clara e inmediata.',
+          en: 'Draw one grounding stone for immediate clarity.',
+        }),
+        dotHexes: ['#C9A25E'],
+        run: () => performCast(1),
+      },
+      {
+        id: 'spread_3',
+        label: t(lang, {
+          th: 'เสี่ยงทาย 3 ก้อน',
+          ja: '3石キャスト',
+          ko: '3개 원석 캐스팅',
+          zh: '三石陣法占卜',
+          vi: 'Gieo 3 Viên Đá',
+          hi: '3-रत्न हृदय मार्गदर्शन',
+          es: 'Tirada de 3 Cristales',
+          en: '3-Crystal Heart Spread',
+        }),
+        description: t(lang, {
+          th: 'เปิดไพ่หินสามก้อน: แกนหลัก ความอ่อนโยน และก้าวต่อไป',
+          ja: '中心・癒やし・行動の3石で心の流れを読み解きます。',
+          ko: '핵심, 진정, 실천의 3개 원석으로 마음을 살핍니다.',
+          zh: '以核心、撫慰、行動三石解析此刻心緒。',
+          vi: 'Ba viên đá đại diện nền tảng, xoa dịu và hành động.',
+          hi: 'मुख्य आधार, शांति और अगला कदम दिखाने वाले 3 रत्न।',
+          es: 'Tres piedras: sostén central, calma y siguiente paso.',
+          en: 'Core support, gentle balance, and next action trio.',
+        }),
+        dotHexes: ['#C9A25E', '#64A99A', '#9CB8E6'],
+        run: () => performCast(3),
+      },
+      {
+        id: 'cast_now',
+        label: t(lang, {
+          th: 'โยนหินเสี่ยงทายสุ่ม',
+          ja: '石をキャストする',
+          ko: '원석 캐스팅하기',
+          zh: '擲石占卜',
+          vi: 'Gieo Đá Ngẫu Nhiên',
+          hi: 'रत्न चुनें',
+          es: 'Lanzar Cristales',
+          en: 'Cast Stones',
+        }),
+        description: t(lang, {
+          th: 'สับและสุ่มหินชุดใหม่ตามจังหวะปัจจุบันของคุณ',
+          ja: '今の波長に合わせて新しく石をランダムに投げます。',
+          ko: '현재 흐름에 맞춰 새로운 원석을 무작위로 뽑습니다.',
+          zh: '重新隨機擲出與你此刻共振的礦石組合。',
+          vi: 'Gieo lại bộ đá ngẫu nhiên theo nhịp hiện tại.',
+          hi: 'अपनी वर्तमान ऊर्जा के अनुसार नए रत्न चुनें।',
+          es: 'Lanza al azar un nuevo grupo de minerales.',
+          en: 'Shuffle and cast a fresh random crystal reading.',
+        }),
+        dotHexes: ['#E0687E', '#D4AF6A'],
+        run: () => performCast(castCount),
+      },
+    ];
+
+    const presetItems: CrystalSuggestion[] = SITUATION_CRYSTAL_PRESETS.map((preset) => ({
+      id: `preset_${preset.id}`,
+      label: preset.label[lang],
+      description: preset.affirmation[lang],
+      dotHexes: preset.stoneIds
+        .map((sid) => CRYSTALS.find((c) => c.id === sid)?.accentHex)
+        .filter((hex): hex is string => Boolean(hex)),
+      run: () => applySituationPreset(preset),
+    }));
+
+    return [...modeItems, ...presetItems];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, castCount]);
+
+  const activeSuggestion = crystalSuggestions[phraseIdx % crystalSuggestions.length];
+  const fullTypewriterLine = activeSuggestion
+    ? `${activeSuggestion.label} — ${activeSuggestion.description}`
+    : 'What is on your heart today?';
+  const pauseTypewriter =
+    reducedMotion || isFocused || dropdownOpen || query.length > 0 || isListening;
+
+  useEffect(() => {
+    if (pauseTypewriter) return;
+    if (typePhase === 'typing') {
+      if (typedText.length < fullTypewriterLine.length) {
+        const id = window.setTimeout(() => {
+          setTypedText(fullTypewriterLine.slice(0, typedText.length + 1));
+        }, 28);
+        return () => window.clearTimeout(id);
+      }
+      const id = window.setTimeout(() => setTypePhase('pausing'), 1700);
+      return () => window.clearTimeout(id);
+    }
+    if (typePhase === 'pausing') {
+      const id = window.setTimeout(() => setTypePhase('clearing'), 240);
+      return () => window.clearTimeout(id);
+    }
+    if (typedText.length > 0) {
+      const id = window.setTimeout(() => {
+        setTypedText((prev) => prev.slice(0, Math.max(0, prev.length - 3)));
+      }, 14);
+      return () => window.clearTimeout(id);
+    }
+    const id = window.setTimeout(() => {
+      setPhraseIdx((idx) => (idx + 1) % crystalSuggestions.length);
+      setTypePhase('typing');
+    }, 220);
+    return () => window.clearTimeout(id);
+  }, [pauseTypewriter, typePhase, typedText, fullTypewriterLine, crystalSuggestions.length]);
+
+  const handleToggleCrystalMic = () => {
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) return;
+    const recognition = createSpeechRecognition(lang);
+    if (!recognition) return;
+    recognitionRef.current = recognition;
+    setDropdownOpen(false);
+    recognition.onstart = () => setIsListening(true);
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i][0]?.transcript || '';
+      }
+      if (transcript.trim()) setQuery(transcript.trim());
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      recognitionRef.current = null;
+    }
+  };
 
   const handleCrystalFreeformPrompt = (text: string) => {
     const q = text.toLowerCase();
@@ -207,156 +432,247 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       applySituationPreset(labelMatch);
       return;
     }
+    if (/1\s*-?\s*stone|single|one/i.test(q)) {
+      performCast(1);
+      return;
+    }
     performCast(3);
   };
 
+  const ghostLine = reducedMotion ? fullTypewriterLine : typedText;
+
   const setupContent = (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PortalHeroBanner
         portal="crystal"
         lang={lang}
         profile={profile}
         imageSrc={crystalAltarImg}
+        compact
       />
 
-      {/* Shared Chamber Prompt Bar directly beneath the banner */}
-      <ChamberPromptBar
-        lang={lang}
-        heading={t(lang, {
-          th: 'วันนี้ใจของคุณกำลังถือเรื่องอะไรอยู่?',
-          ja: '今、心にある想いは？',
-          ko: '지금 마음에 담긴 이야기는?',
-          zh: '此刻心頭最牽掛的是什麼？',
-          vi: 'Hôm nay lòng bạn đang bận tâm điều gì?',
-          hi: 'आज आपके मन में क्या चल रहा है?',
-          es: '¿Qué guarda tu corazón hoy?',
-          en: 'What is on your heart today?',
-        })}
-        headingIcon={<HeartHandshake className="w-4 h-4 shrink-0" />}
-        presets={crystalPromptPresets}
-        activePresetId={activePreset?.id || null}
-        onSelectPreset={(item) => {
-          const found = SITUATION_CRYSTAL_PRESETS.find((p) => p.id === item.id);
-          if (found) applySituationPreset(found);
-        }}
-        onSubmitText={handleCrystalFreeformPrompt}
-      />
-
-      {/* Control Bar: 1-Stone Cast, 3-Crystal Heart Spread, and Cast Stones directly below */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#C9A25E]/15">
-        <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/85 border border-[#C9A25E]/18 self-start">
-          <button
-            type="button"
-            onClick={() => performCast(1)}
-            className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-normal leading-snug min-h-[38px] ${
-              !activePreset && castCount === 1
-                ? 'bg-[#C9A25E]/20 text-[#F5E3BC] border border-[#C9A25E]/40'
-                : 'text-[#B5A796] hover:text-[#F3ECE0] border border-transparent'
+      {/* Unified All-in-One Input Bar (Heart Prompt + Presets + 1-Stone / 3-Crystal / Cast Stones) */}
+      <div ref={barRootRef} className="relative z-30">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setDropdownOpen(false);
+            setIsFocused(false);
+            if (query.trim()) {
+              handleCrystalFreeformPrompt(query.trim());
+              setQuery('');
+            } else {
+              performCast(castCount);
+            }
+          }}
+          className="relative w-full"
+        >
+          <div
+            className={`liquid-glass rounded-[18px] border transition-all duration-200 px-3 sm:px-3.5 py-1.5 min-h-[46px] flex items-center gap-2 ${
+              isFocused || dropdownOpen
+                ? 'border-[#D4AF6A]/60 shadow-[0_0_0_1px_rgba(212,175,106,0.22),0_12px_28px_-14px_rgba(212,175,106,0.45)]'
+                : 'border-white/12 hover:border-[#D4AF6A]/35'
             }`}
           >
-            {t(lang, {
-              th: 'เสี่ยงทาย 1 ก้อน',
-              ja: '1石リーディング',
-              ko: '원석 1개 뽑기',
-              zh: '單石直覺占卜',
-              vi: 'Rút 1 Viên Đá',
-              hi: '1-रत्न चयन',
-              es: '1 Cristal',
-              en: '1-Stone Cast',
-            })}
-          </button>
-          <button
-            type="button"
-            onClick={() => performCast(3)}
-            className={`px-3 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-normal leading-snug min-h-[38px] ${
-              !activePreset && castCount === 3
-                ? 'bg-[#C9A25E]/20 text-[#F5E3BC] border border-[#C9A25E]/40'
-                : 'text-[#B5A796] hover:text-[#F3ECE0] border border-transparent'
-            }`}
-          >
-            {t(lang, {
-              th: 'เสี่ยงทาย 3 ก้อน',
-              ja: '3石キャスト',
-              ko: '3개 원석 캐스팅',
-              zh: '三石陣法占卜',
-              vi: 'Gieo 3 Viên Đá',
-              hi: '3-रत्न हृदय मार्गदर्शन',
-              es: 'Tirada de 3 Cristales',
-              en: '3-Crystal Heart Spread',
-            })}
-          </button>
-        </div>
+            <Sparkles className="w-4 h-4 text-[#D4AF6A] shrink-0" aria-hidden="true" />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => performCast(castCount)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B06D] transition-colors whitespace-normal leading-snug min-h-[42px] shadow-[0_6px_18px_rgba(201,162,94,0.22)]"
-          >
-            <Gem className="w-4 h-4 shrink-0" />
-            <span>
-              {t(lang, {
-                th: 'โยนหินเสี่ยงทายสุ่ม',
-                ja: '石をキャストする',
-                ko: '원석 캐스팅하기',
-                zh: '擲石占卜',
-                vi: 'Gieo Đá Ngẫu Nhiên',
-                hi: 'रत्न चुनें',
-                es: 'Lanzar Cristales',
-                en: 'Cast Stones',
-              })}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => performCast(castCount)}
-            aria-label={copy.reset}
-            className="p-2 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-[#EAD5A7] min-h-[42px] min-w-[42px] inline-flex items-center justify-center transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
+            <div className="relative flex-1 min-w-0 flex items-center">
+              {!query && !isListening && !isFocused && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center overflow-hidden select-none"
+                >
+                  <span className="truncate text-[clamp(0.78rem,1.02vw,0.9rem)] text-white/65">
+                    {ghostLine}
+                    {!reducedMotion && (
+                      <span className="inline-block w-[1.5px] h-[1.05em] ml-0.5 align-middle bg-[#D4AF6A]/85 animate-pulse" />
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <input
+                ref={barInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => {
+                  setIsFocused(true);
+                  setDropdownOpen(true);
+                }}
+                onClick={() => {
+                  setIsFocused(true);
+                  setDropdownOpen(true);
+                }}
+                onBlur={() => setIsFocused(false)}
+                placeholder={
+                  isListening
+                    ? 'Listening...'
+                    : isFocused
+                      ? t(lang, {
+                          th: 'วันนี้ใจของคุณถือเรื่องอะไร? หรือเลือกด้านล่าง',
+                          ja: '心にある想い、または下から選択',
+                          ko: '마음속 이야기나 아래 옵션을 선택하세요',
+                          zh: '說出心事，或從下方選擇占卜方式',
+                          vi: 'Nhập điều bạn bận tâm hoặc chọn bên dưới',
+                          hi: 'अपने मन की बात लिखें या नीचे चुनें',
+                          es: '¿Qué guarda tu corazón? O elige abajo',
+                          en: 'What is on your heart today? Or pick below',
+                        })
+                      : ''
+                }
+                aria-label="Crystal prompt, presets, and cast options"
+                className="w-full bg-transparent text-[clamp(0.82rem,1.05vw,0.94rem)] text-white placeholder:text-white/45 focus:outline-none py-1 min-w-0"
+              />
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    barInputRef.current?.focus();
+                  }}
+                  aria-label="Clear input"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08] transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const chosen =
+                    crystalSuggestions[Math.floor(Math.random() * crystalSuggestions.length)];
+                  chosen?.run();
+                }}
+                title="Shuffle cast"
+                aria-label="Shuffle crystal cast"
+                className="liquid-press inline-flex items-center justify-center w-8 h-8 rounded-lg text-white/75 hover:text-[#F3DFB6] hover:bg-white/[0.08] transition-colors"
+              >
+                <Shuffle className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleCrystalMic}
+                title="Voice input"
+                aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                aria-pressed={isListening}
+                className={`liquid-press inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+                  isListening
+                    ? 'bg-[#E04864]/25 text-[#FFB3C0] ring-1 ring-[#E04864]/50 animate-pulse'
+                    : 'text-white/75 hover:text-[#F3DFB6] hover:bg-white/[0.08]'
+                }`}
+              >
+                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="submit"
+                className="liquid-press inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold rounded-lg bg-gradient-to-b from-[#DFBE7B] to-[#C4964B] text-[#14100C] hover:brightness-105 transition-all whitespace-nowrap shrink-0"
+              >
+                <Gem className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {t(lang, {
+                    th: 'โยนหิน',
+                    ja: 'キャスト',
+                    ko: '캐스팅',
+                    zh: '擲石',
+                    vi: 'Gieo Đá',
+                    hi: 'चुनें',
+                    es: 'Lanzar',
+                    en: 'Cast',
+                  })}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {dropdownOpen && (
+            <div
+              role="listbox"
+              aria-label="Crystal spread modes and heart presets"
+              className="liquid-glass-sheet absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-2xl border border-white/15 p-1.5 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.78)] max-h-[min(56vh,360px)] overflow-y-auto"
+            >
+              <ul className="space-y-0.5">
+                {crystalSuggestions.map((item) => {
+                  const isActive =
+                    (item.id === 'cast_1' && !activePreset && castCount === 1) ||
+                    (item.id === 'spread_3' && !activePreset && castCount === 3) ||
+                    (activePreset && item.id === `preset_${activePreset.id}`);
+                  return (
+                    <li key={item.id} role="option" aria-selected={Boolean(isActive)}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          setIsFocused(false);
+                          barInputRef.current?.blur();
+                          item.run();
+                        }}
+                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
+                          isActive
+                            ? 'bg-[#D4AF6A]/16 border border-[#D4AF6A]/35'
+                            : 'border border-transparent hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <span className="mt-1.5 inline-flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                          {item.dotHexes.slice(0, 3).map((hex, i) => (
+                            <span
+                              key={`${item.id}-dot-${i}`}
+                              className="w-2.5 h-2.5 rounded-full ring-1 ring-black/40"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[12.5px] font-semibold text-white leading-snug truncate">
+                            {item.label}
+                          </span>
+                          <span className="block text-[11px] text-white/62 leading-snug line-clamp-1">
+                            {item.description}
+                          </span>
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 mt-1 text-white/35 shrink-0" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </form>
       </div>
 
-      {/* Easy-Mode Manual Mineral Selector Strip */}
-      <div className="space-y-2">
-        <div className="text-xs text-stone-500 dark:text-stone-400">
-          {t(lang, {
-            th: 'หรือแตะเลือกหินที่ดึงดูดสายตาคุณโดยตรง',
-            ja: '直感で惹かれる天然石を直接タップして選ぶ',
-            ko: '눈길이 가는 천연 원석을 직접 탭해 확인하세요',
-            zh: '或直接輕點一顆最吸引你目光的天然原礦',
-            vi: 'Hoặc chạm trực tiếp viên đá thu hút ánh nhìn của bạn',
-            hi: 'या सीधे उस रत्न पर टैप करें जो आपको आकर्षित करे',
-            es: 'O toca directamente el mineral que más atraiga tu mirada',
-            en: 'Or tap any mineral that naturally draws your eye',
-          })}
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-          {CRYSTALS.map((stone) => (
-            <button
-              key={stone.id}
-              type="button"
-              onClick={() => selectSpecificStone(stone)}
-              className={`p-2.5 rounded-lg border text-left transition-colors flex items-center gap-2 lg:flex-col lg:items-start lg:gap-1.5 ${
-                activeStone.id === stone.id
-                  ? 'border-[#1E3A8A] dark:border-[#C6A052] bg-white dark:bg-[#1E1C1A]'
-                  : 'border-stone-200 dark:border-stone-800 hover:bg-white/70 dark:hover:bg-[#191816]'
-              }`}
-            >
-              <span
-                className="block w-5 h-5 rounded-full border border-black/10 shrink-0"
-                style={{
-                  background: `radial-gradient(circle at 30% 30%, ${stone.accentHex}, ${stone.colorHex})`,
-                }}
-                aria-hidden="true"
-              />
-              <span className="block text-[13px] font-medium text-stone-800 dark:text-stone-200 whitespace-normal leading-snug">
-                {stone.name[lang]}
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* Compact Mineral Selector Strip (single tight glanceable row) */}
+      <div className="grid grid-cols-4 lg:grid-cols-8 gap-1.5">
+        {CRYSTALS.map((stone) => (
+          <button
+            key={stone.id}
+            type="button"
+            onClick={() => selectSpecificStone(stone)}
+            className={`px-2 py-1.5 rounded-lg border text-left transition-colors flex items-center gap-1.5 min-w-0 ${
+              activeStone.id === stone.id
+                ? 'border-[#1E3A8A] dark:border-[#C6A052] bg-white dark:bg-[#1E1C1A]'
+                : 'border-stone-200 dark:border-stone-800 hover:bg-white/70 dark:hover:bg-[#191816]'
+            }`}
+          >
+            <span
+              className="block w-3.5 h-3.5 rounded-full border border-black/10 shrink-0"
+              style={{
+                background: `radial-gradient(circle at 30% 30%, ${stone.accentHex}, ${stone.colorHex})`,
+              }}
+              aria-hidden="true"
+            />
+            <span className="block text-[11px] font-medium text-stone-800 dark:text-stone-200 truncate leading-tight">
+              {stone.name[lang]}
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -608,14 +924,14 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     />
   ) : (
     <div
-      className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-6 lg:gap-8"
+      className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-3.5 lg:gap-4"
     >
-      <div className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
+      <div className="lg:col-span-5 flex flex-col gap-2.5 min-w-0">
         <div
           className={`relative rounded-xl overflow-hidden border border-stone-200 dark:border-stone-800 ${
             isStageFocused
-              ? 'aspect-[16/10] sm:aspect-[4/3] max-h-[34vh] lg:max-h-[42vh]'
-              : 'aspect-[4/3] max-h-[48dvh]'
+              ? 'aspect-[16/10] sm:aspect-[4/3] max-h-[28vh] lg:max-h-[34vh]'
+              : 'aspect-[16/10] max-h-[30dvh]'
           }`}
         >
           <ResilientMedia
@@ -627,18 +943,18 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
             loading="lazy"
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-4 sm:p-5 text-[#FBF9F5]">
-            <div className="text-xs opacity-85 whitespace-normal leading-snug">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-3 sm:p-4 text-[#FBF9F5]">
+            <div className="text-[11px] opacity-85 whitespace-normal leading-snug">
               {activePreset ? activePreset.label[lang] : `${activeStone.mineral} · ${activeStone.planet[lang]}`}
             </div>
-            <div className="font-display text-xl sm:text-2xl font-semibold leading-tight">
+            <div className="font-display text-lg sm:text-xl font-semibold leading-tight">
               {activeStone.name[lang]}
             </div>
           </div>
         </div>
 
         <div
-          className={`grid gap-2 transition-opacity duration-200 ${
+          className={`grid gap-1.5 transition-opacity duration-200 ${
             castCount === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1'
           } ${isCasting ? 'opacity-30' : 'opacity-100'}`}
         >
@@ -649,25 +965,25 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
                 key={`${stone.id}-${idx}`}
                 type="button"
                 onClick={() => setActiveIdx(idx)}
-                className={`p-2.5 sm:p-3 rounded-xl border text-left transition-colors min-w-0 ${
+                className={`p-2 rounded-lg border text-left transition-colors min-w-0 ${
                   isSelected
                     ? 'bg-white dark:bg-[#1E1C1A] border-[#1E3A8A] dark:border-[#C6A052]'
                     : 'bg-transparent border-stone-200 dark:border-stone-800 hover:bg-white/60 dark:hover:bg-[#191816]'
                 }`}
               >
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-1.5 mb-0.5">
                   <span
-                    className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border border-black/10 shrink-0"
+                    className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0"
                     style={{
                       background: `radial-gradient(circle at 30% 30%, ${stone.accentHex}, ${stone.colorHex})`,
                     }}
                     aria-hidden="true"
                   />
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400 whitespace-normal leading-snug">
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400 truncate leading-snug">
                     {CAST_ROLES[idx][lang]}
                   </span>
                 </div>
-                <div className="text-[13px] sm:text-sm font-medium text-stone-900 dark:text-stone-100 whitespace-normal leading-snug">
+                <div className="text-[12px] font-medium text-stone-900 dark:text-stone-100 truncate leading-snug">
                   {stone.name[lang]}
                 </div>
               </button>
@@ -677,22 +993,20 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       </div>
 
       <div
-        className={`lg:col-span-7 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 flex flex-col justify-between min-w-0 ${
-          isStageFocused ? 'p-4 sm:p-6 space-y-4' : 'p-5 sm:p-7 space-y-5'
-        }`}
+        className="lg:col-span-7 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 flex flex-col justify-between min-w-0 p-3.5 sm:p-4 space-y-2.5"
       >
-        <div className={isStageFocused ? 'space-y-3.5' : 'space-y-4'}>
-          <div className="flex items-start justify-between gap-3">
+        <div className="space-y-2.5">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="space-y-0.5 min-w-0">
-              <div className="text-xs text-stone-500 dark:text-stone-400 whitespace-normal leading-snug">
+              <div className="text-[11px] text-stone-500 dark:text-stone-400 whitespace-normal leading-snug">
                 <span>{activePreset ? activePreset.label[lang] : CAST_ROLES[activeIdx][lang]}</span>
                 <span aria-hidden="true"> · </span>
                 <span>{activeStone.chakra[lang]}</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-display font-semibold text-stone-900 dark:text-stone-50 leading-tight">
+              <h2 className="text-xl sm:text-2xl font-display font-semibold text-stone-900 dark:text-stone-50 leading-tight">
                 {activeStone.name[lang]}
               </h2>
-              <p className="text-xs sm:text-sm text-[#1E3A8A] dark:text-[#E5C878]">
+              <p className="text-xs text-[#1E3A8A] dark:text-[#E5C878]">
                 {activeStone.essence[lang]}
               </p>
             </div>

@@ -17,6 +17,7 @@ import { PORTAL_ORDER, PORTALS, t } from '../lib/i18n';
 import { getPortalHref } from '../lib/seoRoutes';
 import { PATRON_CHAMBER_IDS } from '../lib/patronKeyStore';
 import { PortalVisualIcon } from './PortalVisualIcon';
+import { AvatarBadge } from './BrandVisuals';
 import { ZodiacCrest } from './ZodiacCrest';
 import {
   LEFT_PANEL_AD_SLOT_ID,
@@ -218,10 +219,10 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
             <button
               type="button"
               onClick={() => onSelectPortal('crystal')}
-              className="group w-full rounded-[16px] liquid-glass border border-[#C9A25E]/18 hover:border-[#C9A25E]/45 p-2.5 text-left transition-colors space-y-1"
+              className="group w-full max-h-[68px] rounded-[12px] liquid-glass border border-[#C9A25E]/18 hover:border-[#C9A25E]/40 px-2.5 py-1.5 text-left transition-colors flex flex-col justify-center gap-0.5 overflow-hidden"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#EAD5A7]">
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#EAD5A7] leading-none">
                   <Gem className="w-3 h-3 text-[#C9A25E] shrink-0" />
                   <span>
                     {t(lang, {
@@ -238,7 +239,7 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
                 </span>
                 <ChevronRight className="w-3 h-3 text-white/45 group-hover:text-[#EAD5A7] shrink-0" />
               </div>
-              <p className="text-[10.5px] text-white/65 leading-snug line-clamp-2">
+              <p className="text-[10px] text-white/65 leading-tight truncate">
                 {t(lang, {
                   th: 'คัดสรรหินประจำวันของคุณ',
                   ja: '今日の護符ストーン',
@@ -353,6 +354,56 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
     getCachedLocalWeather()
   );
   const weatherCardRef = useRef<HTMLDivElement | null>(null);
+  const [dmPreview, setDmPreview] = useState<{ sender: string; body: string; time: string }>(() => {
+    const fallback = {
+      sender: 'Luna',
+      body: 'Wishing you one little joy today.',
+      time: 'Now',
+    };
+    if (typeof window === 'undefined') return fallback;
+    try {
+      const raw = window.localStorage.getItem('karmakura_dms_v1');
+      if (!raw) return fallback;
+      const list = JSON.parse(raw);
+      if (Array.isArray(list) && list.length > 0) {
+        const last = list[list.length - 1];
+        return {
+          sender: last.fromMe ? 'You' : last.senderName || 'Luna',
+          body: String(last.body || fallback.body),
+          time: String(last.timeLabel || 'Now'),
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return fallback;
+  });
+
+  useEffect(() => {
+    const readPreview = () => {
+      try {
+        const raw = window.localStorage.getItem('karmakura_dms_v1');
+        if (!raw) return;
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.length > 0) {
+          const last = list[list.length - 1];
+          setDmPreview({
+            sender: last.fromMe ? 'You' : last.senderName || 'Luna',
+            body: String(last.body || ''),
+            time: String(last.timeLabel || 'Now'),
+          });
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('karmakura:dm-updated', readPreview);
+    window.addEventListener('storage', readPreview);
+    return () => {
+      window.removeEventListener('karmakura:dm-updated', readPreview);
+      window.removeEventListener('storage', readPreview);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -516,35 +567,47 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
             </div>
           </div>
 
-          {/* Single Inbox / DM Trigger Button (opens floating Warm Messages SMS) */}
+          {/* Compact Companion Chat Preview Card (click opens floating SMS Warm Messages) */}
           <button
             type="button"
             onClick={onOpenDm}
-            className="liquid-press relative w-full h-9 px-3 rounded-[14px] liquid-glass border border-[#C9A25E]/22 hover:border-[#C9A25E]/50 text-xs font-semibold text-white/90 hover:text-[#FFF4DC] inline-flex items-center justify-center gap-1.5 transition-colors"
+            aria-label="Open Warm Messages with Luna"
+            className="liquid-press group relative w-full rounded-[14px] liquid-glass border border-[#C9A25E]/22 hover:border-[#C9A25E]/50 p-2 text-left transition-colors flex flex-col gap-1.5 overflow-hidden"
           >
-            <MessageCircle className="w-3.5 h-3.5 text-[#C9A25E] shrink-0" />
-            <span>
-              {t(lang, {
-                th: 'ข้อความ',
-                ja: '便り',
-                ko: '소식',
-                zh: '私訊',
-                vi: 'Tin',
-                hi: 'संदेश',
-                es: 'Mensajes',
-                en: 'Inbox',
-              })}
-            </span>
-            {hasUnreadDm && (
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]"
-              />
-            )}
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="relative shrink-0">
+                  <AvatarBadge avatarId="moon_empress" size="sm" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4FC4A4] ring-1 ring-[#16120F]"
+                  />
+                </div>
+                <span className="text-[11px] font-semibold text-white truncate leading-none">
+                  Luna
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 shrink-0">
+                <MessageCircle className="w-3 h-3 text-[#C9A25E]/85" />
+                {hasUnreadDm && (
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]"
+                  />
+                )}
+              </span>
+            </div>
+            <p className="text-[10px] text-white/70 leading-snug line-clamp-2 break-words">
+              {dmPreview.sender === 'You' ? `You: ${dmPreview.body}` : dmPreview.body}
+            </p>
+            <div className="flex items-center justify-between text-[9px] text-[#EAD5A7]/65 font-mono-tabular leading-none">
+              <span className="truncate">{dmPreview.time}</span>
+              <span className="group-hover:text-[#EAD5A7] transition-colors">Reply →</span>
+            </div>
           </button>
         </div>
 
-        {/* Bottom Slot: One Compact Theme-Matched Ad / Gem Affiliate Slot */}
+        {/* Bottom Slot: One Compact Theme-Matched Ad / Gem Affiliate Slot (max 68px) */}
         <div className="mt-auto flex flex-col gap-1.5 shrink-0">
           <SubtleAdCard
             slotKey="right-rail-sponsored"
@@ -555,10 +618,10 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectPortal('tarot')}
-            className="group w-full rounded-[16px] liquid-glass border border-[#C9A25E]/18 hover:border-[#C9A25E]/45 p-2.5 text-left transition-colors space-y-1"
+            className="group w-full max-h-[68px] rounded-[12px] liquid-glass border border-[#C9A25E]/18 hover:border-[#C9A25E]/40 px-2.5 py-1.5 text-left transition-colors flex flex-col justify-center gap-0.5 overflow-hidden"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#EAD5A7]">
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#EAD5A7] leading-none">
                 <Sparkles className="w-3 h-3 text-[#C9A25E] shrink-0" />
                 <span>
                   {t(lang, {
@@ -575,7 +638,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
               </span>
               <ChevronRight className="w-3 h-3 text-white/45 group-hover:text-[#EAD5A7] shrink-0" />
             </div>
-            <p className="text-[10.5px] text-white/65 leading-snug line-clamp-2">
+            <p className="text-[10px] text-white/65 leading-tight truncate">
               {t(lang, {
                 th: 'เปิดไพ่ประจำวันในห้องทาโรต์',
                 ja: 'タロットで今日の1枚を引く',

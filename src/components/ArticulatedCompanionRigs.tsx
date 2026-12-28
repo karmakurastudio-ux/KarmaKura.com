@@ -11,9 +11,22 @@ export type ArticulatedAnimalSpecies =
   | 'turtle'
   | 'snail';
 
-export type ArticulatedBirdSpecies = 'raven' | 'crow' | 'owl' | 'robin' | 'mystic_bird';
+export type ArticulatedBirdSpecies =
+  | 'raven'
+  | 'crow'
+  | 'owl'
+  | 'robin'
+  | 'mystic_bird'
+  | 'dino_bird';
 
-export type CompanionGaitMode = 'roam' | 'sniff' | 'sit' | 'sleep' | 'stretch' | 'crouch';
+export type CompanionGaitMode =
+  | 'roam'
+  | 'sniff'
+  | 'sit'
+  | 'sleep'
+  | 'stretch'
+  | 'crouch'
+  | 'greet';
 
 export type BirdFlightPhase =
   | 'perched'
@@ -144,6 +157,7 @@ const ArticulatedCanidSvg: React.FC<{
   const isSleep = pose.mode === 'sleep';
   const isSniff = pose.mode === 'sniff';
   const isStretch = pose.mode === 'stretch';
+  const isGreet = pose.mode === 'greet';
 
   // Diagonal trot gait angles (degrees) — coupled to actual traveled stridePhase
   const diagA = isRoam ? Math.sin(phase) * 28 * spd : 0;
@@ -153,31 +167,45 @@ const ArticulatedCanidSvg: React.FC<{
 
   // Natural trotting vertical body bounce (peaks twice per full stride cycle)
   const trotBounce = isRoam ? -Math.abs(Math.sin(phase)) * 4.2 * spd : 0;
+  const greetBounce = isGreet ? -Math.abs(Math.sin(t * 7.5)) * 4.5 : 0;
   const happyBounce = -Math.abs(Math.sin(t * 10)) * 7 * safeNum(pose.happyPulse);
   const bodyY =
     (isSleep ? 18 : isSit ? 3 : isStretch ? 4 : 0) +
     trotBounce +
+    greetBounce +
     happyBounce +
     breath * (isSleep ? 0.85 : 0.65);
 
-  const bodyPitch = isSit ? -18 : isStretch ? 15 : isSniff ? 8 : isRoam ? Math.sin(phase * 2) * 2.4 * spd : 0;
+  const bodyPitch = isSit
+    ? -18
+    : isStretch
+      ? 15
+      : isSniff
+        ? 8
+        : isGreet
+          ? -5 + Math.sin(t * 4) * 3
+          : isRoam
+            ? Math.sin(phase * 2) * 2.4 * spd
+            : 0;
 
-  // Tail wagging: fast joyful wag on trot/petting, calm sway when sitting, curled low when sleeping
-  const wagFreq = pose.happyPulse > 0.1 ? 13 : isRoam ? 8.5 : isSit ? 4.2 : 1.5;
-  const wagAmp = pose.happyPulse > 0.1 ? 30 : isRoam ? 18 * spd + 5 : isSleep ? 3 : 10;
+  // Tail wagging: fast joyful wag on trot/petting/greet, calm sway when sitting, curled low when sleeping
+  const wagFreq = pose.happyPulse > 0.1 || isGreet ? 13 : isRoam ? 8.5 : isSit ? 4.2 : 1.5;
+  const wagAmp = pose.happyPulse > 0.1 || isGreet ? 30 : isRoam ? 18 * spd + 5 : isSleep ? 3 : 10;
   const tailBaseAngle = (isSleep ? 54 : isSit ? 18 : isStretch ? -30 : -18) + Math.sin(t * wagFreq) * wagAmp;
 
   // Head pitch & ear micro-life
   const headPitch =
     isSniff
       ? 24 + Math.sin(t * 7.5) * 4
-      : isSleep
-        ? 14
-        : isStretch
-          ? 20
-          : isSit
-            ? 14 + Math.sin(t * 1.4) * 3
-            : Math.sin(phase * 2) * 3 * spd;
+      : isGreet
+        ? -12 + Math.sin(t * 5.5) * 5
+        : isSleep
+          ? 14
+          : isStretch
+            ? 20
+            : isSit
+              ? 14 + Math.sin(t * 1.4) * 3
+              : Math.sin(phase * 2) * 3 * spd;
   const earBounce = (isRoam ? Math.sin(phase * 2 - 0.5) * 8 * spd : 0) + safeNum(pose.earTwitch) * 14;
   const eyeScaleY = isSleep ? 0.12 : Math.max(0.1, 1 - safeNum(pose.blink) * 0.9);
 
@@ -391,6 +419,7 @@ const ArticulatedCatSvg: React.FC<{ pose: AnimalRigPose }> = ({ pose }) => {
   const isCrouch = pose.mode === 'crouch' || pose.mode === 'sniff';
   const isSleep = pose.mode === 'sleep';
   const isStretch = pose.mode === 'stretch';
+  const isGreet = pose.mode === 'greet';
 
   // Feline 4-beat lateral walk cycle (never glides; clean folded postures for sit/crouch/sleep)
   const fl = isRoam ? Math.sin(phase) * 26 * spd : isSit ? 6 : isStretch ? -38 : 0;
@@ -404,9 +433,11 @@ const ArticulatedCatSvg: React.FC<{ pose: AnimalRigPose }> = ({ pose }) => {
   const liftBR = isRoam ? Math.max(0, -Math.cos(phase + Math.PI * 1.5)) * 4.4 * spd : 0;
 
   const prowlLow = isRoam ? 2.2 * spd + Math.sin(phase * 2) * 1.5 * spd : 0;
+  const greetHop = isGreet ? -Math.abs(Math.sin(t * 6.5)) * 3.5 : 0;
   const bodyY =
     (isSleep ? 17 : isCrouch ? 13 : isSit ? 3 : isStretch ? 2 : 0) +
-    prowlLow -
+    prowlLow +
+    greetHop -
     Math.abs(Math.sin(t * 9)) * 5 * safeNum(pose.happyPulse) +
     breath * 0.6;
 
@@ -838,6 +869,82 @@ export const ArticulatedBirdRig: React.FC<{
   const isRaven = species === 'raven';
   const isCrow = species === 'crow';
   const isOwl = species === 'owl';
+  const isDino = species === 'dino_bird';
+
+  const t = safeNum(pose.timeSec);
+  const wPhase = safeNum(pose.wingPhase);
+  const phase = pose.phase;
+  const isAirborne = phase === 'climb' || phase === 'bank' || phase === 'glide';
+  const isGlide = phase === 'glide';
+  const isHop = phase === 'land_hop';
+  const pitch = clamp(safeNum(pose.pitchDeg), -32, 32);
+  const eyeScaleY = Math.max(0.12, 1 - safeNum(pose.blink) * 0.88);
+
+  if (isDino) {
+    const dinoFlap = isGlide
+      ? -10 + Math.sin(t * 2.2) * 6
+      : isAirborne
+        ? Math.sin(wPhase) * 42 - 6
+        : 6 + Math.sin(t * 1.6) * 4;
+    const dinoScaleY = isGlide ? 0.88 : isAirborne ? 0.52 + Math.cos(wPhase) * 0.42 : 0.72;
+    const tailWave = Math.sin(t * 2.8) * 6;
+    return (
+      <svg viewBox="-18 -20 116 86" className="w-full h-full overflow-visible" aria-hidden="true">
+        <g transform={`translate(42, 26) rotate(${pitch.toFixed(1)}) translate(-42, -26)`}>
+          {/* Far sweeping pterosaur wing */}
+          <g transform={`translate(38, 26) rotate(${(-dinoFlap * 0.85 - 10).toFixed(1)}) scale(1, ${clamp(dinoScaleY, 0.3, 1.15).toFixed(2)})`}>
+            <path
+              d="M2,0 C-6,-18 -24,-30 -44,-22 C-34,-12 -22,-5 -14,2 C-8,-2 -2,0 2,0 Z"
+              fill="#355C54"
+              stroke="#1B322E"
+              strokeWidth="0.9"
+              opacity="0.9"
+            />
+          </g>
+          {/* Tapered prehistoric tail rudder */}
+          <g transform={`translate(22, 28) rotate(${tailWave.toFixed(1)})`}>
+            <path d="M4,-1 L-24,2 L-30,-4 L-28,6 L-22,4 L4,3 Z" fill="#2A4A44" />
+            <path d="M-24,2 L-34,1 L-29,6 Z" fill="#D4AF6A" opacity="0.88" />
+          </g>
+          {/* Sleek body torso */}
+          <path d="M22,27 C28,19 46,19 56,25 C50,33 31,35 22,27 Z" fill="#467A6E" />
+          <path d="M27,29 C35,33 47,33 53,27 C45,28 34,28 27,29 Z" fill="#D4AF6A" opacity="0.45" />
+          {/* Neck, swept crest & elongated beak */}
+          <g transform={`translate(54, 24) rotate(${(isAirborne ? -pitch * 0.3 : safeNum(pose.headTurnDeg) * 0.6).toFixed(1)})`}>
+            {/* Iconic swept cranial crest */}
+            <path d="M-2,-4 L-16,-14 L4,-8 Z" fill="#C97B4B" />
+            <path d="M-4,-3 L-11,-9 L2,-6 Z" fill="#EAD5A7" opacity="0.65" />
+            {/* Head */}
+            <ellipse cx="4" cy="-2" rx="7.5" ry="5.5" fill="#467A6E" />
+            {/* Long tapered dino-bird beak */}
+            <path d="M9,-4.5 L30,1 L9,3.5 Z" fill="#D4A25E" />
+            <path d="M10,0 L28,1 L10,2 Z" fill="#8C6226" opacity="0.55" />
+            {/* Warm amber eye */}
+            <g transform={`translate(6.2, -2.5) scale(1, ${eyeScaleY.toFixed(2)})`}>
+              <circle cx="0" cy="0" r="1.9" fill="#F5D37E" />
+              <circle cx="0.3" cy="0" r="0.95" fill="#141816" />
+              <circle cx="0.6" cy="-0.6" r="0.45" fill="#FFFDF5" />
+            </g>
+          </g>
+          {/* Near sweeping wing with warm golden membrane highlight */}
+          <g transform={`translate(40, 27) rotate(${dinoFlap.toFixed(1)}) scale(1, ${clamp(dinoScaleY, 0.3, 1.15).toFixed(2)})`}>
+            <path
+              d="M4,0 C-4,-20 -26,-34 -48,-24 C-36,-11 -22,-3 -10,4 C-4,1 1,2 4,0 Z"
+              fill="#4E8A7C"
+              stroke="#203B36"
+              strokeWidth="1"
+            />
+            <path
+              d="M-2,-3 C-10,-15 -26,-23 -40,-18 C-28,-10 -16,-3 -4,1 Z"
+              fill="#D4AF6A"
+              opacity="0.3"
+            />
+          </g>
+        </g>
+      </svg>
+    );
+  }
+
   const bodyColor = isRaven
     ? '#16161E'
     : isCrow
@@ -885,13 +992,6 @@ export const ArticulatedBirdRig: React.FC<{
           : '#3A2E26';
   const eyeColor = isOwl ? '#F5B942' : isRaven ? '#D8DCE6' : '#17120F';
 
-  const t = safeNum(pose.timeSec);
-  const wPhase = safeNum(pose.wingPhase);
-  const phase = pose.phase;
-  const isAirborne = phase === 'climb' || phase === 'bank' || phase === 'glide';
-  const isGlide = phase === 'glide';
-  const isHop = phase === 'land_hop';
-
   // Articulated wingbeat math: rapid deep strokes on climb, asymmetric bank dihedral, steady glide span, folded on perch
   const nearWingAngle = isGlide
     ? -16 + Math.sin(t * 2.4) * 4
@@ -907,12 +1007,9 @@ export const ArticulatedBirdRig: React.FC<{
       : isHop
         ? -30
         : 14;
-
   const wingScaleY = isGlide ? 0.72 : isAirborne ? 0.55 + Math.cos(wPhase) * 0.45 : 0.48;
   const tailFanAngle = isAirborne ? -8 + Math.sin(wPhase) * 8 : Math.sin(t * 2.1) * 5;
-  const pitch = clamp(safeNum(pose.pitchDeg), -32, 32);
   const hopY = -safeNum(pose.hopOffset) * 8;
-  const eyeScaleY = Math.max(0.12, 1 - safeNum(pose.blink) * 0.88);
   const headTilt = isAirborne ? -pitch * 0.35 : safeNum(pose.headTurnDeg);
 
   return (

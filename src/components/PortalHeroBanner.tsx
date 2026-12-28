@@ -25,6 +25,8 @@ interface PortalHeroBannerProps {
   imageSrc?: string;
   /** Subtle focal styling override; Meridian uses crimson/obsidian framing */
   variant?: 'default' | 'meridian';
+  /** Tighter vertical profile for one-page density chambers */
+  compact?: boolean;
 }
 
 /**
@@ -140,6 +142,7 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   profile,
   imageSrc,
   variant = 'default',
+  compact = false,
 }) => {
   const autoDir = getLanguageDirection(lang);
   const isRtl = autoDir === 'rtl';
@@ -155,7 +158,11 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   return (
     <div
       dir={autoDir}
-      className="relative mb-4 overflow-hidden rounded-[28px] liquid-glass border border-[#C9A25E]/22 min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
+      className={`relative overflow-hidden rounded-[24px] liquid-glass border border-[#C9A25E]/22 flex items-center ${
+        compact
+          ? 'mb-2 min-h-[82px] sm:min-h-[96px]'
+          : 'mb-4 min-h-[104px] sm:min-h-[126px] lg:min-h-[138px]'
+      }`}
     >
       {/* Clipped contextual Renaissance Codex backdrop & drafting arcs */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0 bg-gradient-to-br from-[#1A1512] via-[#15110E] to-[#110E0B]">
@@ -218,7 +225,11 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
       <ThemeAtmosphereLayer slot="hero-banner" />
 
       {/* Editorial Serif Title + Short Poetic Whisper */}
-      <div className="relative z-30 w-full px-5 py-4 sm:px-7 sm:py-5 flex items-center justify-between gap-3">
+      <div
+        className={`relative z-30 w-full flex items-center justify-between gap-3 ${
+          compact ? 'px-4 py-2.5 sm:px-5 sm:py-3' : 'px-5 py-4 sm:px-7 sm:py-5'
+        }`}
+      >
         <div className="max-w-[84%] sm:max-w-[68%] space-y-1.5 text-start">
           <div className="flex items-center gap-2.5">
             <span

@@ -927,6 +927,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     { id: 'owl', label: 'Owl' },
                     { id: 'robin', label: labels.robin },
                     { id: 'mystic_bird', label: labels.mysticBird },
+                    { id: 'dino_bird', label: 'Dino Bird' },
                   ] as { id: ActiveBirdSpecies; label: string }[]
                 ).map((opt) => {
                   const slotIdx = companionSquad.birdIds.indexOf(opt.id);
@@ -1492,20 +1493,52 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       <footer
         ref={barRef}
         data-sanctuary-dock="docked"
-        className="relative shrink-0 w-full z-40 pb-[env(safe-area-inset-bottom)] flex items-center justify-center pointer-events-none px-1"
+        className="relative shrink-0 w-full z-40 pt-0.5 pb-[max(2px,env(safe-area-inset-bottom))] flex items-center justify-center pointer-events-none px-2"
       >
         <ThemeAtmosphereLayer slot="dock-mist" />
         <nav
           data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
-          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-1 px-2 py-1 rounded-full liquid-glass-island max-w-full overflow-visible"
+          className="pointer-events-auto relative z-20 mx-auto inline-flex items-center justify-center gap-0.5 sm:gap-1 px-3 py-0.5 max-w-full overflow-visible"
         >
+          {/* Slim centered wavy horizon line (replaces heavy enclosing rectangle) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 640 28"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-[calc(100%+28px)] max-w-[96vw] h-[18px] overflow-visible"
+          >
+            <defs>
+              <linearGradient id="dock-wave-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="rgba(201,162,94,0)" />
+                <stop offset="16%" stopColor="rgba(201,162,94,0.45)" />
+                <stop offset="50%" stopColor="rgba(234,213,167,0.82)" />
+                <stop offset="84%" stopColor="rgba(201,162,94,0.45)" />
+                <stop offset="100%" stopColor="rgba(201,162,94,0)" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 15 Q40 4, 80 15 T160 15 T240 15 T320 15 T400 15 T480 15 T560 15 T640 15"
+              fill="none"
+              stroke="url(#dock-wave-grad)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M16 19 Q56 11, 96 19 T176 19 T256 19 T336 19 T416 19 T496 19 T576 19 T624 19"
+              fill="none"
+              stroke="rgba(201,162,94,0.22)"
+              strokeWidth="1"
+              strokeLinecap="round"
+            />
+          </svg>
+
           {leftDockButtons.map(renderDockButton)}
 
           {/* Centered Bottom-Dock Chamber Search Bar */}
           <div
             ref={dockSearchRef}
-            className="relative flex items-center w-[clamp(112px,18vw,220px)] mx-0.5 sm:mx-1.5 shrink-0"
+            className="relative flex items-center w-[clamp(108px,16vw,196px)] mx-0.5 sm:mx-1.5 shrink-0"
           >
             <Search
               aria-hidden="true"
