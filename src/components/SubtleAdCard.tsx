@@ -130,15 +130,15 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       className={`relative w-full transition-all duration-300 ${
         isCollapsed
           ? 'max-h-0 min-h-0 h-0 p-0 m-0 border-0 opacity-0 overflow-hidden pointer-events-none'
-          : `min-w-[160px] rounded-[18px] liquid-glass border border-[#C9A25E]/20 bg-[#16120F]/72 ${
-              isCompact ? 'p-2 gap-1 max-h-[96px]' : 'p-2.5 gap-1.5 max-h-[120px]'
+          : `min-w-0 rounded-[16px] liquid-glass border border-[#C9A25E]/20 bg-[#16120F]/72 ${
+              isCompact ? 'p-2 gap-1 max-h-[96px]' : 'p-2 gap-1.5 max-h-[112px]'
             } flex flex-col overflow-hidden ${className}`
       }`}
     >
       {!isCollapsed && (
         <div className="relative z-10 flex items-center justify-between px-0.5 select-none shrink-0">
-          <span className="text-[9.5px] font-medium text-[#EAD5A7]/55 tracking-[0.12em] uppercase leading-none">
-            Patronage · Sponsored
+          <span className="text-[9px] font-medium text-[#EAD5A7]/55 tracking-[0.1em] uppercase leading-none truncate">
+            Sponsored
           </span>
         </div>
       )}
@@ -146,7 +146,7 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       {!isCollapsed && (
         <div
           style={{ maxHeight: `${maxSlotPx}px`, height: `${maxSlotPx}px` }}
-          className="relative z-10 w-full min-w-[160px] rounded-xl bg-[#120F0C]/65 border border-[#C9A25E]/15 overflow-hidden flex items-center justify-center shrink-0"
+          className="relative z-10 w-full min-w-0 rounded-xl bg-[#120F0C]/65 border border-[#C9A25E]/15 overflow-hidden flex items-center justify-center shrink-0"
         >
           <ins
             ref={insRef}
@@ -154,7 +154,7 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
             style={{
               display: 'block',
               width: '100%',
-              minWidth: '160px',
+              minWidth: '0',
               height: `${maxSlotPx}px`,
               maxHeight: `${maxSlotPx}px`,
             }}

@@ -192,6 +192,11 @@ export const AvatarBadge: React.FC<{
 }> = ({ avatarId, size = 'sm', className = '' }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const avatar = AVATARS.find((a) => a.id === avatarId) || AVATARS[0];
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarId]);
+
   const dim =
     size === 'lg' ? 'w-14 h-14' : size === 'md' ? 'w-10 h-10' : 'w-8 h-8';
 
@@ -202,11 +207,11 @@ export const AvatarBadge: React.FC<{
         alt={`${avatar.label.en} mystical sanctuary avatar`}
         width={64}
         height={64}
-        loading="lazy"
-        decoding="async"
+        loading="eager"
+        decoding="sync"
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
-        className={`${dim} rounded-xl object-cover border border-slate-300 dark:border-white/15 shrink-0 ${className}`}
+        className={`${dim} block rounded-xl object-cover bg-[#1E1914] border border-slate-300 dark:border-white/15 shrink-0 ${className}`}
       />
     );
   }

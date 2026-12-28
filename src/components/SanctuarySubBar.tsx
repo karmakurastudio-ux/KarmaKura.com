@@ -19,12 +19,14 @@ import {
   PawPrint,
   Pause,
   Play,
+  Search,
   Sparkles,
   Square,
   Trees,
   Volume2,
   VolumeX,
   Waves,
+  X,
 } from 'lucide-react';
 import { Language, PortalId } from '../types';
 import { PORTAL_ORDER, PORTALS, t, UI_COPY } from '../lib/i18n';
@@ -207,10 +209,71 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   const [voicePersona, setVoicePersonaState] = useState<VoicePersona>(() => getVoicePersona());
   const [speechActive, setSpeechActive] = useState(false);
   const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
+  const [dockSearch, setDockSearch] = useState('');
+  const [dockSearchOpen, setDockSearchOpen] = useState(false);
+  const [dockSearchPos, setDockSearchPos] = useState<{ bottom: number; left: number; width: number }>({
+    bottom: 64,
+    left: 16,
+    width: 280,
+  });
 
   const barRef = useRef<HTMLElement | null>(null);
   const portalCardRef = useRef<HTMLDivElement | null>(null);
+  const dockSearchRef = useRef<HTMLDivElement | null>(null);
+  const dockSearchPortalRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<Partial<Record<DockMenuId, HTMLButtonElement | null>>>({});
+
+  const matchingDockChambers = React.useMemo(() => {
+    const q = dockSearch.trim().toLowerCase();
+    if (!q) return PORTAL_ORDER.slice(0, 7);
+    return PORTAL_ORDER.filter((id) => {
+      const meta = PORTALS[id];
+      return (
+        id.includes(q) ||
+        meta.shortTitle[lang].toLowerCase().includes(q) ||
+        meta.title[lang].toLowerCase().includes(q) ||
+        meta.shortTitle.en.toLowerCase().includes(q)
+      );
+    }).slice(0, 8);
+  }, [dockSearch, lang]);
+
+  useEffect(() => {
+    if (!dockSearchOpen) return;
+    const syncPos = () => {
+      if (!dockSearchRef.current) return;
+      const rect = dockSearchRef.current.getBoundingClientRect();
+      const targetWidth = Math.min(Math.max(rect.width, 250), window.innerWidth - 24);
+      const centerX = rect.left + rect.width / 2;
+      const left = Math.max(12, Math.min(centerX - targetWidth / 2, window.innerWidth - targetWidth - 12));
+      setDockSearchPos({
+        bottom: Math.max(16, window.innerHeight - rect.top + 10),
+        left,
+        width: targetWidth,
+      });
+    };
+    syncPos();
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        dockSearchRef.current &&
+        !dockSearchRef.current.contains(target) &&
+        (!dockSearchPortalRef.current || !dockSearchPortalRef.current.contains(target))
+      ) {
+        setDockSearchOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDockSearchOpen(false);
+    };
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    window.addEventListener('resize', syncPos);
+    return () => {
+      window.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+      window.removeEventListener('resize', syncPos);
+    };
+  }, [dockSearchOpen]);
 
   useEffect(() => jungleAudioEngine.subscribe(setAudioState), []);
   useEffect(() => subscribeVoicePersona(setVoicePersonaState), []);
@@ -1382,56 +1445,161 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     { id: 'chambers', title: labels.chambers, active: openMenu === 'chambers', icon: <Compass className="w-4 h-4" />, mobilePrimary: true },
   ];
 
+  const leftDockButtons = dockedButtons.slice(0, 4);
+  const rightDockButtons = dockedButtons.slice(4);
+
+  const renderDockButton = (btn: (typeof dockedButtons)[number]) => (
+    <button
+      key={btn.id}
+      data-dock-btn={btn.id}
+      ref={(el) => {
+        btnRefs.current[btn.id] = el;
+      }}
+      type="button"
+      onClick={() => {
+        setDockSearchOpen(false);
+        toggleMenu(btn.id);
+      }}
+      aria-label={btn.title}
+      aria-expanded={openMenu === btn.id}
+      title={btn.title}
+      className={`${btn.mobilePrimary ? 'inline-flex' : 'hidden md:inline-flex'} ${dockBtnClass(btn.active).replace('inline-flex ', '')}`}
+    >
+      <span className="transition-transform duration-200 group-hover:scale-110">{btn.icon}</span>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:block z-50 absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full liquid-glass-sheet text-[11px] font-medium text-white whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.45)] opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 transition-all duration-150"
+      >
+        {btn.title}
+      </span>
+      {btn.badge === 'gold' && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)]"
+        />
+      )}
+      {btn.badge === 'crimson' && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E04864] shadow-[0_0_8px_rgba(224,72,100,0.95)]"
+        />
+      )}
+    </button>
+  );
+
   return (
     <>
       <footer
         ref={barRef}
         data-sanctuary-dock="docked"
-        className="relative shrink-0 w-full z-40 pb-[env(safe-area-inset-bottom)] flex items-center justify-center pointer-events-none"
+        className="relative shrink-0 w-full z-40 pb-[env(safe-area-inset-bottom)] flex items-center justify-center pointer-events-none px-1"
       >
         <ThemeAtmosphereLayer slot="dock-mist" />
         <nav
           data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
-          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-1.5 sm:gap-1 px-2.5 sm:px-2 py-1 rounded-full liquid-glass-island max-w-full overflow-visible"
+          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-1 px-2 py-1 rounded-full liquid-glass-island max-w-full overflow-visible"
         >
-          {dockedButtons.map((btn) => (
-            <button
-              key={btn.id}
-              data-dock-btn={btn.id}
-              ref={(el) => {
-                btnRefs.current[btn.id] = el;
+          {leftDockButtons.map(renderDockButton)}
+
+          {/* Centered Bottom-Dock Chamber Search Bar */}
+          <div
+            ref={dockSearchRef}
+            className="relative flex items-center w-[clamp(112px,18vw,220px)] mx-0.5 sm:mx-1.5 shrink-0"
+          >
+            <Search
+              aria-hidden="true"
+              className="w-3.5 h-3.5 text-[#C9A25E]/85 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+            <input
+              type="text"
+              value={dockSearch}
+              onFocus={() => {
+                setOpenMenu('none');
+                setDockSearchOpen(true);
               }}
-              type="button"
-              onClick={() => toggleMenu(btn.id)}
-              aria-label={btn.title}
-              aria-expanded={openMenu === btn.id}
-              title={btn.title}
-              className={`${btn.mobilePrimary ? 'inline-flex' : 'hidden md:inline-flex'} ${dockBtnClass(btn.active).replace('inline-flex ', '')}`}
-            >
-              <span className="transition-transform duration-200 group-hover:scale-110">{btn.icon}</span>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none hidden sm:block z-50 absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full liquid-glass-sheet text-[11px] font-medium text-white whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.45)] opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 transition-all duration-150"
+              onChange={(e) => {
+                setDockSearch(e.target.value);
+                setDockSearchOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && matchingDockChambers[0]) {
+                  onSelectPortal?.(matchingDockChambers[0]);
+                  setDockSearch('');
+                  setDockSearchOpen(false);
+                }
+              }}
+              placeholder={t(lang, {
+                th: 'ค้นหา...',
+                ja: '検索...',
+                ko: '검색...',
+                zh: '搜尋...',
+                vi: 'Tìm...',
+                hi: 'खोजें...',
+                es: 'Buscar...',
+                en: 'Search rooms…',
+              })}
+              aria-label="Search chambers"
+              className="w-full h-8 pl-8 pr-6 rounded-full bg-white/[0.06] hover:bg-white/[0.1] focus:bg-white/[0.12] border border-white/[0.14] focus:border-[#C9A25E]/55 text-[11.5px] text-white placeholder:text-white/50 outline-none transition-colors"
+            />
+            {dockSearch && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setDockSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
               >
-                {btn.title}
-              </span>
-              {btn.badge === 'gold' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)]"
-                />
-              )}
-              {btn.badge === 'crimson' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E04864] shadow-[0_0_8px_rgba(224,72,100,0.95)]"
-                />
-              )}
-            </button>
-          ))}
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {rightDockButtons.map(renderDockButton)}
         </nav>
       </footer>
+
+      {typeof document !== 'undefined' &&
+        dockSearchOpen &&
+        createPortal(
+          <div
+            ref={dockSearchPortalRef}
+            style={{
+              position: 'fixed',
+              bottom: `${dockSearchPos.bottom}px`,
+              left: `${dockSearchPos.left}px`,
+              width: `${dockSearchPos.width}px`,
+              zIndex: 9999,
+            }}
+            className="ios-spring-up p-2 rounded-2xl liquid-glass-sheet text-[#F7F4F8] shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+          >
+            {matchingDockChambers.length === 0 ? (
+              <div className="px-3 py-2 text-xs text-white/65">No matching chamber</div>
+            ) : (
+              <div className="grid grid-cols-1 gap-0.5 max-h-60 overflow-y-auto no-scrollbar">
+                {matchingDockChambers.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      onSelectPortal?.(id);
+                      setDockSearch('');
+                      setDockSearchOpen(false);
+                    }}
+                    className={`liquid-press flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs ${
+                      activePortal === id
+                        ? 'bg-[#C9A25E]/20 text-white border border-[#C9A25E]/40'
+                        : 'text-white/80 hover:bg-white/[0.08] border border-transparent'
+                    }`}
+                  >
+                    <PortalVisualIcon portal={id} className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+                    <span className="font-semibold truncate">{PORTALS[id].shortTitle[lang]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
 
       {/* STRICT PORTAL FLOATING LIQUID GLASS SHEET: blur(36px), rounded-3xl, spring scale animation, anchored cleanly above bottom dock */}
       {typeof document !== 'undefined' &&

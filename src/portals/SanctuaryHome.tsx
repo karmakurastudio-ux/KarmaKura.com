@@ -7,7 +7,7 @@ import { computeDobAstrology } from '../lib/astrology';
 import { LiveOccasionGreeting } from '../lib/occasionEngine';
 import { detectRegionFromTimezone } from '../lib/resonanceEngine';
 import { EmpowermentLogEntry } from '../lib/firebase';
-import { ResilientMedia, SacredGeometryFigure } from '../components/BrandVisuals';
+import { KarmakuraLogoMark, ResilientMedia, SacredGeometryFigure } from '../components/BrandVisuals';
 import { InlinePlayButton } from '../components/InlinePlayButton';
 import { SelfEmpowermentStudio } from '../components/SelfEmpowermentStudio';
 import { QuestCompletionPayload, SoulResonanceQuest } from '../components/SoulResonanceQuest';
@@ -19,6 +19,7 @@ import type { Companion3DKind } from '../components/SanctuaryCompanion3D';
 import { getPortalHref } from '../lib/seoRoutes';
 import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
 import { ThemeAtmosphereLayer } from '../components/ThemeAtmosphereLayer';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 
 interface SanctuaryHomeProps {
   lang: Language;
@@ -545,6 +546,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   onRequestDeleteAccount,
 }) => {
   const copy = UI_COPY[lang];
+  const { effectiveThemeId } = useSanctuaryTheme();
+  const [oracleResultEl, setOracleResultEl] = useState<HTMLDivElement | null>(null);
   const [practiceTab, setPracticeTab] = useState<PracticeTabId>('checkin');
   const [editingChronicle, setEditingChronicle] = useState(false);
   const [quickDob, setQuickDob] = useState(profile.dob || '1994-05-14');
@@ -608,7 +611,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   };
 
   return (
-    <div className="space-y-7 sm:space-y-9 pb-6">
+    <div className="space-y-[clamp(0.85rem,1.5vw,1.35rem)] pb-6">
       {/* First-Visit Welcome & Post-Login Celebration */}
       <WelcomeOnboarding
         lang={lang}
@@ -627,9 +630,9 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         onSelectPortal={onSelectPortal}
       />
 
-      {/* TIER 1: Visual-First Atmospheric Sanctuary Banner */}
-      <section className="relative mb-4 overflow-hidden rounded-[28px] liquid-glass min-h-[220px] sm:min-h-[270px] flex items-end">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0">
+      {/* TIER 1: Compact Atmospheric Sanctuary Banner */}
+      <section className="relative overflow-hidden rounded-[clamp(18px,2vw,26px)] liquid-glass min-h-[clamp(152px,19vw,224px)] flex items-end">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[clamp(18px,2vw,26px)] z-0">
           <ResilientMedia
             src={CHAMBER_ATMOSPHERE.home.banner}
             alt={CHAMBER_ATMOSPHERE.home.alt}
@@ -654,13 +657,29 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           />
         </div>
 
+        {/* Static Enlarged Emblem Background Artwork (Lower Opacity, Zero Animation) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute z-[5] right-[clamp(0.5rem,3.5vw,2.75rem)] top-1/2 -translate-y-1/2 opacity-[0.15] sm:opacity-[0.18]"
+          style={{
+            width: 'clamp(155px, 24vw, 310px)',
+            height: 'clamp(155px, 24vw, 310px)',
+          }}
+        >
+          <KarmakuraLogoMark
+            themeId={effectiveThemeId}
+            reactive={false}
+            className="w-full h-full"
+          />
+        </div>
+
         {/* Midnight / Horror Hero Edge Atmosphere (Unclipped Perched Raven, Stone-Ledge Gecko & Corner Webs at z-[25]) */}
         <ThemeAtmosphereLayer slot="hero-banner" />
 
-        <div className="relative z-30 w-full p-5 sm:p-7 lg:p-9 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="space-y-2 max-w-xl">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#F3DFB6]/90">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#C91834] shadow-[0_0_8px_rgba(201,24,52,0.95)]" aria-hidden="true" />
+        <div className="relative z-30 w-full p-[clamp(0.9rem,2vw,1.65rem)] flex flex-col lg:flex-row lg:items-end justify-between gap-[clamp(0.7rem,1.5vw,1.25rem)]">
+          <div className="space-y-[clamp(0.35rem,0.7vw,0.55rem)] max-w-2xl min-w-0">
+            <div className="inline-flex flex-wrap items-center gap-2 text-[clamp(0.72rem,0.9vw,0.82rem)] font-medium text-[#F3DFB6]/90">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#C91834] shadow-[0_0_8px_rgba(201,24,52,0.95)] shrink-0" aria-hidden="true" />
               <span>{occasion.greetingLine}</span>
               {astro && (
                 <>
@@ -672,7 +691,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl lg:text-[2.7rem] font-bold tracking-[-0.03em] leading-[1.08] text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
+            <h1 className="text-[clamp(1.5rem,3.35vw,2.8rem)] font-bold tracking-[-0.03em] leading-[1.08] text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
               {t(lang, {
                 th: 'เข้าสู่พื้นที่แห่งความสงบ',
                 ja: '静寂の聖域へ',
@@ -693,7 +712,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 observatoryDark
                 className="mt-0.5"
               />
-              <p className="text-[13px] sm:text-sm font-normal text-white/68 whitespace-normal leading-snug">
+              <p className="text-[clamp(0.78rem,1.05vw,0.94rem)] font-normal text-white/68 whitespace-normal leading-snug">
                 {t(lang, {
                   th: 'สะท้อนใจเงียบๆ ผ่านสัญลักษณ์และดวงดาว',
                   ja: '星と象徴が映す、静かな内省の時間。',
@@ -708,7 +727,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-[clamp(0.5rem,0.9vw,0.75rem)] shrink-0">
             {/* Primary CTA — Gold/Amber Destiny glow + ONLY button with subtle 3-second breathing pulse */}
             <a
               href={getPortalHref('birthday', lang)}
@@ -718,7 +737,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onSelectPortal('birthday');
                 }
               }}
-              className="group cue-primary-gold cta-breathe-3s inline-flex items-center gap-2 px-4.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl whitespace-nowrap leading-snug min-h-[44px]"
+              className="group cue-primary-gold cta-breathe-3s inline-flex items-center gap-2 px-[clamp(0.85rem,1.4vw,1.15rem)] py-[clamp(0.5rem,0.8vw,0.65rem)] text-[clamp(0.78rem,0.96vw,0.88rem)] font-semibold rounded-xl whitespace-nowrap leading-snug min-h-[clamp(40px,3.6vw,44px)]"
             >
               <PortalVisualIcon
                 portal="birthday"
@@ -738,7 +757,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onSelectPortal(dailyChamber);
                 }
               }}
-              className={`group cue-chip cue-chip-${CHAMBER_CUE_MAP[dailyChamber]} inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold whitespace-nowrap leading-snug min-h-[44px]`}
+              className={`group cue-chip cue-chip-${CHAMBER_CUE_MAP[dailyChamber]} inline-flex items-center gap-1.5 px-[clamp(0.75rem,1.2vw,0.95rem)] py-[clamp(0.5rem,0.8vw,0.65rem)] rounded-xl text-[clamp(0.78rem,0.94vw,0.86rem)] font-semibold whitespace-nowrap leading-snug min-h-[clamp(40px,3.6vw,44px)]`}
             >
               {checkedInToday ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#D4AF6A] cue-icon-anim shrink-0" />
@@ -757,10 +776,11 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         </div>
       </section>
 
-      {/* TIER 2: UNIFIED SMART INPUT → INSTANT OUTPUT HUB */}
+      {/* TIER 2: UNIFIED SMART INPUT → BELOW-THE-FOLD READING */}
       <SmartOracleBar
         lang={lang}
         profile={profile}
+        resultPortalEl={oracleResultEl}
         onSaveDobAndGender={(dob, gender) => {
           onSaveDobAndGender(dob, gender);
           setEditingChronicle(false);
@@ -814,9 +834,9 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
       )}
 
       {/* TIER 3: Rich Illustrated Liquid Glass Chamber Cards */}
-      <section className="space-y-4">
+      <section className="space-y-[clamp(0.75rem,1.4vw,1.1rem)]">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg sm:text-xl font-bold tracking-[-0.025em] text-white flex items-center gap-2">
+          <h2 className="text-[clamp(1.05rem,1.55vw,1.3rem)] font-bold tracking-[-0.025em] text-white flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF6A] shadow-[0_0_8px_rgba(212,175,106,0.9)]" aria-hidden="true" />
             <span>
               {t(lang, {
@@ -847,7 +867,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-[clamp(0.75rem,1.5vw,1.35rem)] items-stretch">
           {SUB_PORTALS.map((entry, idx) => {
             const meta = PORTALS[entry.id];
             const art = CHAMBER_ATMOSPHERE[entry.id];
@@ -867,7 +887,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 }}
                 className={`${
                   hiddenOnMobile ? 'hidden sm:flex' : 'flex'
-                } group liquid-glass liquid-press h-full flex-col overflow-hidden rounded-[24px] ${cueStyle.cardHover} transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:scale-[1.015] text-left`}
+                } group liquid-glass liquid-press h-full flex-col overflow-hidden rounded-[clamp(18px,1.8vw,24px)] ${cueStyle.cardHover} transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:scale-[1.015] text-left`}
               >
                 {/* Illustrated Gothic Artwork Header */}
                 <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0A050C]">
@@ -892,11 +912,11 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                     }}
                   />
                   <div
-                    className={`absolute top-3.5 left-3.5 inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-black/45 backdrop-blur-xl ring-1 ring-inset shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition-all duration-300 ${cueStyle.badge}`}
+                    className={`absolute top-3 left-3 inline-flex items-center justify-center w-[clamp(34px,3vw,40px)] h-[clamp(34px,3vw,40px)] rounded-2xl bg-black/45 backdrop-blur-xl ring-1 ring-inset shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition-all duration-300 ${cueStyle.badge}`}
                   >
-                    <PortalVisualIcon portal={entry.id} className="w-[18px] h-[18px] cue-icon-anim" />
+                    <PortalVisualIcon portal={entry.id} className="w-[clamp(16px,1.4vw,18px)] h-[clamp(16px,1.4vw,18px)] cue-icon-anim" />
                   </div>
-                  <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
                     <span
                       aria-hidden="true"
                       className={`w-1.5 h-1.5 rounded-full opacity-55 group-hover:opacity-100 transition-opacity duration-300 ${cueStyle.dot}`}
@@ -909,14 +929,14 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 </div>
 
                 {/* Crisp Bottom Copy Area (<=4-word tactile title + brief poetic cue) */}
-                <div className="p-4 sm:p-5 pt-3.5 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
+                <div className="p-[clamp(0.85rem,1.4vw,1.25rem)] pt-[clamp(0.7rem,1.1vw,0.95rem)] flex-1 flex flex-col justify-between gap-1.5 min-w-0">
                   <div className="space-y-1 min-w-0">
                     <h3
-                      className={`text-base sm:text-[17px] font-semibold tracking-[-0.02em] text-white/95 ${cueStyle.titleHover} transition-colors whitespace-normal leading-snug`}
+                      className={`text-[clamp(0.94rem,1.15vw,1.08rem)] font-semibold tracking-[-0.02em] text-white/95 ${cueStyle.titleHover} transition-colors whitespace-normal leading-snug`}
                     >
                       {cardTitle}
                     </h3>
-                    <p className="text-xs font-normal text-white/65 group-hover:text-white/82 transition-colors leading-snug line-clamp-1">
+                    <p className="text-[clamp(0.72rem,0.88vw,0.8rem)] font-normal text-white/65 group-hover:text-white/82 transition-colors leading-snug line-clamp-1">
                       {subtitle}
                     </p>
                   </div>
@@ -964,6 +984,9 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Below-the-Fold Reading Output Target (populated after submission) */}
+      <div ref={setOracleResultEl} className="scroll-mt-4 empty:hidden" />
 
       {/* TIER 4: Quiet Collapsible Drawer for Golden Life Chronicle & Daily Practice */}
       <section className="rounded-2xl glass-ios overflow-hidden">

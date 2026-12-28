@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Globe, Menu, Search, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { BookOpen, Globe, Menu, Settings, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { User } from 'firebase/auth';
 import {
@@ -509,11 +510,15 @@ export function App() {
   const [settingsInitialSection, setSettingsInitialSection] = useState<'profile' | 'voice' | 'sanctuary'>('profile');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [langMenuPos, setLangMenuPos] = useState<{ top: number; right: number }>({ top: 64, right: 16 });
   const [oracleSearch, setOracleSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [searchMenuPos, setSearchMenuPos] = useState<{ top: number; left: number; width: number }>({ top: 64, left: 0, width: 360 });
   const centerScrollRef = useRef<HTMLElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const langPortalRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const searchPortalRef = useRef<HTMLDivElement | null>(null);
   const [preferCustomAvatar, setPreferCustomAvatar] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -668,12 +673,38 @@ export function App() {
 
   useEffect(() => {
     if (!langMenuOpen && !searchFocused) return;
+    const syncPositions = () => {
+      if (langMenuOpen && langMenuRef.current) {
+        const rect = langMenuRef.current.getBoundingClientRect();
+        setLangMenuPos({
+          top: rect.bottom + 8,
+          right: Math.max(8, window.innerWidth - rect.right),
+        });
+      }
+      if (searchFocused && searchBoxRef.current) {
+        const rect = searchBoxRef.current.getBoundingClientRect();
+        setSearchMenuPos({
+          top: rect.bottom + 8,
+          left: Math.max(8, rect.left),
+          width: Math.min(rect.width, window.innerWidth - 16),
+        });
+      }
+    };
+    syncPositions();
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (langMenuRef.current && !langMenuRef.current.contains(target)) {
+      if (
+        langMenuRef.current &&
+        !langMenuRef.current.contains(target) &&
+        (!langPortalRef.current || !langPortalRef.current.contains(target))
+      ) {
         setLangMenuOpen(false);
       }
-      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(target) &&
+        (!searchPortalRef.current || !searchPortalRef.current.contains(target))
+      ) {
         setSearchFocused(false);
       }
     };
@@ -685,9 +716,13 @@ export function App() {
     };
     window.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onEsc);
+    window.addEventListener('resize', syncPositions);
+    window.addEventListener('scroll', syncPositions, true);
     return () => {
       window.removeEventListener('mousedown', onOutside);
       window.removeEventListener('keydown', onEsc);
+      window.removeEventListener('resize', syncPositions);
+      window.removeEventListener('scroll', syncPositions, true);
     };
   }, [langMenuOpen, searchFocused]);
 
@@ -1894,7 +1929,7 @@ export function App() {
       <ThemeAttunedToast />
 
       {/* FLOATING LIQUID GLASS TOP ISLAND */}
-      <header className="relative overflow-visible shrink-0 z-40 h-13 sm:h-14 w-full max-w-full rounded-[24px] liquid-glass-island px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="relative overflow-visible shrink-0 z-[60] h-13 sm:h-14 w-full max-w-full rounded-[24px] liquid-glass-island px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <ThemeAtmosphereLayer slot="top-bar" />
         {/* Subtle dismissible Thai locale prompt when browser language is Thai */}
         {showThaiSuggest && lang !== 'th' && (
@@ -1953,92 +1988,54 @@ export function App() {
           </a>
         </div>
 
-        {/* CENTER: Subtle Temple Oracle Search & Quick Chamber Jump */}
-        <div ref={searchBoxRef} className="relative hidden md:flex flex-1 max-w-md mx-auto">
-          <Search className="w-3.5 h-3.5 text-[#B8A3A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={oracleSearch}
-            onFocus={() => setSearchFocused(true)}
-            onChange={(e) => setOracleSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && matchingChambers[0]) {
-                navigatePortal(matchingChambers[0]);
-                setOracleSearch('');
-                setSearchFocused(false);
-              }
-            }}
-            placeholder={t(lang, {
-              th: `ค้นหาห้องศาสตร์ · ${currentMeta.shortTitle[lang]}`,
-              ja: `部屋を探す · ${currentMeta.shortTitle[lang]}`,
-              ko: `공간 검색 · ${currentMeta.shortTitle[lang]}`,
-              zh: `搜尋空間 · ${currentMeta.shortTitle[lang]}`,
-              vi: `Tìm phòng · ${currentMeta.shortTitle[lang]}`,
-              hi: `कक्ष खोजें · ${currentMeta.shortTitle[lang]}`,
-              es: `Buscar cámara · ${currentMeta.shortTitle[lang]}`,
-              en:
-                portal === 'home'
-                  ? 'Search Soul & Personality Quiz, Tarot, Dreams…'
-                  : `Search rooms · ${currentMeta.shortTitle[lang]}`,
-            })}
-            aria-label="Search temple chambers"
-            className="w-full h-9 pl-9 pr-8 rounded-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.11] border border-white/[0.14] focus:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] text-xs font-normal text-[#F7F4F8] placeholder:text-white/50 outline-none transition-all"
-          />
-          {oracleSearch && (
-            <button
-              type="button"
-              onClick={() => setOracleSearch('')}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {searchFocused && (
-            <div className="ios-spring-up absolute top-[calc(100%+10px)] inset-x-0 z-[70] p-2 rounded-3xl liquid-glass-sheet">
-              {matchingChambers.length === 0 ? (
-                <div className="px-3 py-2 text-xs text-white/65 font-normal">
-                  {t(lang, {
-                    th: 'ไม่พบห้องที่ค้นหา',
-                    ja: '該当する部屋がありません',
-                    ko: '일치하는 공간이 없습니다',
-                    zh: '找不到相符的空間',
-                    vi: 'Không tìm thấy phòng phù hợp',
-                    hi: 'कोई कक्ष नहीं मिला',
-                    es: 'Sin resultados',
-                    en: 'No matching chamber',
-                  })}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto no-scrollbar">
-                  {matchingChambers.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        navigatePortal(id);
-                        setOracleSearch('');
-                        setSearchFocused(false);
-                      }}
-                      className={`liquid-press flex items-center gap-2.5 px-3 py-2 rounded-2xl text-left text-xs ${
-                        portal === id
-                          ? 'bg-white/[0.14] text-white border border-white/20'
-                          : 'text-white/80 hover:bg-white/[0.08] hover:text-white border border-transparent'
-                      }`}
-                    >
-                      <PortalVisualIcon portal={id} className="w-4 h-4 text-[#F3DFB6] shrink-0" />
-                      <span className="font-semibold">{PORTALS[id].shortTitle[lang]}</span>
-                      <span className="ml-auto text-[11px] font-normal text-white/55 truncate max-w-[180px]">
-                        {PORTALS[id].tagline[lang]}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        {/* CENTER: Compact Single-Line Chambers Nav (Offloaded from Left Sidebar) */}
+        <nav
+          aria-label="Chambers navigation"
+          className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-0.5 xl:gap-1 overflow-x-auto no-scrollbar px-1"
+        >
+          {(
+            [
+              { id: 'home', label: 'Home' },
+              { id: 'birthday', label: 'Cipher' },
+              { id: 'meridian', label: 'Clock' },
+              { id: 'tarot', label: 'Tarot' },
+              { id: 'wisdom', label: 'Wisdom' },
+              { id: 'dream', label: 'Dreams' },
+              { id: 'lottery', label: 'Lottery' },
+              { id: 'crystal', label: 'Crystal' },
+              { id: 'archetype', label: 'Quiz' },
+              { id: 'community', label: 'Circle' },
+            ] as { id: PortalId; label: string }[]
+          ).map((item) => {
+            const isActive = portal === item.id;
+            return (
+              <a
+                key={item.id}
+                href={getPortalHref(item.id, lang)}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    navigatePortal(item.id);
+                  }
+                }}
+                className={`relative liquid-press px-2 xl:px-2.5 py-1.5 rounded-full text-[11.5px] xl:text-[12px] font-medium whitespace-nowrap transition-colors shrink-0 ${
+                  isActive
+                    ? 'bg-[#C9A25E]/18 text-[#FFF4DC] border border-[#C9A25E]/40 shadow-[inset_0_1px_0_rgba(234,213,167,0.18)]'
+                    : 'text-white/70 border border-transparent hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#EAD5A7] shadow-[0_0_6px_rgba(234,213,167,0.95)]"
+                  />
+                )}
+              </a>
+            );
+          })}
+        </nav>
 
         {/* RIGHT: Clean, Non-Duplicate Controls (Guide · Language · Profile) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -2084,7 +2081,16 @@ export function App() {
           <div ref={langMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => setLangMenuOpen((v) => !v)}
+              onClick={() => {
+                if (!langMenuOpen && langMenuRef.current) {
+                  const rect = langMenuRef.current.getBoundingClientRect();
+                  setLangMenuPos({
+                    top: rect.bottom + 8,
+                    right: Math.max(8, window.innerWidth - rect.right),
+                  });
+                }
+                setLangMenuOpen((v) => !v);
+              }}
               aria-label="Switch language"
               aria-expanded={langMenuOpen}
               className="liquid-press inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
@@ -2093,73 +2099,102 @@ export function App() {
               <span className="uppercase hidden sm:inline">{activeLanguageInfo.code}</span>
             </button>
 
-            {langMenuOpen && (
-              <div className="ios-spring-up absolute top-[calc(100%+10px)] right-0 z-[70] w-44 p-1.5 rounded-3xl liquid-glass-sheet">
-                {SUPPORTED_LANGUAGES.map((item) => (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => {
-                      handleSelectLanguage(item.code);
-                      setLangMenuOpen(false);
-                    }}
-                    className={`liquid-press w-full flex items-center justify-between px-3 py-1.5 rounded-2xl text-xs ${
-                      item.code === lang
-                        ? 'bg-white/[0.16] text-white font-semibold border border-white/20'
-                        : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <span>{item.nativeLabel}</span>
-                    <span className="font-mono-tabular text-[10px] text-white/55">
-                      {item.code}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+            {langMenuOpen &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div
+                  ref={langPortalRef}
+                  role="menu"
+                  aria-label="Language selection"
+                  style={{
+                    position: 'fixed',
+                    top: langMenuPos.top,
+                    right: langMenuPos.right,
+                    zIndex: 9999,
+                  }}
+                  className="ios-spring-up w-44 p-1.5 rounded-3xl liquid-glass-sheet shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+                >
+                  {SUPPORTED_LANGUAGES.map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        handleSelectLanguage(item.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`liquid-press w-full flex items-center justify-between px-3 py-1.5 rounded-2xl text-xs ${
+                        item.code === lang
+                          ? 'bg-white/[0.16] text-white font-semibold border border-white/20'
+                          : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      <span>{item.nativeLabel}</span>
+                      <span className="font-mono-tabular text-[10px] text-white/55">
+                        {item.code}
+                      </span>
+                    </button>
+                  ))}
+                </div>,
+                document.body
+              )}
           </div>
 
-          {/* Sleek Liquid Glass Avatar (compact circle on mobile, avatar + name pill on desktop) */}
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsInitialSection('profile');
-              setSettingsOpen(true);
-            }}
-            aria-label={t(lang, {
-              th: 'เปลี่ยนรูปโปรไฟล์และอวาตาร์',
-              ja: 'プロフィール画像・アバターを変更',
-              ko: '프로필 사진 및 아바타 변경',
-              zh: '更換個人頭像與徽章',
-              vi: 'Đổi ảnh đại diện & biểu tượng',
-              hi: 'प्रोफ़ाइल चित्र व अवतार बदलें',
-              es: 'Cambiar avatar y perfil',
-              en: 'Switch profile avatar',
-            })}
-            title={headerDisplayName}
-            className="liquid-press inline-flex items-center justify-center sm:gap-2 w-9 h-9 sm:w-auto sm:pl-1 sm:pr-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
-          >
-            <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden shrink-0 ring-1 ring-white/30">
-              {effectiveGooglePhoto && !preferCustomAvatar && !headerAvatarImgFailed ? (
-                <img
-                  src={effectiveGooglePhoto}
-                  alt={headerDisplayName}
-                  referrerPolicy="no-referrer"
-                  onError={() => setHeaderAvatarImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <AvatarBadge
-                  avatarId={profile.avatarId || 'moon_empress'}
-                  size="sm"
-                  className="w-full h-full !rounded-full border-0"
-                />
-              )}
-            </span>
-            <span className="hidden sm:inline max-w-[140px] truncate text-xs font-semibold text-white">
-              {headerDisplayName}
-            </span>
-          </button>
+          {/* Sleek Liquid Glass Avatar + Attached Compact Settings Gear Wheel */}
+          <div className="inline-flex items-center rounded-full bg-white/[0.08] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsInitialSection('profile');
+                setSettingsOpen(true);
+              }}
+              aria-label={t(lang, {
+                th: 'เปลี่ยนรูปโปรไฟล์และอวาตาร์',
+                ja: 'プロフィール画像・アバターを変更',
+                ko: '프로필 사진 및 아바타 변경',
+                zh: '更換個人頭像與徽章',
+                vi: 'Đổi ảnh đại diện & biểu tượng',
+                hi: 'प्रोफ़ाइल चित्र व अवतार बदलें',
+                es: 'Cambiar avatar y perfil',
+                en: 'Switch profile avatar',
+              })}
+              title={headerDisplayName}
+              className="liquid-press inline-flex items-center justify-center sm:gap-1.5 h-9 pl-1 pr-1 sm:pr-2 rounded-l-full hover:bg-white/[0.08] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
+            >
+              <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden shrink-0 ring-1 ring-white/30">
+                {effectiveGooglePhoto && !preferCustomAvatar && !headerAvatarImgFailed ? (
+                  <img
+                    src={effectiveGooglePhoto}
+                    alt={headerDisplayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeaderAvatarImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <AvatarBadge
+                    avatarId={profile.avatarId || 'moon_empress'}
+                    size="sm"
+                    className="w-full h-full !rounded-full border-0"
+                  />
+                )}
+              </span>
+              <span className="hidden xl:inline max-w-[104px] truncate text-xs font-semibold text-white">
+                {headerDisplayName}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsInitialSection('profile');
+                setSettingsOpen(true);
+              }}
+              aria-label="Settings"
+              title="Settings"
+              className="liquid-press inline-flex items-center justify-center w-8 h-9 pr-1 rounded-r-full border-l border-white/[0.12] text-white/75 hover:text-[#F3DFB6] hover:bg-white/[0.08] transition-colors shrink-0"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -2182,6 +2217,7 @@ export function App() {
           activePortal={portal}
           mobileOpen={mobileNavOpen}
           patronUnlocked={patronUnlocked}
+          profile={profile}
           onCloseMobile={() => setMobileNavOpen(false)}
           onSelectPortal={navigatePortal}
         />

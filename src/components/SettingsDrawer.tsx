@@ -15,9 +15,10 @@ import {
   Globe,
   LogIn,
   LogOut,
+  MessageCircle,
   Moon,
   Palette,
-  PlayCircle,
+  Play,
   RotateCcw,
   Shield,
   ShieldCheck,
@@ -52,7 +53,7 @@ import {
   VoiceSpeed,
 } from '../lib/soundAndVoice';
 import { AvatarBadge, KarmakuraLogoMark } from './BrandVisuals';
-import { DobThreeColumnPicker, getSmartDefaultDob } from './DobThreeColumnPicker';
+import { getSmartDefaultDob } from './DobThreeColumnPicker';
 import { computeDobAstrology } from '../lib/astrology';
 import type { Companion3DKind } from './SanctuaryCompanion3D';
 import {
@@ -67,6 +68,7 @@ import {
   useSanctuaryTheme,
 } from '../lib/sanctuaryThemes';
 import { PrivateSanctuaryModal } from './PrivateSanctuaryModal';
+import { ChatStyleMode, useChatStyle } from '../lib/chatStyleStore';
 import {
   clearAnonymousTrendArchive,
   downloadAnonymousTrendJson,
@@ -206,6 +208,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       setPreviewTheme(null);
     }
   }, [open, initialSection, profile.nickname, profile.name, profile.dob, profile.gender, setPreviewTheme]);
+
+  const [chatStyle, setChatStyle] = useChatStyle();
 
   useEffect(() => {
     const unsubAudio = jungleAudioEngine.subscribe(setAudioState);
@@ -404,6 +408,17 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     en: 'Sign Out',
   });
 
+  const renderTabIcon = (id: SettingsSection) => {
+    switch (id) {
+      case 'voice':
+        return <Volume2 className="w-4 h-4" />;
+      case 'sanctuary':
+        return <Sparkles className="w-4 h-4" />;
+      default:
+        return <UserRound className="w-4 h-4" />;
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#070504]/76 backdrop-blur-sm"
@@ -414,7 +429,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#14110E]/92 backdrop-blur-2xl backdrop-saturate-150 border border-[#C9A25E]/22 ring-1 ring-inset ring-white/[0.06] text-[#F3ECE0] shadow-[0_28px_80px_rgba(0,0,0,0.86)] overflow-hidden"
+        className="relative w-full sm:max-w-[400px] max-h-[86dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#14110E]/94 backdrop-blur-2xl backdrop-saturate-150 border border-[#C9A25E]/24 ring-1 ring-inset ring-white/[0.06] text-[#F3ECE0] shadow-[0_28px_80px_rgba(0,0,0,0.86)] overflow-hidden"
       >
         <span
           aria-hidden="true"
@@ -424,277 +439,259 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             boxShadow: `0 0 10px ${effectiveSanctuaryTheme.ledGlowRgba}`,
           }}
         />
-        {/* Header */}
-        <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
-          <h2 className="text-base font-display font-semibold text-[#F3ECE0]">
-            {t(lang, {
-              th: 'ตั้งค่า',
-              ja: '設定',
-              ko: '설정',
-              zh: '設定',
-              vi: 'Cài đặt',
-              hi: 'सेटिंग्स',
-              es: 'Ajustes',
-              en: 'Settings',
-            })}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={copy.close}
-            className="p-1.5 rounded-xl text-[#B5A796] hover:text-[#F3DFB6] hover:bg-white/[0.08] inline-flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Section Switcher */}
-        <div className="px-4 pt-2 pb-1 shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#1B1612]/80 border border-[#C9A25E]/16">
+        {/* Compact Icon Tab Header + Close Button */}
+        <div className="px-4 pt-3 pb-2 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1.5" role="tablist" aria-label="Settings sections">
             {tabs.map((tab) => {
               const active = section === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={tab.label}
+                  title={tab.label}
                   onClick={() => setSection(tab.id)}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors border ${
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all ${
                     active
-                      ? 'bg-[#C9A25E]/18 text-[#F5E3BC] border-[#C9A25E]/42 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]'
-                      : 'border-transparent text-[#B5A796] hover:text-[#F3ECE0] hover:bg-white/[0.04]'
+                      ? 'bg-[#C9A25E]/18 text-[#F5E3BC] border-[#C9A25E]/55 shadow-[0_0_14px_-4px_rgba(201,162,94,0.55),inset_0_1px_0_rgba(234,213,167,0.2)]'
+                      : 'border-white/[0.08] bg-white/[0.03] text-[#B5A796] hover:text-[#F3ECE0] hover:bg-white/[0.07]'
                   }`}
                 >
-                  {tab.label}
+                  {renderTabIcon(tab.id)}
                 </button>
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={copy.close}
+            title={copy.close}
+            className="w-8 h-8 rounded-xl text-[#B5A796] hover:text-[#F3DFB6] hover:bg-white/[0.08] inline-flex items-center justify-center transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Compact Body */}
-        <div className="px-4 py-3 overflow-y-auto space-y-3 flex-1 chamber-scrollbar">
+        <div className="p-4 overflow-y-auto space-y-3 flex-1 chamber-scrollbar">
           {section === 'profile' && (
-            <>
-              {/* Compact Profile & Birth Date Form */}
-              <form
-                onSubmit={handleSaveProfile}
-                className="p-3 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 space-y-2.5"
-              >
-                {/* Inline Name + Gender Toggle */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                  <div className="sm:col-span-7 space-y-1">
-                    <label className="text-[11px] font-semibold text-[#C5B8A8] inline-flex items-center gap-1">
-                      <UserRound className="w-3 h-3 text-[#C9A25E]" />
-                      <span>
-                        {t(lang, {
-                          th: 'ชื่อของคุณ',
-                          ja: 'お名前',
-                          ko: '이름',
-                          zh: '您的名字',
-                          vi: 'Tên của bạn',
-                          hi: 'आपका नाम',
-                          es: 'Tu nombre',
-                          en: 'Your Name',
-                        })}
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      value={draftName}
-                      onChange={(e) => setDraftName(e.target.value)}
-                      placeholder={t(lang, {
-                        th: 'ชื่อหรือชื่อเล่น',
-                        ja: 'お名前・ニックネーム',
-                        ko: '이름 또는 닉네임',
-                        zh: '名字或暱稱',
-                        vi: 'Tên hoặc biệt danh',
-                        hi: 'नाम या उपनाम',
-                        es: 'Nombre o apodo',
-                        en: 'Name or nickname',
-                      })}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[#C9A25E]/20 bg-[#110E0B]/88 text-xs font-medium text-[#F3ECE0] placeholder:text-[#8E8275] focus:outline-none focus:border-[#C9A25E]/60 transition-colors h-[34px]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-5 grid grid-cols-3 gap-1">
-                    {(
-                      [
-                        {
-                          id: 'unspecified',
-                          label: t(lang, {
-                            th: 'ไม่ระบุ',
-                            ja: '指定なし',
-                            ko: '중립',
-                            zh: '不指定',
-                            vi: 'Khác',
-                            hi: 'अन्य',
-                            es: 'Neutro',
-                            en: 'Neutral',
-                          }),
-                        },
-                        {
-                          id: 'female',
-                          label: t(lang, {
-                            th: 'หญิง',
-                            ja: '女性',
-                            ko: '여성',
-                            zh: '女',
-                            vi: 'Nữ',
-                            hi: 'महिला',
-                            es: 'F',
-                            en: 'Female',
-                          }),
-                        },
-                        {
-                          id: 'male',
-                          label: t(lang, {
-                            th: 'ชาย',
-                            ja: '男性',
-                            ko: '남성',
-                            zh: '男',
-                            vi: 'Nam',
-                            hi: 'पुरुष',
-                            es: 'M',
-                            en: 'Male',
-                          }),
-                        },
-                      ] as { id: UserProfile['gender']; label: string }[]
-                    ).map((g) => (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => setDraftGender(g.id)}
-                        className={`h-[34px] px-1 rounded-lg border text-[11px] font-semibold transition-colors truncate ${
-                          draftGender === g.id
-                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
-                            : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4] hover:bg-white/[0.06] hover:text-[#F3ECE0]'
-                        }`}
-                      >
-                        {g.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Slim Compact Birth-Date Dial Row */}
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#C5B8A8] inline-flex items-center gap-1 shrink-0">
-                      <Calendar className="w-3 h-3 text-[#C9A25E]" />
-                      <span>
-                        {t(lang, {
-                          th: 'วันเดือนปีเกิด',
-                          ja: '生年月日',
-                          ko: '생년월일',
-                          zh: '出生日期',
-                          vi: 'Ngày sinh',
-                          hi: 'जन्म तिथि',
-                          es: 'Fecha',
-                          en: 'Date of Birth',
-                        })}
-                      </span>
-                    </span>
-                    {(() => {
-                      const dobAstro = draftDob ? computeDobAstrology(draftDob) : null;
-                      if (!dobAstro) return null;
-                      return (
-                        <span className="text-[11px] font-medium text-[#EAD5A7]/90 inline-flex items-center gap-1 truncate min-w-0">
-                          <Sparkles className="w-3 h-3 shrink-0 text-[#C9A25E]" />
-                          <span className="truncate">
-                            {dobAstro.westernSign.name[lang]} · {dobAstro.asianZodiac.name[lang]} · #{dobAstro.lifePathNumber}
-                          </span>
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <DobThreeColumnPicker
-                    idPrefix="settings-dob"
-                    value={draftDob}
-                    lang={lang}
-                    compact
-                    onChange={setDraftDob}
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              {/* Row 1: Name Input (with User icon inside) + Gender Glyph Buttons (⚧ ♀ ♂) */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <UserRound
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[#C9A25E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    aria-label={t(lang, {
+                      th: 'ชื่อของคุณ',
+                      ja: 'お名前',
+                      ko: '이름',
+                      zh: '您的名字',
+                      vi: 'Tên của bạn',
+                      hi: 'आपका नाम',
+                      es: 'Tu nombre',
+                      en: 'Your Name',
+                    })}
+                    placeholder={t(lang, {
+                      th: 'ชื่อ',
+                      ja: '名前',
+                      ko: '이름',
+                      zh: '名字',
+                      vi: 'Tên',
+                      hi: 'नाम',
+                      es: 'Nombre',
+                      en: 'Name',
+                    })}
+                    className="w-full h-9 pl-8 pr-2.5 rounded-xl border border-[#C9A25E]/22 bg-white/[0.04] text-xs font-medium text-[#F3ECE0] placeholder:text-[#8E8275] focus:outline-none focus:border-[#C9A25E]/60 transition-colors"
                   />
                 </div>
 
-                {/* Single Horizontal Avatar Strip (~36px circles) */}
-                <div className="space-y-1 pt-0.5">
-                  <div className="text-[11px] font-semibold text-[#C5B8A8]">
-                    {t(lang, {
-                      th: 'รูปโปรไฟล์ & สัญลักษณ์',
-                      ja: 'アバター',
-                      ko: '아바타',
-                      zh: '頭像徽章',
-                      vi: 'Ảnh đại diện',
-                      hi: 'अवतार',
-                      es: 'Avatar',
-                      en: 'Avatar & Emblem',
-                    })}
-                  </div>
-                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
-                    {showGoogleAvatarSlot && (
-                      <button
-                        type="button"
-                        onClick={() => onUseGooglePhoto?.()}
-                        aria-label={t(lang, {
-                          th: 'ใช้รูปโปรไฟล์ Google',
-                          ja: 'Googleのプロフィール写真を使う',
-                          ko: 'Google 프로필 사진 사용',
-                          zh: '使用 Google 大頭貼',
-                          vi: 'Dùng ảnh Google',
-                          hi: 'Google फ़ोटो चुनें',
-                          es: 'Usar foto de Google',
-                          en: 'Use Google photo',
-                        })}
-                        title="Google"
-                        className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden transition-all hover:scale-105 ${
-                          !preferCustomAvatar
-                            ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#1B1612] opacity-100'
-                            : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
-                        }`}
-                      >
-                        <img
-                          src={googlePhotoURL}
-                          alt={profile.nickname || profile.name || 'Google profile'}
-                          referrerPolicy="no-referrer"
-                          onError={() => setGooglePhotoFailed(true)}
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    )}
-                    {balancedAvatars.map((av) => {
-                      const usingGoogle = Boolean(showGoogleAvatarSlot && !preferCustomAvatar);
-                      const selected = !usingGoogle && profile.avatarId === av.id;
-                      return (
-                        <button
-                          key={av.id}
-                          type="button"
-                          onClick={() => onSelectAvatar(av.id)}
-                          aria-label={av.label[lang]}
-                          title={av.label[lang]}
-                          className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden transition-all hover:scale-105 ${
-                            selected
-                              ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#1B1612] opacity-100'
-                              : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
-                          }`}
-                        >
-                          <AvatarBadge avatarId={av.id} size="md" className="w-full h-full !rounded-full border-0" />
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Gender">
+                  {(
+                    [
+                      {
+                        id: 'unspecified',
+                        glyph: '⚧',
+                        label: t(lang, {
+                          th: 'ไม่ระบุ',
+                          ja: '指定なし',
+                          ko: '중립',
+                          zh: '不指定',
+                          vi: 'Khác',
+                          hi: 'अन्य',
+                          es: 'Neutro',
+                          en: 'Neutral',
+                        }),
+                      },
+                      {
+                        id: 'female',
+                        glyph: '♀',
+                        label: t(lang, {
+                          th: 'หญิง',
+                          ja: '女性',
+                          ko: '여성',
+                          zh: '女',
+                          vi: 'Nữ',
+                          hi: 'महिला',
+                          es: 'Femenino',
+                          en: 'Female',
+                        }),
+                      },
+                      {
+                        id: 'male',
+                        glyph: '♂',
+                        label: t(lang, {
+                          th: 'ชาย',
+                          ja: '男性',
+                          ko: '남성',
+                          zh: '男',
+                          vi: 'Nam',
+                          hi: 'पुरुष',
+                          es: 'Masculino',
+                          en: 'Male',
+                        }),
+                      },
+                    ] as { id: UserProfile['gender']; glyph: string; label: string }[]
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      aria-label={g.label}
+                      aria-pressed={draftGender === g.id}
+                      title={g.label}
+                      onClick={() => setDraftGender(g.id)}
+                      className={`w-9 h-9 rounded-xl border text-sm font-semibold inline-flex items-center justify-center transition-colors ${
+                        draftGender === g.id
+                          ? 'border-[#C9A25E]/60 bg-[#C9A25E]/20 text-[#F5E3BC]'
+                          : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4] hover:bg-white/[0.08] hover:text-[#F3ECE0]'
+                      }`}
+                    >
+                      {g.glyph}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                {/* Slim Footer Row: Save Details + Saved Keepsakes + Sign In/Out */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.08]">
+              {/* Row 2: Single Compact Date Input + Astrology Chip */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="relative flex-1 min-w-[142px]">
+                  <Calendar
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[#C9A25E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                  <input
+                    type="date"
+                    value={draftDob}
+                    onChange={(e) => {
+                      if (e.target.value) setDraftDob(e.target.value);
+                    }}
+                    aria-label={t(lang, {
+                      th: 'วันเดือนปีเกิด',
+                      ja: '生年月日',
+                      ko: '생년월일',
+                      zh: '出生日期',
+                      vi: 'Ngày sinh',
+                      hi: 'जन्म तिथि',
+                      es: 'Fecha de nacimiento',
+                      en: 'Date of Birth',
+                    })}
+                    className="w-full h-9 pl-8 pr-2 rounded-xl border border-[#C9A25E]/22 bg-white/[0.04] text-xs font-mono-tabular text-[#F3ECE0] focus:outline-none focus:border-[#C9A25E]/60 transition-colors [color-scheme:dark]"
+                  />
+                </div>
+                {(() => {
+                  const dobAstro = draftDob ? computeDobAstrology(draftDob) : null;
+                  if (!dobAstro) return null;
+                  return (
+                    <span
+                      title={`${dobAstro.westernSign.name[lang]} · ${dobAstro.asianZodiac.name[lang]} · #${dobAstro.lifePathNumber}`}
+                      className="h-9 px-2.5 rounded-xl bg-[#C9A25E]/12 text-[11px] font-medium text-[#EAD5A7] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <Sparkles className="w-3 h-3 shrink-0 text-[#C9A25E]" />
+                      <span>
+                        {dobAstro.westernSign.name[lang]} · {dobAstro.asianZodiac.name[lang]} · #{dobAstro.lifePathNumber}
+                      </span>
+                    </span>
+                  );
+                })()}
+              </div>
+
+              {/* Row 3: Single Tight Circular Avatar Strip (no heading) */}
+              <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {showGoogleAvatarSlot && (
+                  <button
+                    type="button"
+                    onClick={() => onUseGooglePhoto?.()}
+                    aria-label={t(lang, {
+                      th: 'ใช้รูปโปรไฟล์ Google',
+                      ja: 'Googleのプロフィール写真を使う',
+                      ko: 'Google 프로필 사진 사용',
+                      zh: '使用 Google 大頭貼',
+                      vi: 'Dùng ảnh Google',
+                      hi: 'Google फ़ोटो चुनें',
+                      es: 'Usar foto de Google',
+                      en: 'Use Google photo',
+                    })}
+                    title="Google"
+                    className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden bg-[#1E1914] transition-all hover:scale-105 ${
+                      !preferCustomAvatar
+                        ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
+                        : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
+                    }`}
+                  >
+                    <img
+                      src={googlePhotoURL}
+                      alt={profile.nickname || profile.name || 'Google profile'}
+                      loading="eager"
+                      decoding="sync"
+                      referrerPolicy="no-referrer"
+                      onError={() => setGooglePhotoFailed(true)}
+                      className="w-full h-full block object-cover"
+                    />
+                  </button>
+                )}
+                {balancedAvatars.map((av) => {
+                  const usingGoogle = Boolean(showGoogleAvatarSlot && !preferCustomAvatar);
+                  const selected = !usingGoogle && profile.avatarId === av.id;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      onClick={() => onSelectAvatar(av.id)}
+                      aria-label={av.label[lang]}
+                      title={av.label[lang]}
+                      className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden bg-[#1E1914] transition-all hover:scale-105 ${
+                        selected
+                          ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
+                          : 'border border-white/15 opacity-80 hover:opacity-100 hover:border-[#C9A25E]/45'
+                      }`}
+                    >
+                      <AvatarBadge
+                        avatarId={av.id}
+                        size="md"
+                        className="w-full h-full !rounded-full border-0"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Row 4: Compact Icon Actions + Chat Style Toggle */}
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="submit"
-                    className="flex-1 min-w-[112px] py-2 px-3 rounded-lg bg-[#C9A25E] hover:bg-[#D5B06D] text-[#12100E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    {savedNotice ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>
-                          {t(lang, {
+                    aria-label={
+                      savedNotice
+                        ? t(lang, {
                             th: 'บันทึกแล้ว',
                             ja: '保存しました',
                             ko: '저장됨',
@@ -703,23 +700,48 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                             hi: 'सहेजा गया',
                             es: 'Guardado',
                             en: 'Saved',
-                          })}
-                        </span>
-                      </>
-                    ) : (
-                      <span>
-                        {t(lang, {
-                          th: 'บันทึกข้อมูล',
-                          ja: '保存',
-                          ko: '저장',
-                          zh: '儲存設定',
-                          vi: 'Lưu',
-                          hi: 'सहेजें',
-                          es: 'Guardar',
-                          en: 'Save Details',
-                        })}
-                      </span>
-                    )}
+                          })
+                        : t(lang, {
+                            th: 'บันทึกข้อมูล',
+                            ja: '保存',
+                            ko: '저장',
+                            zh: '儲存設定',
+                            vi: 'Lưu',
+                            hi: 'सहेजें',
+                            es: 'Guardar',
+                            en: 'Save Details',
+                          })
+                    }
+                    title={
+                      savedNotice
+                        ? t(lang, {
+                            th: 'บันทึกแล้ว',
+                            ja: '保存しました',
+                            ko: '저장됨',
+                            zh: '已儲存',
+                            vi: 'Đã lưu',
+                            hi: 'सहेजा गया',
+                            es: 'Guardado',
+                            en: 'Saved',
+                          })
+                        : t(lang, {
+                            th: 'บันทึกข้อมูล',
+                            ja: '保存',
+                            ko: '저장',
+                            zh: '儲存設定',
+                            vi: 'Lưu',
+                            hi: 'सहेजें',
+                            es: 'Guardar',
+                            en: 'Save Details',
+                          })
+                    }
+                    className={`h-9 w-9 rounded-xl inline-flex items-center justify-center transition-colors ${
+                      savedNotice
+                        ? 'bg-emerald-500/90 text-[#0B1410]'
+                        : 'bg-[#C9A25E] hover:bg-[#D5B06D] text-[#12100E]'
+                    }`}
+                  >
+                    <Check className="w-4 h-4" strokeWidth={2.5} />
                   </button>
 
                   <button
@@ -728,65 +750,105 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClose();
                       onOpenJournal();
                     }}
-                    className="py-2 px-2.5 rounded-lg border border-[#C9A25E]/22 bg-white/[0.04] hover:border-[#C9A25E]/45 hover:bg-white/[0.08] text-xs font-semibold text-[#F3ECE0] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    aria-label={copy.savedHistory}
+                    title={copy.savedHistory}
+                    className="h-9 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs font-semibold text-[#F3ECE0] inline-flex items-center gap-1 transition-colors"
                   >
                     <BookMarked className="w-3.5 h-3.5 text-[#C9A25E]" />
-                    <span>{copy.savedHistory}</span>
-                    {historyCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#C9A25E]/18 text-[#EAD5A7] font-mono-tabular text-[10px] font-bold leading-none">
-                        {historyCount}
-                      </span>
-                    )}
+                    <span className="font-mono-tabular text-[11px] text-[#EAD5A7]">
+                      {historyCount}
+                    </span>
                   </button>
 
                   <button
                     type="button"
                     disabled={authBusy}
                     onClick={isGoogleAuth ? onGoogleSignOut : onGoogleSignIn}
-                    className="py-2 px-2.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/35 text-[#E6DDD0]/90 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 whitespace-nowrap"
+                    aria-label={isGoogleAuth ? signOutLabel : copy.signIn}
+                    title={isGoogleAuth ? signOutLabel : copy.signIn}
+                    className="h-9 w-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-[#E6DDD0] inline-flex items-center justify-center transition-colors disabled:opacity-50"
                   >
                     {isGoogleAuth ? (
-                      <>
-                        <LogOut className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                        <span>{signOutLabel}</span>
-                      </>
+                      <LogOut className="w-3.5 h-3.5 text-[#C9A25E]" />
                     ) : (
-                      <>
-                        <LogIn className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                        <span>{copy.signIn}</span>
-                      </>
+                      <LogIn className="w-3.5 h-3.5 text-[#C9A25E]" />
                     )}
                   </button>
                 </div>
 
-                {authError && (
-                  <p className="text-[11px] text-rose-400 px-0.5">{authError}</p>
-                )}
-              </form>
+                {/* Chat Style Icon + iOS / Android Pill */}
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <MessageCircle
+                    className="w-3.5 h-3.5 text-[#C9A25E]/90"
+                    aria-hidden="true"
+                  />
+                  <div
+                    role="tablist"
+                    aria-label="Chat Style"
+                    className="inline-flex items-center p-0.5 rounded-full bg-white/[0.08]"
+                  >
+                    {(['ios', 'android'] as ChatStyleMode[]).map((mode) => {
+                      const active = chatStyle === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setChatStyle(mode)}
+                          style={{
+                            backgroundColor: active
+                              ? mode === 'ios'
+                                ? '#007AFF'
+                                : '#0F766E'
+                              : 'transparent',
+                            color: active ? '#FFFFFF' : '#C5B8A8',
+                          }}
+                          className="px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors"
+                        >
+                          {mode === 'ios' ? 'iOS' : 'Android'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
 
-              {/* Quiet Utility Links Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#BFB3A4]">
+              {authError && (
+                <p className="text-[11px] text-rose-400 px-0.5">{authError}</p>
+              )}
+
+              {/* Row 5: Quiet Icon Footer Controls */}
+              <div className="flex items-center justify-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
                     onStartJourney();
                   }}
-                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                  aria-label={t(lang, {
+                    th: 'เริ่มการเดินทาง',
+                    ja: 'ガイド旅',
+                    ko: '가이드 여정',
+                    zh: '引導旅程',
+                    vi: 'Hành trình',
+                    hi: 'यात्रा शुरू',
+                    es: 'Viaje guiado',
+                    en: 'Guided Journey',
+                  })}
+                  title={t(lang, {
+                    th: 'เริ่มการเดินทาง',
+                    ja: 'ガイド旅',
+                    ko: '가이드 여정',
+                    zh: '引導旅程',
+                    vi: 'Hành trình',
+                    hi: 'यात्रा शुरू',
+                    es: 'Viaje guiado',
+                    en: 'Guided Journey',
+                  })}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#BFB3A4] hover:text-[#F5E3BC] hover:bg-white/[0.06] transition-colors"
                 >
-                  <Compass className="w-3 h-3 text-[#C9A25E]" />
-                  <span>
-                    {t(lang, {
-                      th: 'เริ่มการเดินทาง',
-                      ja: 'ガイド旅',
-                      ko: '가이드 여정',
-                      zh: '引導旅程',
-                      vi: 'Hành trình',
-                      hi: 'यात्रा शुरू',
-                      es: 'Viaje guiado',
-                      en: 'Guided Journey',
-                    })}
-                  </span>
+                  <Compass className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
@@ -794,21 +856,29 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClose();
                     onReplayWelcome();
                   }}
-                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                  aria-label={t(lang, {
+                    th: 'ชมบทนำอีกครั้ง',
+                    ja: '紹介を再再生',
+                    ko: '환영 다시보기',
+                    zh: '重播序幕',
+                    vi: 'Xem lại mở đầu',
+                    hi: 'स्वागत देखें',
+                    es: 'Ver intro',
+                    en: 'Replay Intro',
+                  })}
+                  title={t(lang, {
+                    th: 'ชมบทนำอีกครั้ง',
+                    ja: '紹介を再再生',
+                    ko: '환영 다시보기',
+                    zh: '重播序幕',
+                    vi: 'Xem lại mở đầu',
+                    hi: 'स्वागत देखें',
+                    es: 'Ver intro',
+                    en: 'Replay Intro',
+                  })}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#BFB3A4] hover:text-[#F5E3BC] hover:bg-white/[0.06] transition-colors"
                 >
-                  <PlayCircle className="w-3 h-3 text-[#C9A25E]" />
-                  <span>
-                    {t(lang, {
-                      th: 'ชมบทนำอีกครั้ง',
-                      ja: '紹介を再再生',
-                      ko: '환영 다시보기',
-                      zh: '重播序幕',
-                      vi: 'Xem lại mở đầu',
-                      hi: 'स्वागत देखें',
-                      es: 'Ver intro',
-                      en: 'Replay Intro',
-                    })}
-                  </span>
+                  <Play className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
@@ -816,24 +886,32 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClose();
                     onResetOnboarding();
                   }}
-                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                  aria-label={t(lang, {
+                    th: 'เริ่มต้อนรับใหม่',
+                    ja: '最初からやり直す',
+                    ko: '환영 화면 다시',
+                    zh: '重設迎賓',
+                    vi: 'Đặt lại mở đầu',
+                    hi: 'फिर से शुरू करें',
+                    es: 'Reiniciar inicio',
+                    en: 'Restart Welcome',
+                  })}
+                  title={t(lang, {
+                    th: 'เริ่มต้อนรับใหม่',
+                    ja: '最初からやり直す',
+                    ko: '환영 화면 다시',
+                    zh: '重設迎賓',
+                    vi: 'Đặt lại mở đầu',
+                    hi: 'फिर से शुरू करें',
+                    es: 'Reiniciar inicio',
+                    en: 'Restart Welcome',
+                  })}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#BFB3A4] hover:text-[#F5E3BC] hover:bg-white/[0.06] transition-colors"
                 >
-                  <RotateCcw className="w-3 h-3 text-[#C9A25E]/80" />
-                  <span>
-                    {t(lang, {
-                      th: 'เริ่มต้อนรับใหม่',
-                      ja: '最初からやり直す',
-                      ko: '환영 화면 다시',
-                      zh: '重設迎賓',
-                      vi: 'Đặt lại mở đầu',
-                      hi: 'फिर से शुरू करें',
-                      es: 'Reiniciar inicio',
-                      en: 'Restart Welcome',
-                    })}
-                  </span>
+                  <RotateCcw className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </>
+            </form>
           )}
 
           {section === 'voice' && (
