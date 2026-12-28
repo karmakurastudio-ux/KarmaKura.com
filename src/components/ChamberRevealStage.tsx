@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { Language } from '../types';
 import { t } from '../lib/i18n';
+import { stopSpeaking } from '../lib/soundAndVoice';
 import { PaginatedSlideReader } from './PaginatedSlideReader';
 
 export type ChamberRevealVariant =
@@ -36,6 +37,10 @@ export interface ChamberRevealStageProps {
   narrativeText: string;
   /** Play subtle bowl chime on first slide narration */
   playBowlChime?: boolean;
+  /** Disabled by default so narration only plays once on explicit user click */
+  autoSpeak?: boolean;
+  /** Optional inline controls below the reader (e.g. Recite Along modes & Replay) */
+  stageControls?: React.ReactNode;
   /** Callback when TTS speaking changes */
   onSpeechChange?: (speaking: boolean) => void;
   /** Compact action buttons pinned cleanly along the bottom of the reading stage (Save, Redraw, Share, etc.) */
@@ -126,6 +131,8 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
   subtitle,
   narrativeText,
   playBowlChime = false,
+  autoSpeak = false,
+  stageControls,
   onSpeechChange,
   footerActions,
   drawerTitle,
@@ -344,7 +351,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                 )}
               </div>
 
-              {/* Auto-Paginated Slide Reader (Zero Scrollbars · 40ms/char · Synced Auto-TTS) */}
+              {/* Auto-Paginated Slide Reader (Zero Scrollbars · 40ms/char · Manual Play Only) */}
               <PaginatedSlideReader
                 readingKey={revealKey}
                 audioSectionKey={variant}
@@ -352,11 +359,15 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                 lang={lang}
                 accentHex={accentHex}
                 speedMs={40}
-                autoSpeak
+                autoSpeak={autoSpeak}
                 playBowlChime={playBowlChime}
                 darkSurface
                 onSpeechChange={onSpeechChange}
               />
+
+              {stageControls && (
+                <div className="shrink-0">{stageControls}</div>
+              )}
 
               {/* Compact Bottom Action Strip (Save · Redraw · Share · Slide-Over Details Drawer) */}
               {(footerActions || drawerContent) && (
@@ -403,7 +414,10 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              onClick={() => setDrawerOpen(false)}
+              onClick={() => {
+                stopSpeaking();
+                setDrawerOpen(false);
+              }}
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[3px]"
             />
             <motion.aside
@@ -426,7 +440,10 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(false)}
+                  onClick={() => {
+                    stopSpeaking();
+                    setDrawerOpen(false);
+                  }}
                   aria-label={closeLabel}
                   className={`inline-flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${
                     darkSurface

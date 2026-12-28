@@ -34,8 +34,12 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 const USER_COLUMNS = 'id, email, name, avatar_url, auth_provider, tier, ai_credits_remaining';
 
+const ALLOWED_PROD_ORIGINS = new Set(['https://karmakura.com', 'https://www.karmakura.com']);
+
 function publicOrigin(request: Request, env: Env): string {
-  return (env.PUBLIC_ORIGIN || new URL(request.url).origin).replace(/\/$/, '');
+  const reqOrigin = new URL(request.url).origin.replace(/\/$/, '');
+  if (ALLOWED_PROD_ORIGINS.has(reqOrigin)) return reqOrigin;
+  return (env.PUBLIC_ORIGIN || reqOrigin).replace(/\/$/, '');
 }
 
 function publicUser(user: SessionUser, env: Env) {

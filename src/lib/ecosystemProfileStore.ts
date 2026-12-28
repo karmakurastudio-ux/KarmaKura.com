@@ -449,7 +449,7 @@ export function synthesizeHolisticReport(
         vi: 'Báo Cáo Tổng Hợp Của Riêng Bạn',
         hi: 'आपकी समग्र अंतिम रिपोर्ट',
         es: 'Tu Informe Holístico Final',
-        en: 'Your Holistic Final Report',
+        en: 'Your Sanctuary Summary',
       });
 
   if (completedCount === 0) {
@@ -461,7 +461,7 @@ export function synthesizeHolisticReport(
       vi: 'Hồ sơ hợp nhất của bạn chưa có kết quả nào. Hãy hoàn thành Trắc Nghiệm 64 Nguyên Mẫu hoặc bất kỳ cổng nào bên dưới để mở khóa báo cáo tổng hợp.',
       hi: 'आपकी एकीकृत प्रोफ़ाइल में अभी कोई परिणाम नहीं है। अपनी समग्र रिपोर्ट अनलॉक करने के लिए 64 आर्केटाइप टेस्ट या नीचे दिया कोई भी मॉड्यूल पूरा करें।',
       es: 'Aún no hay lecturas guardadas en tu perfil unificado. Completa el Test de 64 Arquetipos o cualquier portal de abajo para desbloquear tu síntesis holística.',
-      en: 'Your unified local profile is ready. Complete the 64 Mystic Archetype Test or any sanctuary portal below to begin weaving your live Holistic Report.',
+      en: 'Try the Soul & Personality Quiz or any room below to build your personal summary.',
     });
     return {
       completedCount: 0,
@@ -471,7 +471,7 @@ export function synthesizeHolisticReport(
       thesisParagraph: emptyThesis,
       crossModuleThreads: [],
       dailyIntegrationRitual:
-        'Begin with the 64 Mystic Archetype Test to unlock personalized Archetype Lens insights across every other portal.',
+        'Start with the Soul & Personality Quiz to personalize every room.',
       spokenNarration: `${headline}. ${emptyThesis}`,
     };
   }
@@ -486,7 +486,7 @@ export function synthesizeHolisticReport(
     );
   } else {
     thesisParts.push(
-      `You have woven ${completedCount} of ${totalCount} sanctuary chambers into your local profile. Completing the 64 Mystic Archetype Test will unlock deeper 6-axis calibration across all results.`
+      `You have explored ${completedCount} of ${totalCount} rooms so far. Try the Soul & Personality Quiz to weave your vibe into every reading.`
     );
   }
 
@@ -563,16 +563,16 @@ export function synthesizeHolisticReport(
         .map((id) => m[id]?.title)
         .filter(Boolean)
         .slice(0, 4)
-        .join(' · ')}) already form an emerging narrative. Complete the 64-Archetype Test to bind every thread through your exact 6 cosmic axes.`,
+        .join(' · ')}) already form an emerging story. Take the Soul & Personality Quiz to tie them all together.`,
       sourceIds: moduleNames,
     });
   }
 
   const dailyIntegrationRitual = arch
-    ? `Honor your ${arch.code} (${arch.profile.spiritAnimal.split(' · ')[0]}) energy today: ${arch.profile.energyMastery}${
+    ? `Honor your ${arch.profile.spiritAnimal.split(' · ')[0]} energy today: ${arch.profile.energyMastery}${
         m.crystal ? ` Keep ${m.crystal.title} in mind as a tactile anchor.` : ''
       }${m.wisdom ? ` Reflect once on “${m.wisdom.title}”.` : ''}`
-    : 'Take three unhurried breaths, review your saved insights below, and unlock the 64 Mystic Archetype Test to personalize your ritual.';
+    : 'Take three slow breaths, look over your saved notes below, and try the Soul & Personality Quiz whenever you are ready.';
 
   const thesisParagraph = thesisParts.join(' ');
   const spokenNarration = [

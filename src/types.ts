@@ -67,6 +67,8 @@ export interface UserProfile {
   resonanceDepth?: number;
   dominantElement?: ElementAffinity;
   lastPortalSymbol?: string;
+  customAvatarUrl?: string;
+  favoriteTheme?: string;
 }
 
 export interface CommunityReply {

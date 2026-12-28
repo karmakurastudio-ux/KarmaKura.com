@@ -1074,6 +1074,18 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Ensure /ads.txt is always served as plain text (200) rather than SPA HTML fallback
+  app.get('/ads.txt', (_req: Request, res: Response) => {
+    const adsPath = path.resolve(__dirname, IS_PROD ? 'dist' : 'public', 'ads.txt');
+    if (fs.existsSync(adsPath)) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.status(200).sendFile(adsPath);
+      return;
+    }
+    res.status(404).type('text/plain; charset=utf-8').send('Not found');
+  });
+
   const httpServer = http.createServer(app);
 
   // Mount Vite middleware in dev or serve built SPA in production

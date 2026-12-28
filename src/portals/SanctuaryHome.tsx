@@ -146,7 +146,7 @@ const CHAMBER_TACTILE_TITLES: Record<Exclude<PortalId, 'home'>, Record<Language,
     vi: 'Nhịp Năng Lượng',
     hi: 'आज की ऊर्जा लहर',
     es: 'Marea Energética',
-    en: 'Daily Energy Tide',
+    en: 'Body Clock',
   },
   tarot: {
     th: 'เปิดลางสังหรณ์',
@@ -226,7 +226,7 @@ const CHAMBER_TACTILE_TITLES: Record<Exclude<PortalId, 'home'>, Record<Language,
     vi: '64 Nguyên Mẫu Hồn',
     hi: '64 आत्मिक रूप',
     es: '64 Arquetipos',
-    en: '64 Soul Archetypes',
+    en: 'Soul & Personality Quiz',
   },
   holistic: {
     th: 'ม้วนคัมภีร์วิญญาณ',
@@ -236,7 +236,7 @@ const CHAMBER_TACTILE_TITLES: Record<Exclude<PortalId, 'home'>, Record<Language,
     vi: 'Cuộn Sách Tâm Hồn',
     hi: 'पूर्ण आत्मिक पत्र',
     es: 'Pergamino del Alma',
-    en: 'Whole Soul Scroll',
+    en: 'My Summary',
   },
   community: {
     th: 'วงแห่งแสงเทียน',
@@ -349,7 +349,7 @@ const EASY_MODE_HINTS: Record<Exclude<PortalId, 'home'>, Record<Language, string
     vi: 'Tấm gương soi bản ngã',
     hi: 'आत्मा का सच्चा स्वरूप',
     es: 'Espejo de tu esencia',
-    en: 'Mirror of your nature',
+    en: 'A quick personality & vibe check—just your mirror.',
   },
   holistic: {
     th: 'บันทึกการเดินทางทั้งมวล',
@@ -721,7 +721,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 vi: 'Chế độ dễ hiểu',
                 hi: 'सरल मोड',
                 es: 'Modo fácil',
-                en: 'Easy mode',
+                en: 'Simple view',
               })}
             </span>
           )}

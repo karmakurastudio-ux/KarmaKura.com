@@ -340,6 +340,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
     savedResult?.profile.topCompatible[0]?.code || 'ENFP-AC'
   );
   const [savedToJournal, setSavedToJournal] = useState(false);
+  const [showCodeDetails, setShowCodeDetails] = useState(false);
 
   // Share Card Modal
   const [shareCardUrl, setShareCardUrl] = useState<string | null>(null);
@@ -500,7 +501,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: `${activeResult.code} — ${activeResult.profile.fullName}`,
-          text: `My 64 Mystic Archetype is ${activeResult.code} (${activeResult.profile.fullName})`,
+          text: `My Soul & Personality Quiz match is ${activeResult.profile.fullName}`,
           files: [file],
         });
         setShareNotice('Shared successfully.');
@@ -546,31 +547,29 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
               {/* Left Copy & CTA */}
               <div className="lg:col-span-7 space-y-5">
                 <p className="text-xs font-medium text-[#E8C987]/90">
-                  6-axis mystic psychometry · Private &amp; instant
+                  Your vibe, habits &amp; hidden strengths
                 </p>
 
                 <h1
                   className="font-bold tracking-[-0.03em] text-white leading-[1.06]"
                   style={{ fontSize: 'clamp(2.2rem, 4.1vw, 3.45rem)' }}
                 >
-                  64 Mystic Archetype Test
+                  Soul &amp; Personality Quiz
                 </h1>
 
-                <p className="text-[15px] sm:text-base font-normal text-white/65 max-w-2xl leading-relaxed">
-                  Go beyond 16 classical types by mapping all six cosmic axes—Energy, Perception,
-                  Judgment, Structure, Temperament (A/O), and Resonance (H/C)—for an instant
-                  6-letter soul blueprint.
+                <p className="text-[15px] sm:text-base font-normal text-white/70 max-w-2xl leading-relaxed">
+                  A quick personality &amp; vibe check—no test score, just your mirror.
                 </p>
 
                 {/* Apple-style sliding glass pill mode selector + Primary CTA */}
                 <div className="pt-1 space-y-4">
                   <LiquidSegmentedPill
-                    ariaLabel="Test length mode"
+                    ariaLabel="Quiz length"
                     value={mode}
                     onChange={(next) => setMode(next)}
                     options={[
-                      { value: 'quick', label: 'Quick Oracle (24)' },
-                      { value: 'deep', label: 'Deep Grimoire (60)' },
+                      { value: 'quick', label: 'Quick Match (24)' },
+                      { value: 'deep', label: 'Deep Dive (60)' },
                     ]}
                   />
 
@@ -581,7 +580,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                       className="liquid-press inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-gradient-to-b from-[#E5C57F] to-[#C89B4C] hover:brightness-105 text-[#0E080A] font-semibold text-sm sm:text-[15px] transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_12px_32px_rgba(212,175,106,0.32)]"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>Begin the reading</span>
+                      <span>Start Quiz</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
@@ -592,20 +591,17 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                         className="liquid-press inline-flex items-center gap-2 px-4.5 py-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] text-white/90 text-sm font-medium transition-all"
                       >
                         <Eye className="w-4 h-4 text-[#E8C987]" />
-                        <span>View last result</span>
-                        <span className="font-mono-tabular text-xs text-white/65">
-                          ({savedResult.code})
-                        </span>
+                        <span>View my last mirror</span>
                       </button>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Right Central Mystical Visual & Interactive Sample Archetype Code Cluster */}
+              {/* Right Central Visual & Sample Personality Badges */}
               <div className="lg:col-span-5">
                 <div className="relative rounded-[24px] liquid-glass p-5 sm:p-6">
-                  {/* Interactive 6-axis celestial ring */}
+                  {/* Interactive vibe ring */}
                   <div className="relative flex flex-col items-center">
                     <svg
                       viewBox="0 0 260 156"
@@ -636,9 +632,11 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                         x="130"
                         y="75"
                         textAnchor="middle"
-                        className="fill-white font-mono-tabular text-[19px] font-bold"
+                        className={`fill-white font-bold ${showCodeDetails ? 'font-mono-tabular text-[19px]' : 'text-[13px]'}`}
                       >
-                        {featuredProfile.code}
+                        {showCodeDetails
+                          ? featuredProfile.code
+                          : featuredProfile.spiritAnimal.split(' · ')[0]}
                       </text>
                       <text
                         x="130"
@@ -648,16 +646,16 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                       >
                         {featuredProfile.element}
                       </text>
-                      {/* Axis compass letters */}
-                      <text x="130" y="13" textAnchor="middle" className="fill-white/55 text-[9px] font-mono-tabular">E / I</text>
-                      <text x="196" y="48" textAnchor="start" className="fill-white/55 text-[9px] font-mono-tabular">S / N</text>
-                      <text x="196" y="112" textAnchor="start" className="fill-white/55 text-[9px] font-mono-tabular">T / F</text>
-                      <text x="130" y="150" textAnchor="middle" className="fill-white/55 text-[9px] font-mono-tabular">J / P</text>
-                      <text x="64" y="112" textAnchor="end" className="fill-white/55 text-[9px] font-mono-tabular">A / O</text>
-                      <text x="64" y="48" textAnchor="end" className="fill-white/55 text-[9px] font-mono-tabular">H / C</text>
+                      {/* Compass labels */}
+                      <text x="130" y="13" textAnchor="middle" className="fill-white/55 text-[9px]">Energy</text>
+                      <text x="196" y="48" textAnchor="start" className="fill-white/55 text-[9px]">Focus</text>
+                      <text x="196" y="112" textAnchor="start" className="fill-white/55 text-[9px]">Choices</text>
+                      <text x="130" y="150" textAnchor="middle" className="fill-white/55 text-[9px]">Rhythm</text>
+                      <text x="64" y="112" textAnchor="end" className="fill-white/55 text-[9px]">Balance</text>
+                      <text x="64" y="48" textAnchor="end" className="fill-white/55 text-[9px]">Vibe</text>
                     </svg>
 
-                    <div className="text-center mb-4">
+                    <div className="text-center mb-3">
                       <div className="text-lg font-bold tracking-[-0.02em] text-white">
                         {featuredProfile.baseTitle}
                       </div>
@@ -666,26 +664,45 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                       </div>
                     </div>
 
-                    {/* Interactive Sample Archetype Code Cluster */}
+                    {/* Interactive Sample Personality Badge Cluster */}
                     <div className="w-full grid grid-cols-3 gap-2">
                       {FEATURED_HERO_CODES.map((code) => {
                         const isSelected = code === featuredCode;
+                        const sample = resolveArchetypeProfile(code);
+                        const shortBadge = sample.baseTitle.replace(/^The\s+/i, '').split(' ')[0];
                         return (
                           <button
                             key={code}
                             type="button"
                             onClick={() => setFeaturedCode(code)}
-                            className={`liquid-press py-2 px-2 rounded-full border font-mono-tabular text-xs font-semibold transition-all ${
+                            title={sample.baseTitle}
+                            className={`liquid-press py-2 px-2 rounded-full border text-xs font-semibold truncate transition-all ${
+                              showCodeDetails ? 'font-mono-tabular' : ''
+                            } ${
                               isSelected
                                 ? 'bg-white/[0.16] border-white/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
                                 : 'bg-white/[0.04] border-white/[0.12] text-white/65 hover:bg-white/[0.09] hover:text-white'
                             }`}
                           >
-                            {code}
+                            {showCodeDetails ? code : shortBadge}
                           </button>
                         );
                       })}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowCodeDetails((v) => !v)}
+                      aria-expanded={showCodeDetails}
+                      className="mt-3 inline-flex items-center gap-1 text-[11px] font-medium text-white/55 hover:text-[#F0D596] transition-colors"
+                    >
+                      <span>{showCodeDetails ? 'Hide details' : 'Details'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          showCodeDetails ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -695,122 +712,85 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
             <div className="relative z-10 border-t border-white/[0.10] bg-white/[0.03] backdrop-blur-xl px-6 sm:px-10 lg:px-12 py-4 grid grid-cols-3 divide-x divide-white/[0.08] text-center">
               <div className="px-2">
                 <div className="text-base sm:text-lg font-bold tracking-[-0.02em] text-white">
-                  64 archetypes
+                  64 personalities
                 </div>
                 <div className="text-[11px] sm:text-xs font-normal text-white/60 mt-0.5">
-                  Distinct soul portraits
+                  Fun badge matches
                 </div>
               </div>
               <div className="px-2">
                 <div className="text-base sm:text-lg font-bold tracking-[-0.02em] text-white">
-                  Six dimensions
+                  Mind, heart &amp; shadow
                 </div>
                 <div className="text-[11px] sm:text-xs font-normal text-white/60 mt-0.5">
-                  Mind, heart, shadow &amp; aura
+                  Your habits &amp; strengths
                 </div>
               </div>
               <div className="px-2">
                 <div className="text-base sm:text-lg font-bold tracking-[-0.02em] text-white">
-                  Instant mirror
+                  Just your mirror
                 </div>
                 <div className="text-[11px] sm:text-xs font-normal text-white/60 mt-0.5">
-                  Essence, bonds &amp; keepsake
+                  No score, private to you
                 </div>
               </div>
             </div>
           </section>
 
-          {/* 3 VALUE CARDS: "WHAT YOUR READING REVEALS" */}
+          {/* 3 VALUE CARDS */}
           <section className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium text-[#E8C987]/85">
-                  What your reading reveals
-                </p>
-                <h2 className="text-2xl sm:text-[1.75rem] font-bold tracking-[-0.025em] text-white mt-0.5">
-                  Three chambers of self-knowledge
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm font-normal text-white/60">
-                Private, quiet, and yours alone.
-              </p>
-            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-white">
+              What you’ll see
+            </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <article className="rounded-[24px] liquid-glass p-6 flex flex-col justify-between gap-4">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#E8C987]">
-                      01 · Inner mirror
-                    </span>
-                    <Eye className="w-4 h-4 text-[#E8C987]/85" />
-                  </div>
-                  <h3 className="text-xl font-bold tracking-[-0.02em] text-white">
-                    Deep self-awareness
-                  </h3>
-                  <p className="text-sm font-normal text-white/65 leading-relaxed">
-                    Uncover your core mystic essence, spirit totem, recurring shadow traits under
-                    fatigue, and a clear personal growth path tailored to your exact 6-letter code.
-                  </p>
+              <article className="rounded-[24px] liquid-glass p-6 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#E8C987]">01 · Mirror</span>
+                  <Eye className="w-4 h-4 text-[#E8C987]/85" />
                 </div>
-                <p className="pt-3 border-t border-white/[0.08] text-xs font-normal text-white/55">
-                  Core essence · Shadow traits · Personal growth path
+                <h3 className="text-lg font-bold tracking-[-0.02em] text-white">
+                  Your hidden strengths
+                </h3>
+                <p className="text-sm font-normal text-white/68 leading-relaxed">
+                  Spot your signature gifts, stress triggers, and simple ways to feel like yourself again.
                 </p>
               </article>
 
-              <article className="rounded-[24px] liquid-glass p-6 flex flex-col justify-between gap-4">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#E8C987]">
-                      02 · Bond alchemy
-                    </span>
-                    <HeartHandshake className="w-4 h-4 text-[#E8C987]/85" />
-                  </div>
-                  <h3 className="text-xl font-bold tracking-[-0.02em] text-white">
-                    Soul relationships
-                  </h3>
-                  <p className="text-sm font-normal text-white/65 leading-relaxed">
-                    Decode your communication aura, top compatible 6-letter codes, and relationship
-                    friction points—plus test any pairing instantly inside the compare tool.
-                  </p>
+              <article className="rounded-[24px] liquid-glass p-6 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#E8C987]">02 · Chemistry</span>
+                  <HeartHandshake className="w-4 h-4 text-[#E8C987]/85" />
                 </div>
-                <p className="pt-3 border-t border-white/[0.08] text-xs font-normal text-white/55">
-                  Communication aura · Top compatible codes · Friction points
+                <h3 className="text-lg font-bold tracking-[-0.02em] text-white">
+                  Who clicks with you
+                </h3>
+                <p className="text-sm font-normal text-white/68 leading-relaxed">
+                  See your communication style, best personality matches, and compare any two badges side by side.
                 </p>
               </article>
 
-              <article className="rounded-[24px] liquid-glass p-6 flex flex-col justify-between gap-4">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#E8C987]">
-                      03 · Vocation &amp; vitality
-                    </span>
-                    <Compass className="w-4 h-4 text-[#E8C987]/85" />
-                  </div>
-                  <h3 className="text-xl font-bold tracking-[-0.02em] text-white">
-                    Life path &amp; purpose
-                  </h3>
-                  <p className="text-sm font-normal text-white/65 leading-relaxed">
-                    Align your natural decision style and daily energy mastery with vocations and
-                    creative rituals where your temperament compounds instead of burning out.
-                  </p>
+              <article className="rounded-[24px] liquid-glass p-6 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#E8C987]">03 · Flow</span>
+                  <Compass className="w-4 h-4 text-[#E8C987]/85" />
                 </div>
-                <p className="pt-3 border-t border-white/[0.08] text-xs font-normal text-white/55">
-                  Aligned vocations · Decision style · Energy mastery
+                <h3 className="text-lg font-bold tracking-[-0.02em] text-white">
+                  Where you shine
+                </h3>
+                <p className="text-sm font-normal text-white/68 leading-relaxed">
+                  Match your natural energy and decision style with work and routines that feel effortless.
                 </p>
               </article>
             </div>
           </section>
 
-          {/* WORLD ARCHETYPE MAP SECTION */}
+          {/* WORLD VIBE MAP SECTION */}
           <section className="rounded-[28px] liquid-glass p-6 sm:p-8 space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-[#E8C987]/85">
-                  Global resonance atlas
-                </p>
-                <h2 className="text-2xl sm:text-[1.75rem] font-bold tracking-[-0.025em] text-white mt-0.5">
-                  World Archetype Map
+                <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-white">
+                  Around the World
                 </h2>
                 <p className="text-sm font-normal text-white/65 mt-1">
                   {activeWorldView.subtitle}
@@ -884,10 +864,14 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                     <button
                       type="button"
                       onClick={() => handleInspectCodeInCompare(item.leadCode)}
-                      title={`Preview ${item.leadCode}`}
-                      className="liquid-press font-mono-tabular text-xs font-semibold px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.14] text-[#F0D596] hover:bg-white/[0.12] transition-all"
+                      title={`Preview ${resolveArchetypeProfile(item.leadCode).baseTitle}`}
+                      className={`liquid-press text-xs font-semibold px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.14] text-[#F0D596] hover:bg-white/[0.12] transition-all truncate max-w-full ${
+                        showCodeDetails ? 'font-mono-tabular' : ''
+                      }`}
                     >
-                      {item.leadCode}
+                      {showCodeDetails
+                        ? item.leadCode
+                        : resolveArchetypeProfile(item.leadCode).baseTitle.replace(/^The\s+/i, '')}
                     </button>
                   </div>
                 </div>
@@ -898,20 +882,15 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
           {/* COMPACT FAQ ACCORDION (4 EXPANDABLE QUESTIONS) */}
           <section className="rounded-[28px] liquid-glass p-6 sm:p-8 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium text-[#E8C987]/85">
-                  Method &amp; privacy
-                </p>
-                <h2 className="text-2xl sm:text-[1.75rem] font-bold tracking-[-0.025em] text-white mt-0.5">
-                  Frequently asked questions
-                </h2>
-              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-white">
+                Good to know
+              </h2>
               <button
                 type="button"
                 onClick={() => startTest(mode)}
                 className="liquid-press inline-flex items-center gap-1.5 text-sm font-semibold text-[#E8C987] hover:text-[#FFF2CE] self-start sm:self-auto transition-colors"
               >
-                <span>Start the {mode === 'quick' ? '24-question' : '60-question'} test</span>
+                <span>Start {mode === 'quick' ? 'Quick Match' : 'Deep Dive'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -966,13 +945,13 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
             </button>
 
             <LiquidSegmentedPill
-              ariaLabel="Switch test depth"
+              ariaLabel="Switch quiz length"
               compact
               value={mode}
               onChange={(next) => handleModeSwitchInTest(next)}
               options={[
-                { value: 'quick', label: 'Quick Oracle (24)' },
-                { value: 'deep', label: 'Deep Grimoire (60)' },
+                { value: 'quick', label: 'Quick Match (24)' },
+                { value: 'deep', label: 'Deep Dive (60)' },
               ]}
             />
           </div>
@@ -981,10 +960,11 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#E8C987] font-semibold">
-                {currentAxisDef.name} ({currentAxisDef.leftCode}/{currentAxisDef.rightCode})
+                {currentAxisDef.name}
+                {showCodeDetails ? ` (${currentAxisDef.leftCode}/${currentAxisDef.rightCode})` : ''}
               </span>
               <span className="font-mono-tabular text-white/65 font-normal">
-                Question {currentIndex + 1} of {questions.length} · {progressPct}%
+                {currentIndex + 1} / {questions.length} · {progressPct}%
               </span>
             </div>
             <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
@@ -999,7 +979,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
           <div className="rounded-[28px] liquid-glass p-6 sm:p-9 space-y-7">
             <div className="space-y-2 text-center">
               <p className="text-xs font-normal text-white/60">
-                {currentAxisDef.leftMystic} ({currentAxisDef.leftCode}) ↔ {currentAxisDef.rightMystic} ({currentAxisDef.rightCode})
+                {currentAxisDef.leftName} ↔ {currentAxisDef.rightName}
               </p>
               <h2 className="text-2xl sm:text-[1.85rem] font-bold tracking-[-0.025em] text-white leading-[1.22]">
                 {currentQuestion.prompt}
@@ -1019,7 +999,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold text-[#F0D596]">
-                    {currentAxisDef.leftCode} · {currentAxisDef.leftName}
+                    {showCodeDetails ? `${currentAxisDef.leftCode} · ` : ''}
+                    {currentAxisDef.leftName}
                   </span>
                   {currentSliderValue < 0 && (
                     <span className="font-mono-tabular text-[11px] font-medium text-[#F4DDA8]">
@@ -1043,7 +1024,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold text-[#C8B5FC]">
-                    {currentAxisDef.rightCode} · {currentAxisDef.rightName}
+                    {showCodeDetails ? `${currentAxisDef.rightCode} · ` : ''}
+                    {currentAxisDef.rightName}
                   </span>
                   {currentSliderValue > 0 && (
                     <span className="font-mono-tabular text-[11px] font-medium text-[#D5C5FF]">
@@ -1134,7 +1116,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                 className="liquid-press inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-b from-[#E5C57F] to-[#C89B4C] hover:brightness-105 text-[#0E080A] font-semibold text-sm sm:text-[15px] transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_10px_28px_rgba(212,175,106,0.28)]"
               >
                 <span>
-                  {currentIndex < questions.length - 1 ? 'Next question' : 'Reveal my archetype'}
+                  {currentIndex < questions.length - 1 ? 'Next' : 'See my mirror'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -1168,30 +1150,32 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                     className="w-14 h-14 text-[#E8C987]"
                   />
                 </div>
-                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
-                  {activeResult.code
-                    .replace('-', '')
-                    .split('')
-                    .map((letter, idx) => (
-                      <span
-                        key={`${letter}-${idx}`}
-                        className={`w-10 h-12 sm:w-12 sm:h-14 rounded-xl flex items-center justify-center font-mono-tabular text-xl sm:text-2xl font-bold border ${
-                          idx < 4
-                            ? 'border-[#D4AF6A]/65 bg-[#15182B] text-[#FFF4D6]'
-                            : 'border-[#A855F7]/70 bg-[#1B1230] text-[#E9D5FF]'
-                        }`}
-                        style={{
-                          boxShadow:
+                {showCodeDetails && (
+                  <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                    {activeResult.code
+                      .replace('-', '')
+                      .split('')
+                      .map((letter, idx) => (
+                        <span
+                          key={`${letter}-${idx}`}
+                          className={`w-9 h-11 sm:w-11 sm:h-12 rounded-xl flex items-center justify-center font-mono-tabular text-lg sm:text-xl font-bold border ${
                             idx < 4
-                              ? '0 0 18px rgba(212,175,106,0.28)'
-                              : '0 0 18px rgba(168,85,247,0.38)',
-                        }}
-                      >
-                        {letter}
-                      </span>
-                    ))}
-                </div>
-                <div className="font-display text-xl sm:text-2xl font-semibold text-[#F4DDA8]">
+                              ? 'border-[#D4AF6A]/65 bg-[#15182B] text-[#FFF4D6]'
+                              : 'border-[#A855F7]/70 bg-[#1B1230] text-[#E9D5FF]'
+                          }`}
+                          style={{
+                            boxShadow:
+                              idx < 4
+                                ? '0 0 18px rgba(212,175,106,0.28)'
+                                : '0 0 18px rgba(168,85,247,0.38)',
+                          }}
+                        >
+                          {letter}
+                        </span>
+                      ))}
+                  </div>
+                )}
+                <div className="font-display text-2xl sm:text-3xl font-semibold text-[#F4DDA8]">
                   {activeResult.profile.baseTitle}
                 </div>
                 <div className="text-xs text-[#C7BED8]">
@@ -1206,8 +1190,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                   className="w-8 h-8 text-[#E8C987] shrink-0"
                 />
                 <div className="min-w-0 text-left">
-                  <div className="font-mono-tabular text-sm font-bold tracking-wider text-[#FFF4D6] leading-tight">
-                    {activeResult.code}
+                  <div className="text-sm font-bold text-[#FFF4D6] leading-tight">
+                    {showCodeDetails ? activeResult.code : activeResult.profile.baseTitle}
                   </div>
                   <div className="text-[11px] text-[#D8B4FE] leading-tight">
                     {activeResult.profile.spiritAnimal.split(' · ')[0]} · {activeResult.profile.element}
@@ -1215,8 +1199,12 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                 </div>
               </div>
             }
-            eyebrow={`64-Archetype Signature · ${activeResult.mode === 'deep' ? 'Deep (60)' : 'Quick (24)'}`}
-            title={`${activeResult.code} · ${activeResult.profile.baseTitle}`}
+            eyebrow={`Soul & Personality Quiz · ${activeResult.mode === 'deep' ? 'Deep Dive (60)' : 'Quick Match (24)'}`}
+            title={
+              showCodeDetails
+                ? `${activeResult.code} · ${activeResult.profile.baseTitle}`
+                : activeResult.profile.baseTitle
+            }
             subtitle={`${activeResult.profile.modifierTitle} · ${activeResult.profile.spiritAnimal}`}
             narrativeText={`${activeResult.profile.essenceSummary} ${activeResult.profile.growthPath} ${activeResult.profile.energyMastery}`}
             footerActions={
@@ -1227,6 +1215,18 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.04] text-xs font-semibold text-[#D6CFC2] hover:bg-white/10 min-h-[38px] transition-colors"
                 >
                   <span>Overview</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCodeDetails((v) => !v)}
+                  aria-expanded={showCodeDetails}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold min-h-[38px] transition-colors ${
+                    showCodeDetails
+                      ? 'border-[#D4AF6A]/55 bg-[#D4AF6A]/18 text-[#F4DDA8]'
+                      : 'border-white/15 bg-white/[0.04] text-[#D6CFC2] hover:bg-white/10'
+                  }`}
+                >
+                  <span>{showCodeDetails ? 'Hide details' : 'Details'}</span>
                 </button>
                 <button
                   type="button"
@@ -1287,37 +1287,27 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                 </button>
               </>
             }
-            drawerTitle="6-Axis Radar, Shadow & Compatibility"
+            drawerTitle="Your Vibe, Shadow & Matches"
             drawerContent={
               <div className="space-y-6">
-          {/* CHARTS GRID: CUSTOM SVG 6-AXIS RADAR + 6 HORIZONTAL DUAL-POLE BARS */}
+          {/* CHARTS GRID */}
           <section className="grid grid-cols-1 gap-5">
             <div className="rounded-2xl border border-black/10 dark:border-[#D4AF6A]/20 bg-white/85 dark:bg-[#111524] p-5 flex flex-col justify-between">
-              <div>
-                <p className="text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#8E6F36] dark:text-[#D4AF6A]">
-                  Hexagonal Resonance Map
-                </p>
-                <h2 className="font-display text-2xl font-semibold text-[#181613] dark:text-[#FAF5EA] mt-0.5">
-                  6-Axis Radar Chart
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl font-semibold text-[#181613] dark:text-[#FAF5EA]">
+                Your Vibe Map
+              </h2>
               <div className="py-2">
                 <HexRadarChart axes={activeResult.axes} />
               </div>
               <p className="text-xs text-[#69655E] dark:text-[#9D978C] text-center">
-                Each vertex maps your dominant pole intensity across all six cosmic dimensions.
+                A snapshot of your energy, focus, choices, and calm.
               </p>
             </div>
 
             <div className="lg:col-span-7 rounded-3xl border border-black/10 dark:border-[#D4AF6A]/20 bg-white/85 dark:bg-[#111524] p-6 space-y-5">
-              <div>
-                <p className="text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#8E6F36] dark:text-[#D4AF6A]">
-                  Spectrum Breakdown
-                </p>
-                <h2 className="font-display text-2xl font-semibold text-[#181613] dark:text-[#FAF5EA] mt-0.5">
-                  Six Dual-Pole Percentage Bars
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl font-semibold text-[#181613] dark:text-[#FAF5EA]">
+                Mind, heart &amp; shadow
+              </h2>
 
               <div className="space-y-4">
                 {activeResult.axes.map((ax) => {
@@ -1332,8 +1322,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                               : 'text-[#6A665F] dark:text-[#989286]'
                           }`}
                         >
-                          <span className="font-mono-tabular">{ax.leftCode}</span> · {ax.leftName}{' '}
-                          <span className="font-mono-tabular">{ax.leftPct}%</span>
+                          {showCodeDetails && <span className="font-mono-tabular">{ax.leftCode} · </span>}
+                          {ax.leftName} <span className="font-mono-tabular">{ax.leftPct}%</span>
                         </span>
                         <span
                           className={`font-semibold ${
@@ -1342,8 +1332,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                               : 'text-[#6A665F] dark:text-[#989286]'
                           }`}
                         >
-                          <span className="font-mono-tabular">{ax.rightPct}%</span> {ax.rightName} ·{' '}
-                          <span className="font-mono-tabular">{ax.rightCode}</span>
+                          <span className="font-mono-tabular">{ax.rightPct}%</span> {ax.rightName}
+                          {showCodeDetails && <span className="font-mono-tabular"> · {ax.rightCode}</span>}
                         </span>
                       </div>
                       <div className="h-3 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden flex">
@@ -1451,25 +1441,20 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
 
                     <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-5 space-y-3">
                       <h4 className="text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#8E6F36] dark:text-[#D4AF6A]">
-                        Your Cosmic Modifier (-{activeResult.profile.modifierCode})
+                        Your Vibe Badge
                       </h4>
                       <p className="text-sm text-[#494640] dark:text-[#CFC8BA] leading-relaxed">
-                        Among the four expressions of{' '}
-                        <span className="font-mono-tabular font-semibold text-[#8E6F36] dark:text-[#F0D596]">
-                          {activeResult.profile.baseCode}
-                        </span>
-                        , your{' '}
+                        Your{' '}
                         <span className="font-semibold text-[#181613] dark:text-white">
-                          -{activeResult.profile.modifierCode} ({activeResult.profile.modifierTitle})
+                          {activeResult.profile.modifierTitle}
+                          {showCodeDetails ? ` (-${activeResult.profile.modifierCode})` : ''}
                         </span>{' '}
-                        resonance attunes your{' '}
-                        <span className="font-medium">{activeResult.profile.element}</span> element
-                        through the totem of the{' '}
-                        <span className="font-medium">{activeResult.profile.spiritAnimal}</span>.
+                        style blends <span className="font-medium">{activeResult.profile.element}</span>{' '}
+                        energy with the <span className="font-medium">{activeResult.profile.spiritAnimal}</span>.
                       </p>
                       <p className="text-xs text-[#6B665D] dark:text-[#9D978C] pt-2 border-t border-black/8 dark:border-white/10">
-                        {activeResult.axes[4].dominantName} Temperament ({activeResult.axes[4].dominantPct}%)
-                        · {activeResult.axes[5].dominantName} Resonance ({activeResult.axes[5].dominantPct}%)
+                        {activeResult.axes[4].dominantName} ({activeResult.axes[4].dominantPct}%)
+                        · {activeResult.axes[5].dominantName} ({activeResult.axes[5].dominantPct}%)
                       </p>
                     </div>
                   </div>
@@ -1572,16 +1557,18 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                           className="text-left rounded-2xl border border-black/10 dark:border-[#D4AF6A]/22 hover:border-[#D4AF6A] bg-black/[0.02] dark:bg-white/[0.03] p-4 space-y-1.5 transition-all"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono-tabular text-sm font-bold text-[#8E6F36] dark:text-[#F3DA9E]">
-                              {match.code}
+                            <span className={`text-sm font-bold text-[#8E6F36] dark:text-[#F3DA9E] ${showCodeDetails ? 'font-mono-tabular' : ''}`}>
+                              {showCodeDetails ? match.code : match.name}
                             </span>
                             <span className="text-[11px] font-medium text-[#6B665D] dark:text-[#ABA498]">
                               {match.bondTitle}
                             </span>
                           </div>
-                          <div className="text-sm font-semibold text-[#181613] dark:text-[#FAF5EA]">
-                            {match.name}
-                          </div>
+                          {showCodeDetails && (
+                            <div className="text-sm font-semibold text-[#181613] dark:text-[#FAF5EA]">
+                              {match.name}
+                            </div>
+                          )}
                           <p className="text-xs text-[#5A5751] dark:text-[#B5AEA2] leading-relaxed">
                             {match.reason}
                           </p>
@@ -1590,15 +1577,15 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                     </div>
                   </div>
 
-                  {/* WORKING MINI "COMPARE TWO CODES" TOOL */}
+                  {/* COMPARE TWO PERSONALITIES TOOL */}
                   <div className="rounded-2xl border border-[#D4AF6A]/30 bg-[#0D1120] text-[#FAF5EB] p-5 sm:p-6 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-mono-tabular uppercase tracking-[0.16em] text-[#D4AF6A]">
-                          Interactive Compatibility Oracle
+                          Check Your Chemistry
                         </p>
                         <h4 className="font-display text-2xl font-semibold text-[#FFF7E8]">
-                          Compare Any Two of the 64 Codes
+                          Compare Two Personalities
                         </h4>
                       </div>
                       <div className="font-mono-tabular text-2xl sm:text-3xl font-bold text-[#F3DA9E]">
@@ -1616,7 +1603,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                           htmlFor="compare-code-a"
                           className="block text-[11px] font-mono-tabular uppercase tracking-wider text-[#B8B0A2] mb-1.5"
                         >
-                          First Archetype
+                          First Person
                         </label>
                         <select
                           id="compare-code-a"
@@ -1626,7 +1613,9 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                         >
                           {ALL_64_ARCHETYPES.map((item) => (
                             <option key={item.code} value={item.code}>
-                              {item.code} — {item.baseTitle} ({item.modifierTitle})
+                              {showCodeDetails
+                                ? `${item.code} — ${item.baseTitle} (${item.modifierTitle})`
+                                : `${item.baseTitle} (${item.modifierTitle})`}
                             </option>
                           ))}
                         </select>
@@ -1635,7 +1624,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                       <div className="sm:col-span-1 flex justify-center pt-4">
                         <button
                           type="button"
-                          aria-label="Swap compared archetype codes"
+                          aria-label="Swap compared personalities"
                           onClick={() => {
                             const prevA = compareCodeA;
                             setCompareCodeA(compareCodeB);
@@ -1652,7 +1641,7 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                           htmlFor="compare-code-b"
                           className="block text-[11px] font-mono-tabular uppercase tracking-wider text-[#B8B0A2] mb-1.5"
                         >
-                          Second Archetype
+                          Second Person
                         </label>
                         <select
                           id="compare-code-b"
@@ -1662,7 +1651,9 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                         >
                           {ALL_64_ARCHETYPES.map((item) => (
                             <option key={item.code} value={item.code}>
-                              {item.code} — {item.baseTitle} ({item.modifierTitle})
+                              {showCodeDetails
+                                ? `${item.code} — ${item.baseTitle} (${item.modifierTitle})`
+                                : `${item.baseTitle} (${item.modifierTitle})`}
                             </option>
                           ))}
                         </select>
@@ -1722,8 +1713,8 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                       Aligned Vocations & Energy Mastery
                     </h3>
                     <p className="text-sm text-[#5A5751] dark:text-[#B8B0A2]">
-                      Environments and creative rhythms tailored to {activeResult.code} (
-                      {activeResult.profile.fullName}).
+                      Spaces and daily rhythms that fit {activeResult.profile.fullName}
+                      {showCodeDetails ? ` (${activeResult.code})` : ''}.
                     </p>
                   </div>
 
@@ -1788,7 +1779,9 @@ export const ArchetypePortal: React.FC<ArchetypePortalProps> = ({ lang, onSaveRe
                   9:16 Story Card
                 </div>
                 <div className="font-display text-xl font-semibold text-[#FFF7E8]">
-                  {activeResult.code} · {activeResult.profile.baseTitle}
+                  {showCodeDetails
+                    ? `${activeResult.code} · ${activeResult.profile.baseTitle}`
+                    : activeResult.profile.baseTitle}
                 </div>
               </div>
               <button

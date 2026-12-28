@@ -585,7 +585,7 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
               vi: 'Mở Đài Quan Sát Meridian',
               hi: 'मध्याह्न वेधशाला खोलें',
               es: 'Abrir Observatorio Meridiano',
-              en: 'Open Meridian Observatory',
+              en: 'Open Body Clock',
             })}
           </button>
         </form>
@@ -689,7 +689,7 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
                             vi: 'Vòng Cung Meridian Còn Lại · Đồng Hồ Thực',
                             hi: 'शेष मध्याह्न चाप · लाइव काउंटडाउन',
                             es: 'Arco Meridiano Restante · Reloj en Vivo',
-                            en: 'Remaining Meridian Arc · Live Countdown',
+                            en: 'Time Ahead · Live Clock',
                           })}
                     </span>
                     <span className="font-mono-tabular text-xs text-[#C7B6A8]">
@@ -1105,7 +1105,7 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
           vi: 'Lưu ý biểu tượng & giải trí: Đài Quan Sát Meridian chỉ mang tính chiêm nghiệm văn hóa dân gian và giải trí, không phải dự báo y khoa, bảo hiểm hay tuổi thọ thực tế.',
           hi: 'प्रतीकात्मक व मनोरंजन सूचना: मध्याह्न वेधशाला केवल आत्म-चिंतन, लोक-प्रतीक और मनोरंजन के लिए है—यह कोई चिकित्सीय, सांख्यिकीय या वास्तविक आयु भविष्यवाणी नहीं है।',
           es: 'Nota simbólica y de entretenimiento: el Observatorio Meridiano es una reflexión poética de folclore simbólico y entretenimiento; no ofrece predicciones médicas, actuariales ni de longevidad real.',
-          en: 'Symbolic folklore & entertainment note: Meridian Observatory is a contemplative reflection inspired by classical celestial folklore for entertainment only—never medical, actuarial, or predictive advice.',
+          en: 'For reflection and fun only—Body Clock is inspired by classic folklore, not medical or predictive advice.',
         })}
       </p>
           </div>
@@ -1117,7 +1117,7 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/78 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          aria-label="Meridian Observatory Share Card"
+          aria-label="Body Clock Share Card"
           onClick={() => setMeridianCardUrl(null)}
         >
           <div
@@ -1134,7 +1134,7 @@ export const MeridianPortal: React.FC<MeridianPortalProps> = ({
                   vi: 'Thẻ Meridian (9:16)',
                   hi: 'मध्याह्न कार्ड (9:16)',
                   es: 'Tarjeta Meridiano (9:16)',
-                  en: 'Meridian Card (9:16)',
+                  en: 'Body Clock Card (9:16)',
                 })}
               </span>
               <button

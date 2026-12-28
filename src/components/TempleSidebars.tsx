@@ -373,7 +373,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
                   vi: 'Cộng hưởng hôm nay',
                   hi: 'आज की ऊर्जा',
                   es: 'Resonancia de hoy',
-                  en: 'Daily resonance',
+                  en: 'Today',
                 })}
               </span>
             </span>

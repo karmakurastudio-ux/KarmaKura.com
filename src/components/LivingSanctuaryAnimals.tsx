@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Footprints, Heart, Moon, Sparkles } from 'lucide-react';
+import { Cookie, Droplets, Footprints, Heart, Moon, Sparkles } from 'lucide-react';
 import { Language } from '../types';
 import { jungleAudioEngine } from '../lib/jungleAudioEngine';
+import {
+  CompanionBondState,
+  getCompanionMood,
+  getCompanionMoodLabel,
+  pulseHaptic,
+  readCompanionBond,
+  recordCompanionCare,
+  subscribeCompanionBond,
+} from '../lib/companionBond';
 import {
   AnimalRigPose,
   ArticulatedAnimalRig,
@@ -538,8 +547,21 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
   });
   const [animalFacing, setAnimalFacing] = useState<1 | -1>(1);
   const [hearts, setHearts] = useState<number[]>([]);
+  const [sparkles, setSparkles] = useState<{ id: number; tone: 'gold' | 'aqua' }[]>([]);
+  const [treatFx, setTreatFx] = useState<number | null>(null);
+  const [waterFx, setWaterFx] = useState<number | null>(null);
+  const [careMenuPinned, setCareMenuPinned] = useState(false);
+  const [birdSparkle, setBirdSparkle] = useState<number | null>(null);
+  const [bondState, setBondState] = useState<CompanionBondState>(() => readCompanionBond());
   const [liftedAboveDock, setLiftedAboveDock] = useState(false);
   const [actionAlign, setActionAlign] = useState<'left' | 'center' | 'right'>('left');
+
+  useEffect(() => {
+    return subscribeCompanionBond(setBondState);
+  }, []);
+
+  const companionMood = getCompanionMood(bondState);
+  const companionMoodLabel = getCompanionMoodLabel(companionMood);
 
   const pickSafeGroundTarget = useCallback(
     (currentX: number, companionWidth: number, isCat: boolean): number => {
@@ -770,19 +792,75 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
     };
   }, [spec, isReduced, pickSafeGroundTarget]);
 
+  const triggerSparkleBurst = (tone: 'gold' | 'aqua' = 'gold') => {
+    const id = Date.now() + Math.floor(Math.random() * 100);
+    setSparkles((prev) => [...prev.slice(-3), { id, tone }]);
+    window.setTimeout(() => {
+      setSparkles((prev) => prev.filter((item) => item.id !== id));
+    }, 1080);
+  };
+
   const handlePetAnimal = () => {
     if (!spec) return;
     jungleAudioEngine.playSfx(spec.sfx);
+    pulseHaptic(12);
+    recordCompanionCare('pet');
     const s = animalSimRef.current;
     s.happyPulse = 1;
     s.vx = 0;
     s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
     s.modeTimerSec = 4.5;
+    setCareMenuPinned(true);
+    window.setTimeout(() => setCareMenuPinned(false), 4500);
     const id = Date.now();
     setHearts((prev) => [...prev.slice(-2), id]);
+    triggerSparkleBurst('gold');
     window.setTimeout(() => {
       setHearts((prev) => prev.filter((item) => item !== id));
     }, 1300);
+  };
+
+  const handleTossTreat = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!spec) return;
+    jungleAudioEngine.playSfx('leaf_rustle');
+    pulseHaptic([10, 40, 14]);
+    recordCompanionCare('treat');
+    const s = animalSimRef.current;
+    s.vx = 0;
+    s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
+    s.modeTimerSec = 4.8;
+    const id = Date.now();
+    setTreatFx(id);
+    window.setTimeout(() => {
+      jungleAudioEngine.playSfx(spec.sfx);
+      s.happyPulse = 1;
+      triggerSparkleBurst('gold');
+      setHearts((prev) => [...prev.slice(-2), id]);
+      window.setTimeout(() => {
+        setHearts((prev) => prev.filter((item) => item !== id));
+      }, 1150);
+    }, 520);
+    window.setTimeout(() => setTreatFx(null), 820);
+  };
+
+  const handleGiveWater = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!spec) return;
+    jungleAudioEngine.playSfx(spec.sfx);
+    pulseHaptic([8, 30, 10]);
+    recordCompanionCare('water');
+    const s = animalSimRef.current;
+    s.vx = 0;
+    s.mode = 'sniff';
+    s.modeTimerSec = 3.2;
+    const id = Date.now();
+    setWaterFx(id);
+    triggerSparkleBurst('aqua');
+    window.setTimeout(() => {
+      s.happyPulse = 0.85;
+      setWaterFx(null);
+    }, 760);
   };
 
   const handleCommandRoam = (e: React.MouseEvent) => {
@@ -1113,6 +1191,11 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
   const handleTapBird = () => {
     jungleAudioEngine.playSfx('bird_chirp');
+    pulseHaptic(10);
+    recordCompanionCare('bird');
+    const id = Date.now();
+    setBirdSparkle(id);
+    window.setTimeout(() => setBirdSparkle((prev) => (prev === id ? null : prev)), 950);
     launchBirdFlight(null);
   };
 
@@ -1126,11 +1209,15 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
             style={{ willChange: 'transform', transform: 'translate3d(20px, 0, 0)' }}
             className={`fixed left-0 z-[36] pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
               liftedAboveDock ? 'bottom-[74px]' : 'bottom-1.5'
-            } opacity-90 hover:opacity-100 scale-[0.82] sm:scale-[0.88] origin-bottom-left`}
+            } opacity-92 hover:opacity-100 scale-[0.84] sm:scale-[0.9] origin-bottom-left`}
           >
-            {/* Compact localized hover/focus action strip (edge-clamped so it never clips off-screen) */}
+            {/* Compact frosted Care Pill (Pet · Treat · Water + Bond/Mood meter + Pose controls) */}
             <div
-              className={`pointer-events-auto absolute -top-9 opacity-0 translate-y-1 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0 transition-all duration-200 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-[#14070B]/92 ring-1 ring-inset ring-white/12 shadow-[0_12px_28px_rgba(0,0,0,0.85)] backdrop-blur-xl whitespace-nowrap ${
+              className={`pointer-events-auto absolute -top-[62px] ${
+                careMenuPinned
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-1.5 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0'
+              } transition-all duration-200 flex flex-col gap-1 px-2 py-1.5 rounded-2xl bg-[#14070B]/88 ring-1 ring-inset ring-white/14 shadow-[0_14px_30px_rgba(0,0,0,0.82)] backdrop-blur-xl whitespace-nowrap ${
                 actionAlign === 'left'
                   ? 'left-0'
                   : actionAlign === 'right'
@@ -1138,76 +1225,141 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
                     : 'left-1/2 -translate-x-1/2'
               }`}
             >
-              <button
-                type="button"
-                onClick={handleCommandRoam}
-                title={uiCopy.roam}
-                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                  animalPose.mode === 'roam'
-                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
-                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
-                }`}
-              >
-                <Footprints className="w-3 h-3" />
-                <span>{uiCopy.roam}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleCommandSit}
-                title={uiCopy.sit}
-                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                  animalPose.mode === 'sit' || animalPose.mode === 'crouch'
-                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
-                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
-                }`}
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>{uiCopy.sit}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleCommandSleep}
-                title={uiCopy.sleep}
-                className={`visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                  animalPose.mode === 'sleep'
-                    ? 'bg-[#D4AF6A]/25 text-[#6F4B10] dark:text-[#F5DFA9]'
-                    : 'text-[#3A3127] dark:text-[#DDD4C4] hover:text-[#7A5414] dark:hover:text-[#F5DFA9]'
-                }`}
-              >
-                <Moon className="w-3 h-3" />
-                <span>{uiCopy.sleep}</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePetAnimal();
-                }}
-                title={uiCopy.pet}
-                className="visual-cue-hover flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#8B5E1A] dark:text-[#F0CF85] hover:bg-[#D4AF6A]/20 cursor-pointer"
-              >
-                <Heart className="w-3 h-3" />
-                <span>{uiCopy.pet}</span>
-              </button>
+              {/* Primary Care Row: Pet · Treat · Water + Tiny Bond Meter */}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePetAnimal();
+                  }}
+                  title={uiCopy.pet}
+                  className="liquid-press flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#F3DFB6] hover:bg-[#D4AF6A]/20 cursor-pointer"
+                >
+                  <Heart className="w-3 h-3 fill-[#D4AF6A]/40" />
+                  <span>{uiCopy.pet}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTossTreat}
+                  title="Toss Treat"
+                  className="liquid-press flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#F5C584] hover:bg-[#E89B45]/20 cursor-pointer"
+                >
+                  <Cookie className="w-3 h-3" />
+                  <span>Treat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGiveWater}
+                  title="Give Water"
+                  className="liquid-press flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-[#9ED8F5] hover:bg-[#58AEE0]/20 cursor-pointer"
+                >
+                  <Droplets className="w-3 h-3" />
+                  <span>Water</span>
+                </button>
+              </div>
+
+              {/* Quiet Bond / Mood bar + Pose icons */}
+              <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-white/10">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[9px] font-semibold text-white/75 tracking-wide">
+                    {companionMoodLabel}
+                  </span>
+                  <div className="w-12 h-1 rounded-full bg-white/12 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#D4AF6A] to-[#F3DFB6] transition-all duration-300"
+                      style={{ width: `${bondState.bond}%` }}
+                    />
+                  </div>
+                  <span className="text-[9px] font-mono-tabular text-[#F3DFB6]/80">
+                    {bondState.bond}%
+                  </span>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={handleCommandRoam}
+                    title={uiCopy.roam}
+                    aria-label={uiCopy.roam}
+                    className={`p-0.5 rounded text-[10px] transition-colors cursor-pointer ${
+                      animalPose.mode === 'roam'
+                        ? 'text-[#F5DFA9] bg-[#D4AF6A]/20'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    <Footprints className="w-2.5 h-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCommandSit}
+                    title={uiCopy.sit}
+                    aria-label={uiCopy.sit}
+                    className={`p-0.5 rounded text-[10px] transition-colors cursor-pointer ${
+                      animalPose.mode === 'sit' || animalPose.mode === 'crouch'
+                        ? 'text-[#F5DFA9] bg-[#D4AF6A]/20'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    <Sparkles className="w-2.5 h-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCommandSleep}
+                    title={uiCopy.sleep}
+                    aria-label={uiCopy.sleep}
+                    className={`p-0.5 rounded text-[10px] transition-colors cursor-pointer ${
+                      animalPose.mode === 'sleep'
+                        ? 'text-[#F5DFA9] bg-[#D4AF6A]/20'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    <Moon className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={handlePetAnimal}
-              aria-label={`${localizedAnimalName} — ${uiCopy.tapToPet}`}
-              title={localizedAnimalName}
+              aria-label={`${localizedAnimalName} — ${companionMoodLabel} (${bondState.bond}%) · ${uiCopy.tapToPet}`}
+              title={`${localizedAnimalName} · ${companionMoodLabel} (${bondState.bond}%)`}
               style={{ width: spec.widthPx, height: spec.heightPx }}
-              className="pointer-events-auto relative block focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-xl cursor-pointer"
+              className={`pointer-events-auto relative block focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-xl cursor-pointer ${
+                animalPose.happyPulse > 0.25 && !isReduced ? 'retriever-hop' : ''
+              }`}
             >
               <div
                 style={{
                   transform: `scaleX(${animalFacing})`,
                   transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-                className="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
+                className="w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.28)]"
               >
                 <ArticulatedAnimalRig species={spec.id} pose={animalPose} />
               </div>
+
+              {/* Animated treat toss arc */}
+              {treatFx !== null && !isReduced && (
+                <span
+                  key={treatFx}
+                  aria-hidden="true"
+                  className="companion-treat-arc absolute top-3 left-1/2 pointer-events-none text-[#F5C584]"
+                >
+                  <Cookie className="w-4 h-4 fill-[#D49A4E]/60 drop-shadow-[0_0_6px_rgba(245,197,132,0.8)]" />
+                </span>
+              )}
+
+              {/* Animated water sip droplet */}
+              {waterFx !== null && !isReduced && (
+                <span
+                  key={waterFx}
+                  aria-hidden="true"
+                  className="companion-water-drop absolute top-2 left-1/2 pointer-events-none text-[#7CD2FA]"
+                >
+                  <Droplets className="w-4 h-4 fill-[#7CD2FA]/50 drop-shadow-[0_0_8px_rgba(124,210,250,0.8)]" />
+                </span>
+              )}
 
               {/* Drifting golden Z motes while curled up sleeping */}
               {animalPose.mode === 'sleep' && !isReduced && (
@@ -1225,14 +1377,27 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
                 </span>
               )}
 
-              {/* Floating golden hearts when petted */}
+              {/* Floating hearts when petted */}
               {hearts.map((id) => (
                 <span
                   key={id}
                   aria-hidden="true"
-                  className="absolute -top-4 left-1/2 -translate-x-1/2 text-[#D4AF6A] animate-bounce pointer-events-none"
+                  className="companion-float-sparkle absolute -top-3 left-1/2 -translate-x-1/2 text-[#F3DFB6] pointer-events-none"
                 >
                   <Heart className="w-3.5 h-3.5 fill-[#D4AF6A]" />
+                </span>
+              ))}
+
+              {/* Floating sparkles on care reactions */}
+              {sparkles.map((sp) => (
+                <span
+                  key={sp.id}
+                  aria-hidden="true"
+                  className={`companion-float-sparkle absolute -top-2 left-[64%] pointer-events-none ${
+                    sp.tone === 'aqua' ? 'text-[#8CE0FF]' : 'text-[#FFF0B8]'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
                 </span>
               ))}
             </button>
@@ -1240,7 +1405,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
         </CompanionRigGuard>
       )}
 
-      {/* 2. ARTICULATED SONGBIRD (FLAPPING CLIMB · BANKING · GLIDE · LANDING HOP · PERCH) */}
+      {/* 2. ARTICULATED SONGBIRD (RESPONSIVE PERCH + FLIGHT TAP) */}
       {birdKind !== 'none' && birdReady && (
         <CompanionRigGuard resetKey={birdKind}>
           <div
@@ -1259,14 +1424,21 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
               className="relative w-[44px] h-[35px] sm:w-[52px] sm:h-[42px] drop-shadow-[0_3px_6px_rgba(0,0,0,0.28)]"
             >
               <ArticulatedBirdRig species={birdKind} pose={birdPose} />
-              {birdPose.phase === 'perched' && (
-                <button
-                  type="button"
-                  onClick={handleTapBird}
-                  aria-label={uiCopy.birdAria}
-                  title={uiCopy.birdTitle}
-                  className="pointer-events-auto absolute inset-0 rounded-full cursor-pointer"
-                />
+              <button
+                type="button"
+                onClick={handleTapBird}
+                aria-label={uiCopy.birdAria}
+                title={uiCopy.birdTitle}
+                className="pointer-events-auto absolute inset-0 rounded-full cursor-pointer"
+              />
+              {birdSparkle !== null && !isReduced && (
+                <span
+                  key={birdSparkle}
+                  aria-hidden="true"
+                  className="companion-float-sparkle absolute -top-1 left-1/2 -translate-x-1/2 text-[#F3DFB6] pointer-events-none"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
               )}
             </div>
           </div>

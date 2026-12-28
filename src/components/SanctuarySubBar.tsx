@@ -352,7 +352,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       vi: 'Gợi ý nhanh',
       hi: 'त्वरित संकेत',
       es: 'Oráculo rápido',
-      en: 'Quick Oracle',
+      en: 'Quick Pick',
     }),
     messages: t(lang, {
       th: 'ข้อความ',
@@ -1005,7 +1005,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
               className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-1 ring-inset ring-white/[0.08] text-xs font-semibold text-[#F5ECE6] transition-colors"
             >
               <Mic className={`w-3.5 h-3.5 text-[#D4AF6A] ${speechActive ? 'animate-pulse' : ''}`} />
-              <span>Voice Dream (STT)</span>
+              <span>Voice input</span>
             </button>
           </div>
         );

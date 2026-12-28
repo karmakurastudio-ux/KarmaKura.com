@@ -270,11 +270,11 @@ export function renderArchetypeShareCard(result: ArchetypeResult): string {
   // 6. Footer Signature
   ctx.fillStyle = '#9D978C';
   ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('64 Archetypes · 6 Cosmic Axes · Client-Side Oracle', width / 2, height - 134);
+  ctx.fillText('Soul & Personality Quiz · Your Vibe Mirror', width / 2, height - 134);
 
   ctx.fillStyle = '#D4AF6A';
   ctx.font = '600 22px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('karmakura.app', width / 2, height - 92);
+  ctx.fillText('karmakura.com', width / 2, height - 92);
 
   return canvas.toDataURL('image/png');
 }

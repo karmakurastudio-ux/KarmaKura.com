@@ -1114,6 +1114,253 @@ export function playSanctuaryTone(
 }
 
 /**
+ * Strict TTS Allowlist/Sanitizer:
+ * Strips UI labels, stage directions, headers, card metadata, buttons, and
+ * instructional prompts so read-aloud only speaks natural scripture or reflection.
+ */
+const TTS_UI_NOISE_PATTERNS: RegExp[] = [
+  /\[[^\]]*\]/g,
+  /\(\s*(?:pause|breathe|whisper|slowly|aloud|repeat|inhale|exhale|optional|tip|note|stage direction)[^)]*\)/gi,
+  /\b(?:Study House Voice|Torah\s*&\s*Mussar Reflection|Scripture,\s*Context\s*&\s*Practice|Historical\s*&\s*Scriptural Context|One Simple Daily Practice|Boundary Note|Keep This Message|Mark Today['’]s Practice Complete|Complete Practice|Practice Completed Today|Bookmarks?|Bookmarked|Bookmark Verse|Save to Journal|Saved to Journal|Create 9:16 Illuminated Share Card|9:16 Card|Copy Citation|Show Hebrew|Hide Hebrew|Read Psalm 23 Slowly Aloud|Read Slowly Aloud|Recite Along|Line-by-Line Echo|Hebrew Only|English Only|No Hebrew voice installed)\b[:·\-—\s]*/gi,
+  /[•●○▶⏸⏹■◆◇✦✨]/g,
+  /\s*[·|]\s*/g,
+];
+
+export function sanitizeTtsText(raw: string): string {
+  if (!raw) return '';
+  let out = raw;
+  for (const pattern of TTS_UI_NOISE_PATTERNS) {
+    out = out.replace(pattern, ' ');
+  }
+  // Remove leading UI numbering like "01." / "02."
+  out = out.replace(/^\s*\d{1,2}[.)]\s+/g, '');
+  // Normalize Hebrew sof pasuq (׃) so TTS pauses cleanly instead of reading punctuation
+  out = out.replace(/׃/g, '. ');
+  out = out.replace(/\s+([,.;:!?])/g, '$1');
+  out = out.replace(/\.{2,}/g, '.');
+  out = out.replace(/\s+/g, ' ').trim();
+  // Trim dangling leading separators left after stripping a header
+  out = out.replace(/^[:\-—.,;\s]+/, '').trim();
+  return out;
+}
+
+export interface SpeakableSegment {
+  text: string;
+  /** Explicit BCP-47 tag (e.g. 'he-IL', 'en-US') */
+  lang: string;
+  /** Optional explicit rate override (e.g. 0.78 for slow Hebrew recitation) */
+  rate?: number;
+  /** Pause duration after this segment before the next begins */
+  pauseAfterMs?: number;
+  persona?: VoicePersona;
+}
+
+const voiceAvailabilityCache = new Map<string, boolean>();
+
+function findMatchingSystemVoice(
+  voices: SpeechSynthesisVoice[],
+  langTag: string
+): SpeechSynthesisVoice | undefined {
+  const norm = langTag.toLowerCase();
+  const base = norm.split('-')[0];
+  return (
+    voices.find((v) => v.lang.toLowerCase() === norm) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(`${base}-`)) ||
+    voices.find((v) => v.lang.toLowerCase() === base)
+  );
+}
+
+export function hasInstalledVoiceForLangSync(langCode: string): boolean | null {
+  const base = String(langCode || 'en').toLowerCase().split('-')[0];
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) {
+    return voiceAvailabilityCache.has(base) ? voiceAvailabilityCache.get(base)! : null;
+  }
+  const ok = Boolean(findMatchingSystemVoice(voices, langCode));
+  voiceAvailabilityCache.set(base, ok);
+  return ok;
+}
+
+export async function hasInstalledVoiceForLang(langCode: string): Promise<boolean> {
+  const base = String(langCode || 'en').toLowerCase().split('-')[0];
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  const voices = await getSystemVoicesReady();
+  const ok = Boolean(findMatchingSystemVoice(voices, langCode));
+  voiceAvailabilityCache.set(base, ok);
+  return ok;
+}
+
+let activeSegmentPauseTimer: number | null = null;
+
+function clearSegmentPauseTimer(): void {
+  if (activeSegmentPauseTimer !== null) {
+    window.clearTimeout(activeSegmentPauseTimer);
+    activeSegmentPauseTimer = null;
+  }
+}
+
+export interface SpeakSegmentsOptions {
+  persona?: VoicePersona;
+  onSegmentStart?: (index: number, segment: SpeakableSegment) => void;
+  onMissingVoice?: (langCode: string) => void;
+  onEnd?: () => void;
+}
+
+/**
+ * Plays explicit language-tagged segments sequentially in a single pass.
+ * Non-English segments (such as Hebrew `he-IL`) are skipped cleanly when no
+ * native voice is installed so broken English phonetics are never spoken.
+ */
+export function speakSegments(
+  segments: SpeakableSegment[],
+  options: SpeakSegmentsOptions = {}
+): { stop: () => void } {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || segments.length === 0) {
+    options.onEnd?.();
+    return { stop: () => {} };
+  }
+
+  const persona = options.persona || activePersona;
+  if (persona === 'off') {
+    options.onEnd?.();
+    return { stop: () => {} };
+  }
+
+  stopSpeaking();
+  const sessionId = ++speakSessionId;
+  let cancelled = false;
+
+  const stop = () => {
+    cancelled = true;
+    clearSegmentPauseTimer();
+    if (sessionId === speakSessionId) {
+      stopSpeaking();
+    }
+  };
+
+  void getSystemVoicesReady().then((voices) => {
+    if (cancelled || sessionId !== speakSessionId) return;
+
+    const runIndex = (idx: number) => {
+      if (cancelled || sessionId !== speakSessionId) return;
+      if (idx >= segments.length) {
+        jungleAudioEngine.setVoiceDucking(false);
+        emitSyncState({
+          active: false,
+          text: '',
+          charIndex: 0,
+          progress: 0,
+          persona,
+          engine: 'system',
+          activeLang: currentSyncState.activeLang,
+        });
+        options.onEnd?.();
+        return;
+      }
+
+      const seg = segments[idx];
+      const segLangTag = seg.lang || 'en-US';
+      const segLangCode = segLangTag.toLowerCase().split('-')[0];
+      const cleanSegText = sanitizeTtsText(seg.text);
+
+      if (!cleanSegText) {
+        runIndex(idx + 1);
+        return;
+      }
+
+      const segPersona = seg.persona || persona;
+      const targetBcp47 =
+        segLangTag.includes('-') ? segLangTag : getSpeechLocaleForLang(segLangCode);
+      const bestVoice = pickBestSystemVoice(voices, segLangCode, targetBcp47, segPersona);
+
+      // Strict language routing: never feed Hebrew or other non-English scripts to an English voice.
+      if (!bestVoice && segLangCode !== 'en') {
+        voiceAvailabilityCache.set(segLangCode, false);
+        options.onMissingVoice?.(segLangCode);
+        runIndex(idx + 1);
+        return;
+      }
+
+      if (bestVoice) {
+        voiceAvailabilityCache.set(segLangCode, true);
+      }
+
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(cleanSegText);
+        utterance.lang = targetBcp47;
+        if (bestVoice) utterance.voice = bestVoice;
+
+        const baseRate =
+          typeof seg.rate === 'number'
+            ? seg.rate
+            : segLangCode === 'he'
+              ? 0.8
+              : 0.92;
+        const speedMul = VOICE_SPEED_MULTIPLIER[activeSpeed] ?? 1.0;
+        utterance.rate = Math.min(1.4, Math.max(0.6, baseRate * speedMul));
+        utterance.pitch =
+          segPersona === 'wizard'
+            ? 0.78
+            : segPersona === 'ghost'
+              ? 0.72
+              : segPersona === 'man'
+                ? 0.85
+                : 0.98;
+        utterance.volume = 1.0;
+
+        utterance.onstart = () => {
+          if (cancelled || sessionId !== speakSessionId) return;
+          jungleAudioEngine.setVoiceDucking(true);
+          emitSyncState({
+            active: true,
+            text: cleanSegText,
+            charIndex: 0,
+            progress: idx / Math.max(1, segments.length),
+            persona: segPersona,
+            engine: 'system',
+            activeLang: segLangCode,
+            provider: 'browser-speechSynthesis',
+            tier: 'system',
+            model: 'speechSynthesis',
+            voice: bestVoice?.name || `default(${targetBcp47})`,
+          });
+          options.onSegmentStart?.(idx, seg);
+        };
+
+        let advanced = false;
+        const next = () => {
+          if (advanced) return;
+          advanced = true;
+          if (cancelled || sessionId !== speakSessionId) return;
+          const gap = Math.max(0, seg.pauseAfterMs ?? 0);
+          if (gap > 0 && idx < segments.length - 1) {
+            clearSegmentPauseTimer();
+            activeSegmentPauseTimer = window.setTimeout(() => {
+              activeSegmentPauseTimer = null;
+              runIndex(idx + 1);
+            }, gap);
+          } else {
+            runIndex(idx + 1);
+          }
+        };
+
+        utterance.onend = next;
+        utterance.onerror = next;
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        runIndex(idx + 1);
+      }
+    };
+
+    runIndex(0);
+  });
+
+  return { stop };
+}
+
+/**
  * Speaks text aloud in 100% native pronunciation for the active language using
  * server-side Gemini 3.8 Flash Lite TTS routed through the parallel Dry/Wet
  * Mystic Chamber Web Audio graph (zero browser WASM freeze, zero Thai gibberish).
@@ -1146,7 +1393,8 @@ export function speakText(
   }
   const shouldPlayBowlChime = persona === 'wizard' || persona === 'ghost' || Boolean(opts.playBowlChime);
   const steadySlow = Boolean(opts.steadySlow);
-  const rawText = resolveEnhancedSpeechText(text.replace(/\s+/g, ' ').trim());
+  const sanitized = sanitizeTtsText(text);
+  const rawText = resolveEnhancedSpeechText(sanitized);
   const langCode = String(lang || 'en').toLowerCase().slice(0, 2);
   const resolvedUserName = (opts.userName ?? readOnboardingState().name ?? '').trim();
   const supportedLang: Language = (
@@ -1274,6 +1522,7 @@ export function stopSpeaking(): void {
   speakSessionId += 1;
   clearPendingChimeTimer();
   clearFallbackTimer();
+  clearSegmentPauseTimer();
   try {
     stopNeuralAudio();
   } catch {

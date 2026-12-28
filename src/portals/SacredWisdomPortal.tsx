@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Bookmark,
   BookmarkCheck,
   BookOpen,
@@ -8,9 +9,12 @@ import {
   Download,
   Flame,
   Languages,
+  Play,
+  RotateCcw,
   ScrollText,
   Share2,
   Sparkles,
+  Square,
   Sun,
   X,
 } from 'lucide-react';
@@ -35,6 +39,13 @@ import { TraditionGuideSilhouette } from '../components/TraditionGuideSilhouette
 import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
+import {
+  hasInstalledVoiceForLang,
+  sanitizeTtsText,
+  SpeakableSegment,
+  speakSegments,
+  stopSpeaking,
+} from '../lib/soundAndVoice';
 import type { JourneyWisdomData } from '../lib/journeyEngine';
 import sacredTempleHallImg from '../assets/images/sacred-wisdom-temple-hall.jpg';
 
@@ -206,6 +217,12 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
   const [focus, setFocus] = useState<SacredFocusId>('peace');
   const [ritualPhase, setRitualPhase] = useState<'ready' | 'illuminating' | 'revealed'>('ready');
   const [showOriginalScript, setShowOriginalScript] = useState(true);
+  const [showTransliteration, setShowTransliteration] = useState(true);
+  const [reciteMode, setReciteMode] = useState<'he' | 'en' | 'echo'>('echo');
+  const [isReciting, setIsReciting] = useState(false);
+  const [activeReciteLine, setActiveReciteLine] = useState<number | null>(null);
+  const [hasHebrewVoice, setHasHebrewVoice] = useState<boolean | null>(null);
+  const [missingHebrewBadge, setMissingHebrewBadge] = useState(false);
   const [practiceCompleted, setPracticeCompleted] = useState(false);
   const [savedToJournal, setSavedToJournal] = useState(false);
   const [copiedQuote, setCopiedQuote] = useState(false);
@@ -250,6 +267,248 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
 
   const isBookmarked = bookmarks.includes(activeVerse.id);
   const claimedDailyToday = streak.lastDate === todayStr;
+  const isHebrewVerse =
+    activeVerse.originalScriptDir === 'rtl' &&
+    /hebrew/i.test(activeVerse.originalScriptLabel);
+
+  const stopRecitation = () => {
+    stopSpeaking();
+    setIsReciting(false);
+    setActiveReciteLine(null);
+  };
+
+  // Check if a native Hebrew voice is installed (never speak Hebrew through English phonetics)
+  useEffect(() => {
+    let alive = true;
+    const check = () => {
+      void hasInstalledVoiceForLang('he-IL').then((ok) => {
+        if (!alive) return;
+        setHasHebrewVoice(ok);
+        if (ok) setMissingHebrewBadge(false);
+      });
+    };
+    check();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', check);
+    }
+    return () => {
+      alive = false;
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', check);
+      }
+    };
+  }, [activeVerse.id]);
+
+  // Stop speech immediately on verse/tradition/focus switch or unmount
+  useEffect(() => {
+    stopRecitation();
+    setMissingHebrewBadge(false);
+    return () => {
+      stopSpeaking();
+    };
+  }, [activeVerse.id, activeTradition, focus]);
+
+  const buildRecitationSegments = (): { segments: SpeakableSegment[]; lineIndexMap: (number | null)[] } => {
+    const mode = isHebrewVerse ? reciteMode : 'en';
+    const pairedLines =
+      activeVerse.recitationLines && activeVerse.recitationLines.length > 0
+        ? activeVerse.recitationLines
+        : [
+            {
+              original: activeVerse.originalScript,
+              transliteration: activeVerse.transliteration,
+              en: activeVerse.quote.en,
+            },
+          ];
+
+    const segments: SpeakableSegment[] = [];
+    const lineIndexMap: (number | null)[] = [];
+
+    if (mode === 'he') {
+      if (hasHebrewVoice === false) {
+        setMissingHebrewBadge(true);
+        return { segments: [], lineIndexMap: [] };
+      }
+      pairedLines.forEach((line, idx) => {
+        segments.push({
+          text: line.original,
+          lang: 'he-IL',
+          rate: 0.8,
+          pauseAfterMs: idx < pairedLines.length - 1 ? 450 : 0,
+        });
+        lineIndexMap.push(idx);
+      });
+      return { segments, lineIndexMap };
+    }
+
+    if (mode === 'en') {
+      const enText = sanitizeTtsText(activeVerse.quote.en);
+      if (enText) {
+        segments.push({ text: enText, lang: 'en-US', rate: 0.94 });
+        lineIndexMap.push(null);
+      }
+      return { segments, lineIndexMap };
+    }
+
+    // Line-by-Line Echo: Hebrew line (slow 0.8x) -> pause -> English line (single pass)
+    pairedLines.forEach((line, idx) => {
+      if (hasHebrewVoice !== false) {
+        segments.push({
+          text: line.original,
+          lang: 'he-IL',
+          rate: 0.8,
+          pauseAfterMs: 900,
+        });
+        lineIndexMap.push(idx);
+      } else {
+        setMissingHebrewBadge(true);
+      }
+      const enLine = sanitizeTtsText(line.en);
+      if (enLine) {
+        segments.push({
+          text: enLine,
+          lang: 'en-US',
+          rate: 0.94,
+          pauseAfterMs: idx < pairedLines.length - 1 ? 650 : 0,
+        });
+        lineIndexMap.push(idx);
+      }
+    });
+
+    return { segments, lineIndexMap };
+  };
+
+  const handleStartRecite = () => {
+    const { segments, lineIndexMap } = buildRecitationSegments();
+    if (segments.length === 0) {
+      setIsReciting(false);
+      setActiveReciteLine(null);
+      return;
+    }
+    setMissingHebrewBadge(false);
+    setIsReciting(true);
+    setActiveReciteLine(lineIndexMap[0] ?? null);
+    speakSegments(segments, {
+      onSegmentStart: (segIdx) => {
+        setActiveReciteLine(lineIndexMap[segIdx] ?? null);
+      },
+      onMissingVoice: (missingLang) => {
+        if (missingLang === 'he') setMissingHebrewBadge(true);
+      },
+      onEnd: () => {
+        setIsReciting(false);
+        setActiveReciteLine(null);
+      },
+    });
+  };
+
+  const renderReciteAlongBar = (darkSurface: boolean) => {
+    const heUnavailable = isHebrewVerse && hasHebrewVoice === false;
+    const modeBtn = (id: 'he' | 'en' | 'echo', label: string) => {
+      const active = reciteMode === id;
+      const disabledMode = id === 'he' && heUnavailable;
+      return (
+        <button
+          key={id}
+          type="button"
+          disabled={disabledMode}
+          onClick={() => {
+            stopRecitation();
+            setReciteMode(id);
+          }}
+          style={active && !disabledMode ? { backgroundColor: trad.colors.primary } : undefined}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap min-h-[28px] disabled:opacity-40 disabled:cursor-not-allowed ${
+            active && !disabledMode
+              ? 'text-white'
+              : darkSurface
+                ? 'text-stone-300 hover:bg-white/10'
+                : 'text-stone-700 dark:text-stone-300 hover:bg-stone-200/70 dark:hover:bg-stone-800'
+          }`}
+        >
+          {label}
+        </button>
+      );
+    };
+
+    return (
+      <div
+        className={`w-full rounded-2xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+          darkSurface
+            ? 'border-white/12 bg-white/[0.04]'
+            : 'border-stone-200/90 dark:border-stone-800 bg-stone-100/70 dark:bg-[#1C1A17]'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`text-[11px] font-semibold px-1.5 ${
+              darkSurface ? 'text-amber-200/90' : 'text-stone-600 dark:text-amber-200/90'
+            }`}
+          >
+            {tx('Recite Along', 'ฝึกท่องตาม', 'קריאה מודרכת')}
+          </span>
+          {isHebrewVerse && (
+            <div
+              className={`inline-flex items-center gap-0.5 rounded-full p-0.5 border ${
+                darkSurface ? 'border-white/12 bg-black/25' : 'border-stone-200 dark:border-stone-700 bg-white/70 dark:bg-stone-900/50'
+              }`}
+            >
+              {modeBtn('he', tx('Hebrew Only', 'ฮีบรูเท่านั้น', 'עברית בלבד'))}
+              {modeBtn('en', tx('English Only', 'อังกฤษเท่านั้น', 'אנגלית בלבד'))}
+              {modeBtn('echo', tx('Line-by-Line Echo', 'ทีละวรรค', 'שורה אחר שורה'))}
+            </div>
+          )}
+          {(heUnavailable || missingHebrewBadge) && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border border-amber-400/40 bg-amber-500/15 text-amber-800 dark:text-amber-200 whitespace-nowrap"
+              title="Install a Hebrew system voice to hear Hebrew audio recitation."
+            >
+              <AlertCircle className="w-3 h-3 shrink-0" />
+              <span>{tx('No Hebrew voice installed', 'ไม่มีเสียงภาษาฮีบรูในเครื่อง', 'לא הותקן קול עברי במכשיר')}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {isReciting ? (
+            <button
+              type="button"
+              onClick={stopRecitation}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-amber-400/60 bg-amber-500/20 text-amber-900 dark:text-amber-100 hover:bg-amber-500/30 min-h-[30px]"
+            >
+              <Square className="w-3 h-3 fill-current shrink-0" />
+              <span>{tx('Stop', 'หยุด', 'עצור')}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStartRecite}
+              disabled={reciteMode === 'he' && heUnavailable}
+              style={{ backgroundColor: trad.colors.primary }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-white hover:opacity-95 disabled:opacity-40 min-h-[30px]"
+            >
+              <Play className="w-3 h-3 fill-current shrink-0" />
+              <span>{tx('Play', 'เล่น', 'נגן')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleStartRecite}
+            disabled={reciteMode === 'he' && heUnavailable}
+            aria-label={tx('Replay', 'ฟังซ้ำ', 'קרא שוב')}
+            title={tx('Replay / Reread', 'อ่านซ้ำอีกครั้ง', 'קרא שוב')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border disabled:opacity-40 min-h-[30px] transition-colors ${
+              darkSurface
+                ? 'border-white/15 text-stone-200 hover:bg-white/10'
+                : 'border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-white dark:hover:bg-stone-800'
+            }`}
+          >
+            <RotateCcw className="w-3 h-3 shrink-0" />
+            <span>{tx('Replay', 'อ่านซ้ำ', 'שוב')}</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   useEffect(() => {
     try {
@@ -744,9 +1003,35 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
               accentHex={trad.colors.primary || '#D4AF6A'}
               lang={lang}
               playBowlChime
+              eyebrow={pickSacredText(trad.title, lang, rtlMode)}
+              title={pickSacredText(activeVerse.citation, lang, rtlMode)}
+              subtitle={pickSacredText(activeVerse.sageAttribution, lang, rtlMode)}
+              narrativeText={sanitizeTtsText(pickSacredText(activeVerse.mentorReflection, lang, rtlMode))}
+              autoSpeak={false}
+              stageControls={
+                <div className="space-y-2.5">
+                  {activeVerse.recitationLines && activeVerse.recitationLines.length > 0 && isReciting && reciteMode === 'echo' && activeReciteLine !== null && (
+                    <div
+                      dir="rtl"
+                      className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center space-y-1"
+                    >
+                      <p
+                        style={{ fontFamily: '"Frank Ruhl Libre", Georgia, serif' }}
+                        className="text-base sm:text-lg text-amber-100 leading-snug"
+                      >
+                        {activeVerse.recitationLines[activeReciteLine]?.original}
+                      </p>
+                      <p dir="ltr" className="text-xs italic text-stone-300">
+                        {activeVerse.recitationLines[activeReciteLine]?.en}
+                      </p>
+                    </div>
+                  )}
+                  {renderReciteAlongBar(true)}
+                </div>
+              }
               heroVisual={
                 <div
-                  className="w-full max-w-md rounded-2xl border px-5 py-6 text-center space-y-3 bg-[#FAF6EE] dark:bg-[#141312] shadow-xl"
+                  className="w-full max-w-2xl rounded-2xl border px-5 py-6 text-center space-y-3 bg-[#FAF6EE] dark:bg-[#141312] shadow-xl"
                   style={{
                     borderColor: `${trad.colors.primary}66`,
                     boxShadow: `0 0 38px ${trad.colors.primary}30`,
@@ -761,12 +1046,27 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                     </span>
                   </div>
                   {showOriginalScript && activeVerse.originalScript && (
-                    <p
-                      dir={activeVerse.originalScriptDir}
-                      className="text-base sm:text-lg text-stone-700 dark:text-amber-100/90 leading-relaxed"
-                    >
-                      {activeVerse.originalScript}
-                    </p>
+                    <div className="space-y-1.5">
+                      <p
+                        dir={activeVerse.originalScriptDir}
+                        style={{
+                          fontFamily:
+                            activeTradition === 'imam'
+                              ? '"Amiri", Georgia, serif'
+                              : activeTradition === 'rabbi'
+                                ? '"Frank Ruhl Libre", Georgia, serif'
+                                : 'var(--font-display)',
+                        }}
+                        className="text-lg sm:text-2xl text-stone-800 dark:text-amber-100/95 leading-relaxed whitespace-nowrap overflow-x-auto no-scrollbar px-1"
+                      >
+                        {activeVerse.originalScript}
+                      </p>
+                      {showTransliteration && activeVerse.transliteration && (
+                        <p dir="ltr" className="text-xs italic text-stone-500 dark:text-stone-400">
+                          {activeVerse.transliteration}
+                        </p>
+                      )}
+                    </div>
                   )}
                   <p className="font-display italic text-lg sm:text-2xl font-medium text-stone-900 dark:text-stone-50 leading-snug">
                     “{pickSacredText(activeVerse.quote, lang, rtlMode)}”
@@ -778,26 +1078,54 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
               }
               dockedVisual={
                 <div
-                  className="w-full max-w-2xl rounded-xl border px-3.5 py-2 flex items-center gap-2.5 bg-[#FBF8F1] dark:bg-[#191714]"
+                  className="w-full max-w-3xl rounded-xl border px-3.5 py-2.5 flex items-center gap-3 bg-[#FBF8F1] dark:bg-[#191714]"
                   style={{ borderColor: `${trad.colors.primary}45` }}
                 >
                   <span style={{ color: trad.colors.primary }} className="shrink-0">
                     <TraditionGeometryEmblem tradition={activeTradition} className="w-5 h-5" />
                   </span>
-                  <div className="min-w-0 text-left">
-                    <p className="font-display italic text-xs sm:text-sm font-medium text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">
+                  <div className="min-w-0 flex-1 space-y-1 text-left">
+                    {showOriginalScript && activeVerse.originalScript && (
+                      <p
+                        dir={activeVerse.originalScriptDir}
+                        style={{
+                          fontFamily:
+                            activeTradition === 'imam'
+                              ? '"Amiri", Georgia, serif'
+                              : activeTradition === 'rabbi'
+                                ? '"Frank Ruhl Libre", Georgia, serif'
+                                : 'var(--font-display)',
+                        }}
+                        className="text-base sm:text-lg text-stone-900 dark:text-amber-100/95 leading-snug whitespace-nowrap overflow-x-auto no-scrollbar text-right"
+                      >
+                        {activeVerse.originalScript}
+                      </p>
+                    )}
+                    {showTransliteration && activeVerse.transliteration && (
+                      <p dir="ltr" className="text-[11px] italic text-stone-500 dark:text-stone-400 truncate">
+                        {activeVerse.transliteration}
+                      </p>
+                    )}
+                    <p className="font-display italic text-xs sm:text-sm font-medium text-stone-900 dark:text-stone-100 leading-snug">
                       “{pickSacredText(activeVerse.quote, lang, rtlMode)}”
                     </p>
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                      {pickSacredText(activeVerse.citation, lang, rtlMode)}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+                      <span>{pickSacredText(activeVerse.citation, lang, rtlMode)}</span>
+                      {activeVerse.transliteration && (
+                        <button
+                          type="button"
+                          onClick={() => setShowTransliteration((v) => !v)}
+                          className="text-[11px] underline underline-offset-2 text-amber-700 dark:text-amber-300/90 hover:opacity-80"
+                        >
+                          {showTransliteration
+                            ? tx('Hide transliteration', 'ซ่อนคำอ่าน', 'הסתר תעתיק')
+                            : tx('Show transliteration', 'แสดงคำอ่าน', 'הצג תעתיק')}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
               }
-              eyebrow={`${pickSacredText(trad.title, lang, rtlMode)} · ${pickSacredText(activeVerse.methodName, lang, rtlMode)}`}
-              title={pickSacredText(trad.mentorVoiceLabel, lang, rtlMode)}
-              subtitle={`${pickSacredText(activeVerse.citation, lang, rtlMode)} · ${pickSacredText(activeVerse.sageAttribution, lang, rtlMode)}`}
-              narrativeText={`${pickSacredText(activeVerse.mentorReflection, lang, rtlMode)} ${pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}: ${pickSacredText(activeVerse.dailyPracticeSteps, lang, rtlMode)}`}
               footerActions={
                 <>
                   <button
@@ -1052,14 +1380,25 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                 </button>
               </div>
 
-              {/* Optional Original Classical Script Block */}
+              {/* Original Script One-Liner Directly Above English Translation */}
               {showOriginalScript && (
                 <div
                   dir={activeVerse.originalScriptDir}
                   className="py-4 px-5 rounded-2xl bg-stone-100/75 dark:bg-[#1E1B18] space-y-2 text-center"
                 >
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                    {activeVerse.originalScriptLabel}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-400" dir="ltr">
+                    <span>{activeVerse.originalScriptLabel}</span>
+                    {activeVerse.transliteration && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTransliteration((v) => !v)}
+                        className="underline underline-offset-2 hover:text-stone-800 dark:hover:text-amber-200 transition-colors"
+                      >
+                        {showTransliteration
+                          ? tx('Hide transliteration', 'ซ่อนคำอ่าน', 'הסתר תעתיק')
+                          : tx('Show transliteration', 'แสดงคำอ่าน', 'הצג תעתיק')}
+                      </button>
+                    )}
                   </div>
                   <p
                     style={{
@@ -1070,24 +1409,26 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                             ? '"Frank Ruhl Libre", Georgia, serif'
                             : 'var(--font-display)',
                     }}
-                    className="text-xl sm:text-2xl leading-relaxed text-stone-900 dark:text-amber-100/95"
+                    className="text-xl sm:text-2xl leading-relaxed text-stone-900 dark:text-amber-100/95 whitespace-nowrap overflow-x-auto no-scrollbar px-1"
                   >
                     {activeVerse.originalScript}
                   </p>
-                  <p
-                    dir="ltr"
-                    className="text-xs italic text-stone-500 dark:text-stone-400 max-w-2xl mx-auto"
-                  >
-                    {activeVerse.transliteration}
-                  </p>
+                  {showTransliteration && (
+                    <p
+                      dir="ltr"
+                      className="text-xs italic text-stone-500 dark:text-stone-400 max-w-2xl mx-auto"
+                    >
+                      {activeVerse.transliteration}
+                    </p>
+                  )}
                 </div>
               )}
 
-              {/* Editorial Pull Quote with Top-Left Start Play/Pause Icon */}
-              <blockquote className="py-5 border-y border-stone-200/90 dark:border-stone-800 space-y-3">
+              {/* Editorial Pull Quote with Sanitized Play + Teach-to-Recite Controls */}
+              <blockquote className="py-5 border-y border-stone-200/90 dark:border-stone-800 space-y-4">
                 <div className="flow-root max-w-3xl mx-auto">
                   <InlinePlayButton
-                    text={`${pickSacredText(activeVerse.quote, lang, rtlMode)}. ${pickSacredText(activeVerse.mentorReflection, lang, rtlMode)} ${pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}: ${pickSacredText(activeVerse.dailyPracticeSteps, lang, rtlMode)}`}
+                    text={sanitizeTtsText(pickSacredText(activeVerse.quote, lang, rtlMode))}
                     matchProbe={pickSacredText(activeVerse.quote, lang, rtlMode)}
                     lang={lang}
                     playBowlChime
@@ -1095,6 +1436,9 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                   <p className="text-xl sm:text-3xl font-display italic font-medium leading-snug text-stone-900 dark:text-stone-50 whitespace-normal">
                     “{pickSacredText(activeVerse.quote, lang, rtlMode)}”
                   </p>
+                </div>
+                <div className="max-w-3xl mx-auto">
+                  {renderReciteAlongBar(false)}
                 </div>
                 <footer className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 space-y-0.5 text-center">
                   <div className="font-semibold text-stone-800 dark:text-stone-200">
@@ -1118,7 +1462,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                 </div>
                 <div className="flow-root">
                   <InlinePlayButton
-                    text={pickSacredText(activeVerse.mentorReflection, lang, rtlMode)}
+                    text={sanitizeTtsText(pickSacredText(activeVerse.mentorReflection, lang, rtlMode))}
                     lang={lang}
                     playBowlChime
                   />

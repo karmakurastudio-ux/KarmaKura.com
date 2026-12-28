@@ -205,7 +205,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Đài Quan Sát Kinh Tuyến',
       hi: 'मध्याह्न वेधशाला',
       es: 'Observatorio Meridiano',
-      en: 'Meridian Observatory',
+      en: 'Body Clock',
     },
     shortTitle: {
       th: 'เมอริเดียน',
@@ -215,7 +215,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Meridian',
       hi: 'मध्याह्न',
       es: 'Meridiano',
-      en: 'Meridian',
+      en: 'Body Clock',
     },
     tagline: {
       th: 'เส้นโค้งแห่งเวลาอันสงบเงียบ เชื่อมโยงแสงสว่างที่ผ่านมาแล้วกับขอบฟ้าข้างหน้า สัญลักษณ์แห่งการเดินทาง 1–9 และหน้าต่างทางแยกถัดไป',
@@ -225,7 +225,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Đài quan sát trầm mặc kết nối quãng ánh sáng đã đi qua cùng vòng cung phía trước, Dấu Hiệu Chuyển Bước (1–9) và ngã rẽ sắp tới.',
       hi: 'बीते जीवन-प्रकाश और शेष मध्याह्न चाप को एक साथ दर्शाने वाली शांत वेधशाला—पड़ाव चिह्न (1–9) और अगले मोड़ की खिड़की के साथ।',
       es: 'Observatorio contemplativo que une tu luz vivida con el arco meridiano restante, tu Signo de Tránsito (1–9) y la próxima encrucijada.',
-      en: 'A quiet obsidian observatory uniting your elapsed Living Light with your symbolic Meridian arc, Passage Sign (1–9), and next crossroads window.',
+      en: 'Track your daily rhythm, life chapter, and next turning point.',
     },
     seoTitle: {
       th: 'Meridian Observatory – เส้นโค้งแห่งกาลเวลาและสัญลักษณ์การเดินทาง | karmakura.com',
@@ -235,7 +235,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Meridian Observatory – Vòng Cung Thời Gian & Dấu Hiệu Chuyển Bước | karmakura.com',
       hi: 'Meridian Observatory – मध्याह्न चाप और पड़ाव चिह्न | karmakura.com',
       es: 'Meridian Observatory – Arco Meridiano y Signo de Tránsito | karmakura.com',
-      en: 'Meridian Observatory · Living Light Arc & Passage Sign (1–9) | karmakura.com',
+      en: 'Body Clock · Daily Rhythm & Life Chapter | karmakura.com',
     },
     seoDescription: {
       th: 'ดูเส้นโค้งกาลเวลาเชิงสัญลักษณ์ สัญลักษณ์แห่งการเดินทาง 1–9 หน้าต่างทางแยกถัดไป และรหัสบันทึกแห่งเมอริเดียนเพื่อการใคร่ครวญ',
@@ -245,7 +245,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Khám phá vòng cung thời gian biểu tượng, Dấu Hiệu Chuyển Bước (1–9), cửa sổ ngã rẽ tiếp theo và mã sổ ghi chép.',
       hi: 'अपनी जन्मतिथि के आधार पर प्रतीकात्मक मध्याह्न चाप, पड़ाव चिह्न (1–9) और अगले मोड़ की खिड़की का चिंतन करें।',
       es: 'Explora tu arco meridiano simbólico, Signo de Tránsito (1–9), próxima ventana de encrucijada y código de registro.',
-      en: 'Reflect on your elapsed Living Light alongside a symbolic Meridian countdown arc, Passage Sign (1–9), crossroads window, and observatory ledger code.',
+      en: 'Check your daily rhythm, life chapter, and next turning point with a calm live clock.',
     },
     methodNote: {
       th: 'นิทานสัญลักษณ์เชิงดาราศาสตร์ · เส้นโค้งเมอริเดียน · สัญลักษณ์การเดินทาง 1–9',
@@ -255,7 +255,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Biểu tượng chiêm nghiệm · Vòng cung Meridian · Dấu Hiệu (1–9)',
       hi: 'प्रतीकात्मक लोक-चिंतन · मध्याह्न चाप · पड़ाव चिह्न (1–9)',
       es: 'Folclore simbólico · Arco Meridiano · Signo de Tránsito (1–9)',
-      en: 'Symbolic Folklore Observatory · Meridian Arc · Passage Sign (1–9)',
+      en: 'Daily Rhythm · Life Chapter · Turning Point',
     },
   },
   tarot: {
@@ -289,7 +289,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Vuốt, chạm hoặc dùng phím mũi tên rút 22 lá Ẩn Chính Rider-Waite kèm giọng đọc và lời khuyên thực tế.',
       hi: '22 प्रमुख आर्काना टैरो कार्ड चुनें—सीधे व उलटे अर्थ, आवाज़ पाठ और जीवन के व्यावहारिक सुझाव के साथ।',
       es: 'Desliza o toca para sacar de los 22 Arcanos Mayores con lectura en voz alta y consejos prácticos.',
-      en: 'Swipe, click, or use arrow keys to draw from the 22 Major Arcana with voice narration and practical insight.',
+      en: 'Pull a card for clear, down-to-earth guidance right now.',
     },
     seoTitle: {
       th: 'ดูดวงไพ่ทาโรต์ฟรี 1 ใบ และ 3 ใบ | tarot.karmakura.com',
@@ -353,7 +353,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Chiêm nghiệm kinh điển xác thực từ Nhà Sư, Giáo Sĩ Do Thái, Linh Mục và Imam với nguyên bản cổ thư và thực hành mỗi ngày.',
       hi: 'बौद्ध भिक्षु, रब्बी, पादरी और इमाम की प्रामाणिक शास्त्रीय परंपराओं से शांत मार्गदर्शन व दैनिक अभ्यास।',
       es: 'Sabiduría clásica verificada de Monje Budista, Rabino, Sacerdote e Imán con escrituras originales y práctica diaria.',
-      en: 'Authentic, respectfully curated classical wisdom from a Buddhist Monk, Rabbi, Priest, and Imam—with original scripts, daily practices, and illuminated share cards.',
+      en: 'Daily verses and calm reflections from four timeless traditions.',
     },
     seoTitle: {
       th: 'ปัญญาจารีตและธรรมะสี่สายธาร (พุทธ ยูดาห์ คริสต์ อิสลาม) | karmakura.com',
@@ -417,7 +417,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Giải mã điềm báo giấc mơ theo cổ thư kèm phân tích tiềm thức dịu dàng, dễ hiểu và bộ số may mắn.',
       hi: 'प्राचीन स्वप्न शास्त्र और सरल अवचेतन व्याख्या के साथ अपने सपनों का अर्थ, मानसिक शांति और शुभ अंक जानें।',
       es: 'Descifra tus sueños con sabiduría clásica y explicación cálida del subconsciente, más tus números de suerte.',
-      en: 'Decode dream symbols via classic dream books with gentle subconscious clarity and lucky digits.',
+      en: 'Unpack dream symbols with gentle meaning and lucky digits.',
     },
     seoTitle: {
       th: 'ทำนายฝันแม่นๆ พร้อมเลขเด็ดนำโชค | dream.karmakura.com',
@@ -481,7 +481,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Tính bộ số may mắn theo ngày sinh & cân bằng chẵn-lẻ cho Xổ số Việt Nam, Thái Lan, Nhật Bản, Hàn Quốc và quốc tế.',
       hi: 'जन्मतिथि अंक ज्योतिष और सम-विषम संतुलन से भारतीय व अंतरराष्ट्रीय शुभ लकी नंबर तुरंत निकालें।',
       es: 'Genera combinaciones armónicas con tu numerología natal para Melate, La Primitiva, Baloto y loterías asiáticas.',
-      en: 'Generate balanced lucky sets for Thai, Japanese, Korean, Taiwan/HK, Vietnamese, Indian, and Hispanic lotteries using birth numerology.',
+      en: 'Pick balanced lucky numbers inspired by your birthday.',
     },
     seoTitle: {
       th: 'สุ่มเลขเด็ด สลากไทย ลอโต้ญี่ปุ่น เกาหลี ไต้หวัน เวียดนาม | lottery.karmakura.com',
@@ -545,7 +545,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Chọn nhanh bộ đá phong thủy cho từng tình huống (gia đình, công việc, tài chính, tình cảm) hoặc gieo 8 loại đá tự nhiên.',
       hi: 'परिवार, कार्य, धन, रिश्ते और मानसिक शांति के लिए तैयार रत्न युग्म या 8 प्राकृतिक रत्नों से मार्गदर्शन प्राप्त करें।',
       es: 'Elige combinaciones listas de cristales para familia, trabajo, finanzas o amor, o lanza 8 minerales auténticos.',
-      en: 'Choose premade crystal pairings for family, work, financial, and relationship stress, or cast from 8 natural minerals.',
+      en: 'Find a comforting crystal match for how you feel today.',
     },
     seoTitle: {
       th: 'เสี่ยงทายหินมงคลและชุดคริสตัลตามสถานการณ์ชีวิต | crystal.karmakura.com',
@@ -609,7 +609,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Kết hợp Hành tinh ngày sinh, 12 Con giáp Ngũ Hành và 12 Cung hoàng đạo chuẩn theo ngày sinh.',
       hi: 'जन्मवार ग्रह, प्राच्य राशि चक्र व 12 सूर्य राशियों का संयुक्त दैनिक राशिफल, शुभ रंग और शुभ दिशा।',
       es: 'Une tu planeta de nacimiento, horóscopo oriental de 5 elementos y signo solar en tu guía diaria.',
-      en: 'Unites your Birth Weekday, Asian Zodiac & Elements, and Sun Sign into a warm daily forecast.',
+      en: 'See your daily sky across your zodiac, sign, and birth day.',
     },
     seoTitle: {
       th: 'ดูดวงวันเกิด 7 วัน ปีนักษัตร และ 12 ราศีฟรี | horoscope.karmakura.com',
@@ -673,7 +673,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Đặt một câu hỏi tập trung và quan sát con cơ di chuyển mượt mà trên bàn gỗ để hé lộ gợi ý sâu sắc.',
       hi: 'शांत मन से एक प्रश्न पूछें और देखें कि प्लैंचेट अक्षरों पर फिसलकर कौन सा प्रतीकात्मक संकेत देता है।',
       es: 'Haz una pregunta serena y observa cómo la planchette se desliza sobre la madera para revelar una pista simbólica.',
-      en: 'Ask a focused question and watch the brass planchette glide across carved walnut to spell out a symbolic hint.',
+      en: 'Ask a quiet question and watch the pointer spell a hint.',
     },
     seoTitle: {
       th: 'กระดานสื่อวิญญาณ Ouija โต้ตอบได้พร้อมเสียง | ouija.karmakura.com',
@@ -717,7 +717,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Trắc Nghiệm 64 Nguyên Mẫu Huyền Bí',
       hi: '64 रहस्यमय आर्केटाइप व्यक्तित्व परीक्षण',
       es: 'Test de 64 Arquetipos Místicos',
-      en: '64 Mystic Archetype Test',
+      en: 'Soul & Personality Quiz',
     },
     shortTitle: {
       th: '64 อาร์คีไทป์',
@@ -727,7 +727,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: '64 Nguyên Mẫu',
       hi: '64 आर्केटाइप',
       es: '64 Arquetipos',
-      en: '64 Archetypes',
+      en: 'Soul & Personality Quiz',
     },
     tagline: {
       th: 'ถอดรหัสบุคลิกภาพ 6 แกนจักรวาล (64 แบบ) พร้อมกราฟเรดาร์ เงาในใจ ความเข้ากันได้ และเส้นทางชีวิต',
@@ -737,7 +737,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Khám phá 64 nguyên mẫu huyền bí qua 6 trục vũ trụ với biểu đồ radar, bóng tối nội tâm và so sánh tương hợp.',
       hi: '6 ब्रह्मांडीय अक्षों पर आधारित 64 रहस्यमय आर्केटाइप का तुरंत विश्लेषण, रडार चार्ट और अनुकूलता जांच।',
       es: 'Explora 64 arquetipos místicos en 6 ejes cósmicos con radar visual, trabajo de sombra y comparador de códigos.',
-      en: 'Map all 6 cosmic axes into 64 mystic archetypes with an instant radar chart, shadow work, compatibility comparator, and 9:16 card.',
+      en: 'A quick personality & vibe check—no test score, just your mirror.',
     },
     seoTitle: {
       th: 'แบบทดสอบ 64 อาร์คีไทป์ลึกลับ (6 แกน) | archetype.karmakura.com',
@@ -747,7 +747,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Trắc Nghiệm 64 Nguyên Mẫu Huyền Bí 6 Trục | archetype.karmakura.com',
       hi: '64 मिस्टिक आर्केटाइप 6-अक्ष व्यक्तित्व विश्लेषण | archetype.karmakura.com',
       es: 'Test de 64 Arquetipos Místicos (6 Ejes) | archetype.karmakura.com',
-      en: '64 Mystic Archetype Personality Test & Analyzer | archetype.karmakura.com',
+      en: 'Soul & Personality Quiz · Your Vibe Mirror | archetype.karmakura.com',
     },
     seoDescription: {
       th: 'แบบทดสอบบุคลิกภาพ 64 แบบบน 6 แกนจักรวาล ทำฟรีในเบราว์เซอร์ไม่ต้องล็อกอิน พร้อมกราฟเรดาร์และเครื่องมือเปรียบเทียบรหัส',
@@ -757,7 +757,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Bài trắc nghiệm 64 nguyên mẫu 6 trục chạy hoàn toàn trên trình duyệt, không cần đăng nhập, kèm thẻ chia sẻ 9:16.',
       hi: 'बिना लॉगिन के 100% क्लाइंट-साइड 64 आर्केटाइप 6-अक्ष व्यक्तित्व परीक्षण, रडार चार्ट और कोड तुलना।',
       es: 'Test místico de 64 arquetipos en 6 ejes 100% local sin registro, con radar, comparador de códigos y tarjeta 9:16.',
-      en: '100% client-side 64-archetype mystic personality test across 6 cosmic axes with SVG radar chart, code comparator, and shareable 9:16 card.',
+      en: 'A quick, private personality & vibe check with strengths, shadow patterns, compatibility matches, and a shareable card.',
     },
     methodNote: {
       th: 'ระบบวิเคราะห์ 6 แกน (E/I · S/N · T/F · J/P · A/O · H/C) ประมวลผลและบันทึกในเครื่อง 100%',
@@ -767,7 +767,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Hệ thống phân tích 6 trục (E/I · S/N · T/F · J/P · A/O · H/C) xử lý cục bộ 100%',
       hi: '6-अक्ष विश्लेषण प्रणाली (E/I · S/N · T/F · J/P · A/O · H/C) · 100% क्लाइंट-साइड',
       es: 'Sistema de 6 ejes (E/I · S/N · T/F · J/P · A/O · H/C) · 100% privado en tu navegador',
-      en: '6-Axis Archetype Matrix (E/I · S/N · T/F · J/P · A/O · H/C) · 100% Client-Side',
+      en: 'Mind, heart & shadow · Private on your device',
     },
   },
   holistic: {
@@ -781,7 +781,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Báo Cáo Tổng Hợp Toàn Diện',
       hi: 'समग्र अंतिम रिपोर्ट',
       es: 'Informe Holístico Final',
-      en: 'Holistic Final Report',
+      en: 'My Sanctuary Summary',
     },
     shortTitle: {
       th: 'รายงานรวม',
@@ -791,7 +791,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Tổng Hợp',
       hi: 'समग्र रिपोर्ट',
       es: 'Holístico',
-      en: 'Holistic',
+      en: 'Summary',
     },
     tagline: {
       th: 'รวบรวมผลอาร์คีไทป์ 64 แบบและทุกห้องพยากรณ์ที่คุณเปิดแล้วมาสังเคราะห์เป็นบทสรุปเดียวพร้อมเสียงอ่าน',
@@ -801,7 +801,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Tự động tổng hợp kết quả 64 Nguyên Mẫu cùng mọi cổng bạn đã trải nghiệm thành một bản báo cáo hợp nhất có giọng đọc.',
       hi: 'आपके 64 आर्केटाइप और सभी पूर्ण किए गए मॉड्यूल को एक समग्र सारांश और आवाज़ पाठ में बुनता है।',
       es: 'Sintetiza dinámicamente tu arquetipo de 64 tipos y cada módulo completado en un informe unificado con voz.',
-      en: 'Dynamically weaves your 64-Archetype reading and every completed sanctuary portal into one cohesive voice-narrated synthesis.',
+      en: 'All your finished readings woven into one easy, narrated summary.',
     },
     seoTitle: {
       th: 'รายงานสังเคราะห์องค์รวม (Holistic Report) | holistic.karmakura.com',
@@ -811,7 +811,7 @@ export const PORTALS: Record<PortalId, PortalMeta> = {
       vi: 'Báo Cáo Tổng Hợp Toàn Diện | holistic.karmakura.com',
       hi: 'समग्र अंतिम रिपोर्ट | holistic.karmakura.com',
       es: 'Informe Holístico Final | holistic.karmakura.com',
-      en: 'Holistic Final Report & Cross-Portal Synthesis | holistic.karmakura.com',
+      en: 'My Sanctuary Summary | holistic.karmakura.com',
     },
     seoDescription: {
       th: 'สรุปรวมผลคำทำนายและอาร์คีไทป์จากทุกโมดูลในเครื่องของคุณแบบเรียลไทม์ พร้อมการ์ดปลดล็อกในคลิกเดียว',

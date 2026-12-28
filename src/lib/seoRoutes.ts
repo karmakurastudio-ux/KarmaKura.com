@@ -75,7 +75,7 @@ export const PORTAL_OG_IMAGES: Record<PortalId, PortalOgImageMeta> = {
   },
   archetype: {
     url: `${SITE_ORIGIN}/images/karmakura-sanctuary-hero.jpg`,
-    alt: 'Karmakura 64 Mystic Archetypes 6-axis personality reflection chamber',
+    alt: 'Karmakura Soul & Personality Quiz chamber',
     width: 1376,
     height: 768,
   },
@@ -123,7 +123,7 @@ export const PORTAL_OG_IMAGES: Record<PortalId, PortalOgImageMeta> = {
   },
   meridian: {
     url: `${SITE_ORIGIN}/images/meridian-observatory-celestial-banner.jpg`,
-    alt: 'Karmakura Meridian Observatory tracking celestial cycles and birth-hour rhythms',
+    alt: 'Karmakura Body Clock daily rhythm and life chapter view',
     width: 1376,
     height: 768,
   },

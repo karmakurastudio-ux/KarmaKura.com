@@ -1528,7 +1528,10 @@ export function App() {
               vi: `Tìm phòng · ${currentMeta.shortTitle[lang]}`,
               hi: `कक्ष खोजें · ${currentMeta.shortTitle[lang]}`,
               es: `Buscar cámara · ${currentMeta.shortTitle[lang]}`,
-              en: `Jump to chamber · ${currentMeta.shortTitle[lang]}`,
+              en:
+                portal === 'home'
+                  ? 'Search Soul & Personality Quiz, Tarot, Dreams…'
+                  : `Search rooms · ${currentMeta.shortTitle[lang]}`,
             })}
             aria-label="Search temple chambers"
             className="w-full h-9 pl-9 pr-8 rounded-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.11] border border-white/[0.14] focus:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] text-xs font-normal text-[#F7F4F8] placeholder:text-white/50 outline-none transition-all"
@@ -1606,7 +1609,7 @@ export function App() {
               vi: 'Bật/tắt mô tả dễ hiểu',
               hi: 'सरल विवरण मोड बदलें',
               es: 'Alternar modo fácil',
-              en: 'Toggle plain-language Easy Mode',
+              en: 'Toggle Simple view',
             })}
             className={`liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
               profile.easyMode
@@ -1624,12 +1627,12 @@ export function App() {
                 vi: 'Dễ hiểu',
                 hi: 'सरल',
                 es: 'Fácil',
-                en: 'Easy mode',
+                en: 'Simple view',
               })}
             </span>
           </button>
 
-          {/* Subtle Guide Me Help Button */}
+          {/* Subtle How It Works Help Button */}
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
@@ -1641,7 +1644,7 @@ export function App() {
               vi: 'Mở hướng dẫn',
               hi: 'मार्गदर्शिका खोलें',
               es: 'Abrir guía',
-              en: 'Guide me',
+              en: 'How it works',
             })}
             className="liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
           >
@@ -1655,7 +1658,7 @@ export function App() {
                 vi: 'Hướng dẫn',
                 hi: 'गाइड',
                 es: 'Guía',
-                en: 'Guide me',
+                en: 'How it works',
               })}
             </span>
           </button>

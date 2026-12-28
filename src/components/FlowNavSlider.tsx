@@ -42,7 +42,7 @@ const PORTAL_ONE_LINE_HINT: Record<PortalId, LocalizedText> = {
     vi: 'Nhịp sinh học & chu kỳ tinh tú theo giờ sinh của bạn',
     hi: 'जन्म समय और ग्रह चक्रों से जीवन के मोड़ों का विश्लेषण',
     es: 'Observatorio de ciclos vitales y momentos clave de tu ruta',
-    en: 'Life-cycle observatory tracking celestial timing & passages',
+    en: 'Check your daily rhythm, life chapter & next turning point',
   },
   tarot: {
     th: 'เปิดไพ่ทาโรต์แท้ 1 ใบ หรือ 3 ใบ เพื่อคำแนะนำที่ชัดเจน',
@@ -122,7 +122,7 @@ const PORTAL_ONE_LINE_HINT: Record<PortalId, LocalizedText> = {
     vi: 'Khám phá nguyên mẫu tâm hồn ẩn sâu trong bạn',
     hi: 'अपने अंतर्मन के गूढ़ स्वरूप को पहचानें',
     es: 'Descubre tu arquetipo místico interior',
-    en: 'Discover your inner mystic archetype',
+    en: 'A quick personality & vibe check—no test score, just your mirror.',
   },
   holistic: {
     th: 'รายงานภาพรวมชีวิตที่ผสานผลจากทุกศาสตร์ที่คุณเคยเปิดไว้',
@@ -132,7 +132,7 @@ const PORTAL_ONE_LINE_HINT: Record<PortalId, LocalizedText> = {
     vi: 'Báo cáo tổng hợp kết nối mọi lần xem bạn đã hoàn thành',
     hi: 'आपके सभी पूर्ण पठनों को जोड़ने वाली समग्र जीवन रिपोर्ट',
     es: 'Informe holístico que une todas las lecturas que has hecho',
-    en: 'Holistic report synthesizing every reading you have completed',
+    en: 'Every finished reading gathered into one simple story',
   },
   community: {
     th: 'วงแบ่งปันกำลังใจอย่างสุภาพ ปลอดภัย และรับฟังกันและกัน',

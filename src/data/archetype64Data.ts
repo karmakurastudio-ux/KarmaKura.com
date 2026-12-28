@@ -133,7 +133,7 @@ export interface CodeComparisonResult {
 export const COSMIC_AXES: AxisDefinition[] = [
   {
     id: 'EI',
-    name: 'Energy Current',
+    name: 'Social Battery',
     shortName: 'Energy',
     leftCode: 'E',
     rightCode: 'I',
@@ -141,74 +141,74 @@ export const COSMIC_AXES: AxisDefinition[] = [
     rightName: 'Inward',
     leftMystic: 'Radiant',
     rightMystic: 'Sanctuary',
-    description: 'Where your vital spark gathers momentum—through shared exchange or quiet solitude.',
+    description: 'Where you recharge—with lively company or peaceful solo time.',
   },
   {
     id: 'SN',
-    name: 'Perception Lens',
-    shortName: 'Perception',
+    name: 'How You Notice',
+    shortName: 'Focus',
     leftCode: 'S',
     rightCode: 'N',
     leftName: 'Grounded',
     rightName: 'Visionary',
     leftMystic: 'Earthbound',
     rightMystic: 'Astral',
-    description: 'Whether you trust tangible craft and sensory truth or hidden patterns and future omens.',
+    description: 'Whether you lean on concrete details or big-picture hunches.',
   },
   {
     id: 'TF',
-    name: 'Judgment Scale',
-    shortName: 'Judgment',
+    name: 'How You Decide',
+    shortName: 'Choices',
     leftCode: 'T',
     rightCode: 'F',
     leftName: 'Analytical',
     rightName: 'Empathetic',
     leftMystic: 'Alchemist',
     rightMystic: 'Devoted',
-    description: 'How you weigh crossroads—by lucid structure and principle or lived heart and resonance.',
+    description: 'How you weigh tough calls—by clear logic or heart and values.',
   },
   {
     id: 'JP',
-    name: 'Structure Rhythm',
-    shortName: 'Structure',
+    name: 'Daily Rhythm',
+    shortName: 'Rhythm',
     leftCode: 'J',
     rightCode: 'P',
     leftName: 'Structured',
     rightName: 'Flowing',
     leftMystic: 'Architect',
     rightMystic: 'Wanderer',
-    description: 'How you move through time—by deliberate ritual and closure or open improvisation.',
+    description: 'How you move through the day—with clear plans or open flexibility.',
   },
   {
     id: 'AO',
-    name: 'Temperament Axis',
-    shortName: 'Temperament',
+    name: 'Inner Balance',
+    shortName: 'Balance',
     leftCode: 'A',
     rightCode: 'O',
-    leftName: 'Assertive',
-    rightName: 'Oscillating',
+    leftName: 'Steady',
+    rightName: 'Sensitive',
     leftMystic: 'Sovereign',
     rightMystic: 'Tide-Born',
-    description: 'Your inner steadiness under uncertainty—anchored certainty versus sensitive, adaptive recalibration.',
+    description: 'How steady you feel under stress—calm confidence or deep sensitivity.',
   },
   {
     id: 'HC',
-    name: 'Resonance Field',
-    shortName: 'Resonance',
+    name: 'Room Vibe',
+    shortName: 'Vibe',
     leftCode: 'H',
     rightCode: 'C',
-    leftName: 'Harmony',
+    leftName: 'Warm',
     rightName: 'Calm',
     leftMystic: 'Woven',
     rightMystic: 'Stillwater',
-    description: 'How your aura stabilizes a room—through relational attunement (Harmony) or detached serenity (Calm).',
+    description: 'How you bring peace to a space—through warm closeness or quiet poise.',
   },
 ];
 
 // 60 complete, non-placeholder dual-pole questions (10 cycles × 6 axes).
 // Negative slider values (-3..-1) lean toward leftCode (E, S, T, J, A, H).
 // Positive slider values (+1..+3) lean toward rightCode (I, N, F, P, O, C).
-// Quick Oracle uses the first 24 questions (4 per axis); Deep Grimoire uses all 60 (10 per axis).
+// Quick Match uses the first 24 questions (4 per axis); Deep Dive uses all 60 (10 per axis).
 export const ARCHETYPE_QUESTIONS: ArchetypeQuestion[] = [
   // Cycle 1
   {
@@ -1389,10 +1389,10 @@ export function compareArchetypeCodes(rawA: string, rawB: string): CodeCompariso
 export const WORLD_ARCHETYPE_VIEWS: WorldMapViewData[] = [
   {
     id: 'visionary_grounded',
-    label: 'Most Visionary vs. Most Grounded',
-    leadLabel: 'Visionary (N)',
-    counterLabel: 'Grounded (S)',
-    subtitle: 'Simulated global archetype resonance across creative capitals and heritage craft corridors.',
+    label: 'Dreamers vs. Realists',
+    leadLabel: 'Visionary',
+    counterLabel: 'Grounded',
+    subtitle: 'A playful look at different vibes across creative cities around the world.',
     regions: [
       { region: 'Nordic & Baltic Rim', leadPct: 64, counterPct: 36, leadCode: 'INFJ-OC', archetypeNote: 'Reflective design culture & long-horizon stillness' },
       { region: 'Tokyo & Kyoto Corridor', leadPct: 61, counterPct: 39, leadCode: 'INTP-OC', archetypeNote: 'Quiet symbolism blended with intricate mastery' },
@@ -1406,10 +1406,10 @@ export const WORLD_ARCHETYPE_VIEWS: WorldMapViewData[] = [
   },
   {
     id: 'inward_outward',
-    label: 'Most Inward vs. Most Outward',
-    leadLabel: 'Inward (I)',
-    counterLabel: 'Outward (E)',
-    subtitle: 'How sanctuary-seeking contemplation balances with radiant communal energy across regions.',
+    label: 'Quiet vs. Social',
+    leadLabel: 'Inward',
+    counterLabel: 'Outward',
+    subtitle: 'How quiet recharge time balances with lively social energy.',
     regions: [
       { region: 'Kyoto & Hokkaido Sanctuary', leadPct: 68, counterPct: 32, leadCode: 'INFJ-OC', archetypeNote: 'Deep reverence for tranquil space and inner craft' },
       { region: 'Nordic & Arctic North', leadPct: 65, counterPct: 35, leadCode: 'INTJ-AC', archetypeNote: 'Uninterrupted autumn focus and quiet trust' },
@@ -1426,26 +1426,26 @@ export const WORLD_ARCHETYPE_VIEWS: WorldMapViewData[] = [
 export const ARCHETYPE_FAQS: ArchetypeFaqItem[] = [
   {
     id: 'faq-64',
-    question: 'How does the 64 Mystic Archetype system work?',
+    question: 'How does the Soul & Personality Quiz work?',
     answer:
-      'Classical 4-axis frameworks produce 16 core personality blueprints (E/I, S/N, T/F, J/P). Our system adds two cosmic refinement axes—Temperament (Assertive vs. Oscillating) and Resonance (Harmony vs. Calm)—multiplying 16 × 4 into 64 distinct mystic archetypes with sharper psychological and relational nuance.',
+      'It looks at your vibe, everyday habits, and hidden strengths across mind, heart, and shadow—no right or wrong answers and no test score, just a clear mirror.',
   },
   {
     id: 'faq-time',
-    question: 'How long does the test take? Should I pick Quick Oracle or Deep Grimoire?',
+    question: 'Should I pick Quick Match (24) or Deep Dive (60)?',
     answer:
-      'Quick Oracle features 24 focused spectrum questions (4 per axis) and takes roughly 3 minutes. Deep Grimoire unfolds all 60 questions (10 per axis) in about 7–8 minutes for higher precision near borderline axes. Both modes score all 6 axes and unlock the full Analyzer Dashboard.',
+      'Quick Match takes about 3 minutes with 24 focused prompts. Deep Dive takes 7–8 minutes with all 60 prompts for an even sharper portrait—both unlock your full breakdown and compatibility check.',
   },
   {
     id: 'faq-extra-axes',
-    question: 'How do the 2 extra cosmic axes (-A/-O and -H/-C) shift my reading?',
+    question: 'What are the optional letter codes under Details?',
     answer:
-      'Two people with the same 4-letter core (such as INFJ) can move through stress and relationships very differently. Assertive (A) vs. Oscillating (O) maps how steadily you hold center under uncertainty, while Harmony (H) vs. Calm (C) reveals whether your aura restores peace through relational attunement or detached stillwater.',
+      'Every personality badge (like The Starlight Oracle) also has a classic shorthand code tucked under Details. Tap Details anytime if you enjoy comparing letter combinations with friends.',
   },
   {
     id: 'faq-privacy',
-    question: 'Is my reading private and saved locally without creating an account?',
+    question: 'Is my quiz private?',
     answer:
-      'Yes—everything runs 100% client-side in your browser with zero external API keys and zero login walls. Your latest archetype result is stored automatically in local storage on your device so you can revisit, compare codes, save to your Sanctuary Journal, or export a 9:16 card anytime.',
+      'Yes—your answers stay private right on your device, with no login required to take the quiz, compare matches, or save a keepsake card.',
   },
 ];

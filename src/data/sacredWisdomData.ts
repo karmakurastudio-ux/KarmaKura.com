@@ -42,6 +42,7 @@ export interface SacredVerseEntry {
   scripturalContext: TrilingualText;
   dailyPracticeTitle: TrilingualText;
   dailyPracticeSteps: TrilingualText;
+  recitationLines?: { original: string; transliteration?: string; en: string }[];
 }
 
 export interface SacredTraditionProfile {
@@ -1232,7 +1233,7 @@ export const SACRED_VERSES: SacredVerseEntry[] = [
     originalScriptLabel: 'Hebrew (Tanakh)',
     originalScriptDir: 'rtl',
     originalScript: 'בְּטַח אֶל־יְהוָה בְּכָל־לִבֶּךָ וְאֶל־בִּינָתְךָ אַל־תִּשָּׁעֵן׃ בְּכָל־דְּרָכֶיךָ דָעֵהוּ וְהוּא יְיַשֵּׁר אֹרְחֹתֶיךָ',
-    transliteration: 'Betach el Adonai bekhol libekha, ve’el binatekha al tisha’en. Bekhol derakhekha da’ehu, vehu yeyasher orchotekha.',
+    transliteration: "Betach el Adonai bekhol libekha, ve'el binatekha al tisha'en. Bekhol derakhekha da'ehu, vehu yeyasher orchotekha.",
     quote: {
       en: 'Trust in the Eternal with all your heart, and do not lean solely upon your own anxious calculation. In all your ways know Him, and He will make your paths straight.',
       th: 'จงวางใจด้วยสุดใจของเจ้า และอย่าพึ่งพาเพียงความกังวลจากการคำนวณของตน จงตระหนักถึงความดีงามในทุกวิถีทางของเจ้า แล้วหนทางของเจ้าจะราบรื่นกระจ่างชัด',
@@ -1281,7 +1282,24 @@ export const SACRED_VERSES: SacredVerseEntry[] = [
     originalScriptLabel: 'Hebrew (Tehillim)',
     originalScriptDir: 'rtl',
     originalScript: 'יְהוָה רֹעִי לֹא אֶחְסָר׃ בִּנְאוֹת דֶּשֶׁא יַרְבִּיצֵנִי עַל־מֵי מְנֻחוֹת יְנַהֲלֵנִי׃ נַפְשִׁי יְשׁוֹבֵב',
-    transliteration: 'Adonai ro’i lo echsar. Bin’ot deshe yarbitzeni, al mei menuchot yenahaleni. Nafshi yeshovev.',
+    transliteration: "Adonai ro'i lo echsar. Bin'ot deshe yarbitzeni, al mei menuchot yenahaleni. Nafshi yeshovev.",
+    recitationLines: [
+      {
+        original: 'יְהוָה רֹעִי לֹא אֶחְסָר׃',
+        transliteration: "Adonai ro'i lo echsar.",
+        en: 'The Eternal is my shepherd; I shall not want.',
+      },
+      {
+        original: 'בִּנְאוֹת דֶּשֶׁא יַרְבִּיצֵנִי עַל־מֵי מְנֻחוֹת יְנַהֲלֵנִי׃',
+        transliteration: "Bin'ot deshe yarbitzeni, al mei menuchot yenahaleni.",
+        en: 'In green pastures He lets me rest; beside still waters He leads me.',
+      },
+      {
+        original: 'נַפְשִׁי יְשׁוֹבֵב',
+        transliteration: 'Nafshi yeshovev.',
+        en: 'He restores my soul.',
+      },
+    ],
     quote: {
       en: 'The Eternal is my shepherd; I shall not want. Beside still waters He leads me; He restores my soul.',
       th: 'พระองค์ทรงเลี้ยงดูข้าพเจ้าดุจผู้เลี้ยงแกะ ข้าพเจ้าจะไม่ขัดสน พระองค์ทรงนำข้าพเจ้าไปริมสายน้ำอันสงบนิ่ง และทรงฟื้นฟูจิตวิญญาณของข้าพเจ้า',
@@ -1379,7 +1397,7 @@ export const SACRED_VERSES: SacredVerseEntry[] = [
     originalScriptLabel: 'Hebrew (Tanakh)',
     originalScriptDir: 'rtl',
     originalScript: 'קָרוֹב יְהוָה לְנִשְׁבְּרֵי־לֵב וְאֶת־דַּכְּאֵי־רוּחַ יוֹשִׁיעַ',
-    transliteration: 'Karov Adonai lenishberei-lev, ve’et dakei-ruach yoshia.',
+    transliteration: "Karov Adonai lenishberei-lev, ve'et dakei-ruach yoshia.",
     quote: {
       en: 'The Eternal is close to the brokenhearted, and saves those whose spirit is crushed. (And Rabbi Nachman taught: There is nothing so whole as a broken heart.)',
       th: 'พระองค์ทรงสถิตใกล้ชิดผู้ที่หัวใจแตกสลาย และทรงโอบอุ้มผู้ที่จิตวิญญาณบอบช้ำ — ดั่งคำกล่าวของปราชญ์ว่า ไม่มีสิ่งใดจะสมบูรณ์บริสุทธิ์เท่าหัวใจที่แตกสลายอย่างจริงใจ',
@@ -1428,7 +1446,7 @@ export const SACRED_VERSES: SacredVerseEntry[] = [
     originalScriptLabel: 'Hebrew (Torah)',
     originalScriptDir: 'rtl',
     originalScript: 'יְבָרֶכְךָ יְהוָה וְיִשְׁמְרֶךָ׃ יָאֵר יְהוָה פָּנָיו אֵלֶיךָ וִיחֻנֶּךָּ׃ יִשָּׂא יְהוָה פָּנָיו אֵלֶיךָ וְיָשֵׂם לְךָ שָׁלוֹם',
-    transliteration: 'Yevarekhekha Adonai veyishmerekha. Ya’er Adonai panav elekha vichuneka. Yisa Adonai panav elekha veyasem lekha shalom.',
+    transliteration: "Yevarekhekha Adonai veyishmerekha. Ya'er Adonai panav elekha vichuneka. Yisa Adonai panav elekha veyasem lekha shalom.",
     quote: {
       en: 'May the Eternal bless you and guard you; may the Eternal shine light upon you and be gracious to you; may the Eternal turn toward you and grant you peace.',
       th: 'ขอพระองค์ทรงอวยพรและพิทักษ์รักษาเจ้า ขอทรงทอแสงสว่างและพระกรุณาสู่เจ้า ขอทรงผินพระพักตร์สู่เจ้าและประทานสันติสุข (ชาโลม) แก่เจ้า',
