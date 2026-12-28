@@ -33,6 +33,40 @@ export const SUPPORTED_LANGUAGES: {
 
 export const VALID_LANGS: Language[] = ['th', 'ja', 'ko', 'zh', 'vi', 'hi', 'es', 'en'];
 
+export type UiLocaleCode = Language | 'he';
+
+export interface HeaderLocaleOption {
+  code: UiLocaleCode;
+  nativeLabel: string;
+  shortLabel: string;
+  regionHint: string;
+  dir: 'ltr' | 'rtl';
+}
+
+export const VALID_UI_LOCALES: UiLocaleCode[] = [
+  'th',
+  'ja',
+  'ko',
+  'zh',
+  'vi',
+  'hi',
+  'es',
+  'he',
+  'en',
+];
+
+export const HEADER_LOCALE_OPTIONS: HeaderLocaleOption[] = [
+  { code: 'th', nativeLabel: 'ไทย', shortLabel: 'ไทย', regionHint: 'Thailand', dir: 'ltr' },
+  { code: 'ja', nativeLabel: '日本語', shortLabel: '日本語', regionHint: 'Japan', dir: 'ltr' },
+  { code: 'ko', nativeLabel: '한국어', shortLabel: '한국어', regionHint: 'Korea', dir: 'ltr' },
+  { code: 'zh', nativeLabel: '繁體中文', shortLabel: '繁中', regionHint: 'Taiwan · HK', dir: 'ltr' },
+  { code: 'vi', nativeLabel: 'Tiếng Việt', shortLabel: 'VI', regionHint: 'Vietnam', dir: 'ltr' },
+  { code: 'hi', nativeLabel: 'हिन्दी', shortLabel: 'हिन्दी', regionHint: 'India', dir: 'ltr' },
+  { code: 'es', nativeLabel: 'Español', shortLabel: 'ES', regionHint: 'LATAM · España', dir: 'ltr' },
+  { code: 'he', nativeLabel: 'עברית', shortLabel: 'עב', regionHint: 'Israel', dir: 'rtl' },
+  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', regionHint: 'Global', dir: 'ltr' },
+];
+
 export const RTL_LANG_CODES = new Set<string>(['he', 'ar', 'fa', 'ur', 'yi']);
 
 export function isRtlLanguage(lang?: string): boolean {
@@ -1921,24 +1955,107 @@ export function dismissThaiLocaleSuggestion(): void {
   }
 }
 
-export function detectInitialLanguage(): Language {
+const IP_COUNTRY_LOCALE_MAP: Record<string, UiLocaleCode> = {
+  TH: 'th',
+  CN: 'zh',
+  TW: 'zh',
+  HK: 'zh',
+  MO: 'zh',
+  KR: 'ko',
+  IN: 'hi',
+  IL: 'he',
+  JP: 'ja',
+  VN: 'vi',
+  ES: 'es',
+  MX: 'es',
+  AR: 'es',
+  CO: 'es',
+  CL: 'es',
+  PE: 'es',
+};
+
+const STORAGE_IP_LOCALE_KEY = 'karmakura_ip_locale_v1';
+
+export function mapLocaleTagToUiCode(tag?: string | null): UiLocaleCode | null {
+  if (!tag) return null;
+  const lower = tag.toLowerCase();
+  if (lower.startsWith('th')) return 'th';
+  if (lower.startsWith('zh')) return 'zh';
+  if (lower.startsWith('ko')) return 'ko';
+  if (lower.startsWith('ja')) return 'ja';
+  if (lower.startsWith('vi')) return 'vi';
+  if (lower.startsWith('hi')) return 'hi';
+  if (lower.startsWith('es')) return 'es';
+  if (lower.startsWith('he') || lower.startsWith('iw')) return 'he';
+  return null;
+}
+
+export function detectBrowserPreferredLocale(): UiLocaleCode | null {
+  if (typeof navigator === 'undefined') return null;
+  const list =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language];
+  for (const entry of list) {
+    const mapped = mapLocaleTagToUiCode(entry);
+    if (mapped) return mapped;
+  }
+  return null;
+}
+
+export async function fetchSuggestedLocaleByIp(
+  signal?: AbortSignal
+): Promise<UiLocaleCode | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const cached = window.sessionStorage.getItem(STORAGE_IP_LOCALE_KEY) as UiLocaleCode | null;
+    if (cached && VALID_UI_LOCALES.includes(cached)) return cached;
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    const resp = await fetch('https://ipapi.co/country/', {
+      signal,
+      headers: { Accept: 'text/plain' },
+    });
+    if (!resp.ok) return null;
+    const cc = (await resp.text()).trim().toUpperCase().slice(0, 2);
+    const mapped = IP_COUNTRY_LOCALE_MAP[cc] || null;
+    if (mapped) {
+      try {
+        window.sessionStorage.setItem(STORAGE_IP_LOCALE_KEY, mapped);
+      } catch {
+        // ignore
+      }
+    }
+    return mapped;
+  } catch {
+    return null;
+  }
+}
+
+export function detectInitialDisplayLocale(): UiLocaleCode {
   if (typeof window === 'undefined') return 'en';
-  const params = new URLSearchParams(window.location.search);
-  const qLang = params.get('lang')?.toLowerCase() as Language | undefined;
-  if (qLang && VALID_LANGS.includes(qLang)) {
-    return qLang;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qLang = params.get('lang')?.toLowerCase() as UiLocaleCode | undefined;
+    if (qLang && VALID_UI_LOCALES.includes(qLang)) {
+      return qLang;
+    }
+    const stored = window.localStorage.getItem('karmakura_lang') as UiLocaleCode | null;
+    if (stored && VALID_UI_LOCALES.includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // ignore
   }
-  const stored = window.localStorage.getItem('karmakura_lang') as Language | null;
-  if (stored && VALID_LANGS.includes(stored)) {
-    return stored;
-  }
-  const nav = navigator.language.toLowerCase();
-  if (nav.startsWith('ja')) return 'ja';
-  if (nav.startsWith('ko')) return 'ko';
-  if (nav.startsWith('zh')) return 'zh';
-  if (nav.startsWith('vi')) return 'vi';
-  if (nav.startsWith('hi')) return 'hi';
-  if (nav.startsWith('es')) return 'es';
-  // Never force Thai automatically on first visit — default to EN and offer a dismissible switch pill instead.
+  const browserMatch = detectBrowserPreferredLocale();
+  if (browserMatch) return browserMatch;
   return 'en';
+}
+
+export function detectInitialLanguage(): Language {
+  const display = detectInitialDisplayLocale();
+  return VALID_LANGS.includes(display as Language) ? (display as Language) : 'en';
 }

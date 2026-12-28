@@ -67,7 +67,6 @@ import {
   VoicePersona,
 } from '../lib/soundAndVoice';
 import { TraditionGuideSilhouette } from './TraditionGuideSilhouette';
-import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
 import { KarmakuraLogoMark } from './BrandVisuals';
 import {
   getSanctuaryThemesTitle,
@@ -574,7 +573,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   };
 
   const dockBtnClass = (active: boolean) =>
-    `group liquid-press relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
+    `group liquid-press relative inline-flex items-center justify-center w-6 h-6 p-0 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
       active
         ? 'bg-white/[0.18] text-white border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_24px_rgba(0,0,0,0.4)]'
         : 'bg-white/[0.05] text-white/80 border-white/[0.12] hover:text-white hover:bg-white/[0.12] hover:border-white/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
@@ -1435,19 +1434,16 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     badge?: string;
     mobilePrimary?: boolean;
   }[] = [
-    { id: 'traditions', title: labels.traditionsHeader, active: openMenu === 'traditions', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes', icon: <Palette className="w-4 h-4" />, badge: activeSanctuaryTheme.id !== 'midnight_trench' ? 'gold' : undefined, mobilePrimary: true },
-    { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-4 h-4" /> },
-    { id: 'ambience', title: labels.rainforest, active: openMenu === 'ambience' || audioState.asmrPlaying, icon: <SoundscapeIcon id={audioState.activeSoundscape === 'mute' ? 'night_rain' : audioState.activeSoundscape} className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined },
-    { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined, mobilePrimary: true },
-    { id: 'voice', title: labels.voice, active: openMenu === 'voice' || speechActive, icon: speechActive ? <Headphones className="w-4 h-4 animate-pulse" /> : <Mic className="w-4 h-4" /> },
-    { id: 'quick_oracle', title: labels.quickOracle, active: openMenu === 'quick_oracle', icon: <Flame className="w-4 h-4" />, mobilePrimary: true },
-    { id: 'messages', title: labels.messages, active: openMenu === 'messages', icon: <MessageCircle className="w-4 h-4" />, badge: hasUnreadDm ? 'crimson' : undefined, mobilePrimary: true },
-    { id: 'chambers', title: labels.chambers, active: openMenu === 'chambers', icon: <Compass className="w-4 h-4" />, mobilePrimary: true },
+    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes', icon: <Palette className="w-[14px] h-[14px]" />, badge: activeSanctuaryTheme.id !== 'midnight_trench' ? 'gold' : undefined, mobilePrimary: true },
+    { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-[14px] h-[14px]" />, mobilePrimary: true },
+    { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-[14px] h-[14px]" /> : <VolumeX className="w-[14px] h-[14px]" />, badge: audioState.asmrPlaying ? 'gold' : undefined, mobilePrimary: true },
+    { id: 'voice', title: labels.voice, active: openMenu === 'voice' || speechActive, icon: speechActive ? <Headphones className="w-[14px] h-[14px] animate-pulse" /> : <Mic className="w-[14px] h-[14px]" /> },
+    { id: 'quick_oracle', title: labels.quickOracle, active: openMenu === 'quick_oracle', icon: <Flame className="w-[14px] h-[14px]" />, mobilePrimary: true },
+    { id: 'messages', title: labels.messages, active: openMenu === 'messages', icon: <MessageCircle className="w-[14px] h-[14px]" />, badge: hasUnreadDm ? 'crimson' : undefined, mobilePrimary: true },
   ];
 
-  const leftDockButtons = dockedButtons.slice(0, 4);
-  const rightDockButtons = dockedButtons.slice(4);
+  const leftDockButtons = dockedButtons.slice(0, 3);
+  const rightDockButtons = dockedButtons.slice(3);
 
   const renderDockButton = (btn: (typeof dockedButtons)[number]) => (
     <button
@@ -1476,13 +1472,13 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       {btn.badge === 'gold' && (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)]"
+          className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-[#F3DFB6] shadow-[0_0_6px_rgba(243,223,182,0.95)]"
         />
       )}
       {btn.badge === 'crimson' && (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E04864] shadow-[0_0_8px_rgba(224,72,100,0.95)]"
+          className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]"
         />
       )}
     </button>
@@ -1493,56 +1489,33 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       <footer
         ref={barRef}
         data-sanctuary-dock="docked"
-        className="relative shrink-0 w-full z-40 pt-0.5 pb-[max(2px,env(safe-area-inset-bottom))] flex items-center justify-center pointer-events-none px-2"
+        className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[96vw]"
       >
-        <ThemeAtmosphereLayer slot="dock-mist" />
         <nav
           data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
-          className="pointer-events-auto relative z-20 mx-auto inline-flex items-center justify-center gap-0.5 sm:gap-1 px-3 py-0.5 max-w-full overflow-visible"
+          className="pointer-events-auto relative inline-flex items-center justify-center gap-1.5 h-[34px] max-h-[34px] py-0 px-3 rounded-full bg-[#0E0D12]/80 backdrop-blur-xl border border-white/[0.15] shadow-[0_8px_28px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.12)] max-w-full overflow-visible"
         >
-          {/* Slim centered wavy horizon line (replaces heavy enclosing rectangle) */}
-          <svg
+          {/* Delicate gold top hairline glow matching theme */}
+          <span
             aria-hidden="true"
-            viewBox="0 0 640 28"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-[calc(100%+28px)] max-w-[96vw] h-[18px] overflow-visible"
-          >
-            <defs>
-              <linearGradient id="dock-wave-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="rgba(201,162,94,0)" />
-                <stop offset="16%" stopColor="rgba(201,162,94,0.45)" />
-                <stop offset="50%" stopColor="rgba(234,213,167,0.82)" />
-                <stop offset="84%" stopColor="rgba(201,162,94,0.45)" />
-                <stop offset="100%" stopColor="rgba(201,162,94,0)" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0 15 Q40 4, 80 15 T160 15 T240 15 T320 15 T400 15 T480 15 T560 15 T640 15"
-              fill="none"
-              stroke="url(#dock-wave-grad)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M16 19 Q56 11, 96 19 T176 19 T256 19 T336 19 T416 19 T496 19 T576 19 T624 19"
-              fill="none"
-              stroke="rgba(201,162,94,0.22)"
-              strokeWidth="1"
-              strokeLinecap="round"
-            />
-          </svg>
+            className="pointer-events-none absolute inset-x-6 top-0 h-[1px] rounded-full opacity-70"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(212,175,106,0.72) 50%, transparent 100%)',
+            }}
+          />
 
           {leftDockButtons.map(renderDockButton)}
 
           {/* Centered Bottom-Dock Chamber Search Bar */}
           <div
             ref={dockSearchRef}
-            className="relative flex items-center w-[clamp(108px,16vw,196px)] mx-0.5 sm:mx-1.5 shrink-0"
+            className="relative flex items-center w-[clamp(124px,17vw,204px)] mx-1 shrink-0"
           >
             <Search
               aria-hidden="true"
-              className="w-3.5 h-3.5 text-[#C9A25E]/85 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3 h-3 text-[#C9A25E]/85 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
             />
             <input
               type="text"
@@ -1573,7 +1546,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 en: 'Search rooms…',
               })}
               aria-label="Search chambers"
-              className="w-full h-8 pl-8 pr-6 rounded-full bg-white/[0.06] hover:bg-white/[0.1] focus:bg-white/[0.12] border border-white/[0.14] focus:border-[#C9A25E]/55 text-[11.5px] text-white placeholder:text-white/50 outline-none transition-colors"
+              className="w-full h-[24px] py-0 pl-7 pr-5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] focus:bg-white/[0.12] border border-white/[0.14] focus:border-[#C9A25E]/55 text-xs text-white placeholder:text-white/50 outline-none transition-colors"
             />
             {dockSearch && (
               <button

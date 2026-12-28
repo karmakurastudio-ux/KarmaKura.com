@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Gem, Mic, MicOff, MessageCircle, RotateCcw, Share2, Shuffle, Download, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Gem, Loader2, Mic, MicOff, MessageCircle, RotateCcw, Share2, Shuffle, Download, Sparkles, X } from 'lucide-react';
 import { CrystalStone, ElementAffinity, Language, LifeTopic, SavedReading, UserProfile } from '../types';
 import { CRYSTALS, SITUATION_CRYSTAL_PRESETS, SituationCrystalPreset } from '../data/crystals';
 import { t, UI_COPY } from '../lib/i18n';
@@ -10,7 +10,6 @@ import {
   createSpeechRecognition,
   isSpeechRecognitionSupported,
 } from '../lib/dreamVoiceSearch';
-import { ResilientMedia } from '../components/BrandVisuals';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
@@ -23,6 +22,12 @@ import { AcquireMineralLink } from '../components/AcquireMineralLink';
 import { getMineralDropForCrystal } from '../lib/curatedMineralAffiliates';
 import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderCrystalShareCard } from '../lib/crystalCardCanvas';
+import {
+  CrystalImageState,
+  evictCachedCrystalImage,
+  readCachedCrystalImage,
+  requestCrystalImage,
+} from '../lib/crystalImageCache';
 import crystalAltarImg from '../assets/images/healing-crystal-stones-altar.jpg';
 
 interface CrystalPortalProps {
@@ -90,6 +95,192 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     () => getMineralDropForCrystal(activeStone.id),
     [activeStone.id]
   );
+
+  // Explicit per-mineral generated specimen photograph state (idle | loading | ready | error)
+  const [imageState, setImageState] = useState<CrystalImageState>(() => {
+    const cached = readCachedCrystalImage(activeStone.id);
+    if (cached) {
+      return { status: 'ready', src: cached, error: null, cached: true };
+    }
+    return { status: 'idle', src: null, error: null };
+  });
+  const [imageRetryNonce, setImageRetryNonce] = useState(0);
+  const lastRetryNonceRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const stoneId = activeStone.id;
+    const stoneNameEn = activeStone.name.en;
+    const stoneFormula = activeStone.mineral;
+    const stoneColor = activeStone.colorHex;
+    const forceRefresh = imageRetryNonce !== lastRetryNonceRef.current;
+    lastRetryNonceRef.current = imageRetryNonce;
+
+    if (!forceRefresh) {
+      const cached = readCachedCrystalImage(stoneId);
+      if (cached) {
+        setImageState({ status: 'ready', src: cached, error: null, cached: true });
+        return () => {
+          cancelled = true;
+        };
+      }
+    }
+
+    setImageState({ status: 'loading', src: null, error: null });
+
+    requestCrystalImage({
+      mineralId: stoneId,
+      mineralName: stoneNameEn,
+      mineralFormula: stoneFormula,
+      colorHint: stoneColor,
+      forceRefresh,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setImageState({
+          status: 'ready',
+          src: res.imageUrl,
+          error: null,
+          cached: res.cached,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unable to generate crystal specimen photograph.';
+        setImageState({
+          status: 'error',
+          src: null,
+          error: message,
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStone.id, activeStone.name.en, activeStone.mineral, activeStone.colorHex, imageRetryNonce]);
+
+  const handleRetryCrystalImage = () => {
+    evictCachedCrystalImage(activeStone.id);
+    setImageRetryNonce((n) => n + 1);
+  };
+
+  const handleCrystalImgDecodeError = () => {
+    evictCachedCrystalImage(activeStone.id);
+    setImageState({
+      status: 'error',
+      src: null,
+      error: t(lang, {
+        th: 'ไม่สามารถแสดงภาพตัวอย่างแร่ได้ กรุณาลองใหม่',
+        ja: '鉱物標本の写真を読み込めませんでした。再試行してください。',
+        ko: '광물 표본 사진을 불러오지 못했습니다. 다시 시도해 주세요.',
+        zh: '無法載入礦石標本照片，請重試。',
+        vi: 'Không thể tải ảnh mẫu khoáng vật. Vui lòng thử lại.',
+        hi: 'खनिज नमूने की तस्वीर लोड नहीं हो सकी। कृपया पुनः प्रयास करें।',
+        es: 'No se pudo cargar la foto del mineral. Reintenta.',
+        en: 'Could not display the crystal specimen photo. Please retry.',
+      }),
+    });
+  };
+
+  const renderCrystalPhotoSlot = (options: {
+    containerClassName: string;
+    overlay?: React.ReactNode;
+    compact?: boolean;
+  }) => {
+    const isLoading = imageState.status === 'idle' || imageState.status === 'loading';
+    const isReady = imageState.status === 'ready' && Boolean(imageState.src);
+    const isError = imageState.status === 'error';
+
+    return (
+      <div
+        className={`relative overflow-hidden bg-[#111215] ${options.containerClassName}`}
+        data-crystal-image-status={imageState.status}
+        data-crystal-mineral={activeStone.id}
+      >
+        {isReady && imageState.src && (
+          <img
+            src={imageState.src}
+            alt={`${activeStone.name[lang]} (${activeStone.mineral}) macro mineral specimen photograph`}
+            referrerPolicy="no-referrer"
+            onError={handleCrystalImgDecodeError}
+            className="w-full h-full object-cover"
+          />
+        )}
+
+        {isLoading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center bg-gradient-to-br from-[#191B20] via-[#121317] to-[#0D0E11] text-stone-200"
+          >
+            <Loader2 className="w-6 h-6 animate-spin text-[#D4AF6A]" aria-hidden="true" />
+            <div className="space-y-0.5 max-w-[260px]">
+              <div className="text-xs font-semibold text-white/90 truncate">
+                {activeStone.name[lang]}
+              </div>
+              <div className="text-[11px] text-white/60 leading-snug">
+                {t(lang, {
+                  th: 'กำลังสร้างภาพถ่ายมาโครของแร่...',
+                  ja: '鉱物マクロ写真を生成中…',
+                  ko: '광물 매크로 사진 생성 중…',
+                  zh: '正在生成礦石微距寫真…',
+                  vi: 'Đang tạo ảnh macro khoáng vật…',
+                  hi: 'खनिज मैक्रो फोटो तैयार हो रही है…',
+                  es: 'Generando foto macro del mineral…',
+                  en: 'Generating macro mineral specimen…',
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isError && (
+          <div
+            role="alert"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 p-4 text-center bg-gradient-to-br from-[#1C1616] via-[#151213] to-[#0E0D0E] text-stone-200"
+          >
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+            <div className="space-y-0.5 max-w-[280px]">
+              <div className="text-xs font-semibold text-white/95">
+                {activeStone.name[lang]}
+              </div>
+              <p
+                className={`text-[11px] text-stone-300/90 leading-snug ${
+                  options.compact ? 'line-clamp-2' : 'line-clamp-3'
+                }`}
+              >
+                {imageState.error}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetryCrystalImage}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D4AF6A] text-[#14100C] text-[11px] font-semibold hover:brightness-105 transition-all"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {t(lang, {
+                  th: 'ลองใหม่',
+                  ja: '再試行',
+                  ko: '다시 시도',
+                  zh: '重試',
+                  vi: 'Thử lại',
+                  hi: 'पुनः प्रयास',
+                  es: 'Reintentar',
+                  en: 'Retry Photo',
+                })}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {!isError && options.overlay}
+      </div>
+    );
+  };
 
   const applySituationPreset = (preset: SituationCrystalPreset) => {
     stopSpeaking();
@@ -702,13 +893,46 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       heroVisual={
         <div className="flex flex-col items-center text-center gap-3">
           <div
-            className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border-2 border-white/40 shadow-[0_0_52px_rgba(56,189,248,0.45)] flex items-center justify-center relative overflow-hidden"
-            style={{
-              background: `radial-gradient(circle at 30% 28%, ${activeStone.accentHex}, ${activeStone.colorHex})`,
-            }}
+            className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border-2 border-white/40 shadow-[0_0_52px_rgba(56,189,248,0.45)] flex items-center justify-center relative overflow-hidden bg-[#121317]"
+            data-crystal-image-status={imageState.status}
           >
-            <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-white/35" />
-            <Gem className="w-11 h-11 text-white/90 drop-shadow-md relative z-10" />
+            {imageState.status === 'ready' && imageState.src ? (
+              <img
+                src={imageState.src}
+                alt={`${activeStone.name[lang]} (${activeStone.mineral}) macro mineral specimen`}
+                referrerPolicy="no-referrer"
+                onError={handleCrystalImgDecodeError}
+                className="w-full h-full object-cover"
+              />
+            ) : imageState.status === 'error' ? (
+              <button
+                type="button"
+                onClick={handleRetryCrystalImage}
+                className="flex flex-col items-center justify-center gap-1 p-3 text-center text-white/90 hover:text-white transition-colors"
+                aria-label="Retry crystal specimen photograph"
+              >
+                <AlertTriangle className="w-6 h-6 text-amber-400" />
+                <span className="text-[11px] font-semibold">
+                  {t(lang, {
+                    th: 'ลองใหม่',
+                    ja: '再試行',
+                    ko: '재시도',
+                    zh: '重試',
+                    vi: 'Thử lại',
+                    hi: 'पुनः प्रयास',
+                    es: 'Reintentar',
+                    en: 'Retry',
+                  })}
+                </span>
+              </button>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-1.5 text-white/75">
+                <Loader2 className="w-6 h-6 animate-spin text-[#D4AF6A]" aria-hidden="true" />
+                <span className="text-[10px] font-medium px-2">
+                  {activeStone.mineral}
+                </span>
+              </div>
+            )}
           </div>
           <div>
             <div className="text-xs font-bold uppercase tracking-widest opacity-75">
@@ -820,17 +1044,10 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       drawerTitle={activeStone.name[lang]}
       drawerContent={
         <div className="space-y-4">
-          <div className="relative rounded-xl overflow-hidden border border-black/10 dark:border-white/12 aspect-[16/10]">
-            <ResilientMedia
-              src={crystalAltarImg}
-              alt={`${activeStone.name[lang]} (${activeStone.mineral}) natural healing crystal stone on the Karmakura sanctuary altar`}
-              fallbackTitle="Healing Crystal Sanctuary"
-              width={1200}
-              height={896}
-              loading="lazy"
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {renderCrystalPhotoSlot({
+            containerClassName: 'rounded-xl border border-black/10 dark:border-white/12 aspect-[16/10]',
+            compact: true,
+          })}
 
           {activePreset && (
             <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
@@ -927,31 +1144,24 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-3.5 lg:gap-4"
     >
       <div className="lg:col-span-5 flex flex-col gap-2.5 min-w-0">
-        <div
-          className={`relative rounded-xl overflow-hidden border border-stone-200 dark:border-stone-800 ${
+        {renderCrystalPhotoSlot({
+          containerClassName: `rounded-xl border border-stone-200 dark:border-stone-800 ${
             isStageFocused
               ? 'aspect-[16/10] sm:aspect-[4/3] max-h-[28vh] lg:max-h-[34vh]'
               : 'aspect-[16/10] max-h-[30dvh]'
-          }`}
-        >
-          <ResilientMedia
-            src={crystalAltarImg}
-            alt={`${activeStone.name[lang]} (${activeStone.mineral}) natural healing crystal stone on the Karmakura sanctuary altar`}
-            fallbackTitle="Healing Crystal Sanctuary"
-            width={1200}
-            height={896}
-            loading="lazy"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-3 sm:p-4 text-[#FBF9F5]">
-            <div className="text-[11px] opacity-85 whitespace-normal leading-snug">
-              {activePreset ? activePreset.label[lang] : `${activeStone.mineral} · ${activeStone.planet[lang]}`}
+          }`,
+          compact: true,
+          overlay: (
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-3 sm:p-4 text-[#FBF9F5] pointer-events-none">
+              <div className="text-[11px] opacity-85 whitespace-normal leading-snug">
+                {activePreset ? activePreset.label[lang] : `${activeStone.mineral} · ${activeStone.planet[lang]}`}
+              </div>
+              <div className="font-display text-lg sm:text-xl font-semibold leading-tight">
+                {activeStone.name[lang]}
+              </div>
             </div>
-            <div className="font-display text-lg sm:text-xl font-semibold leading-tight">
-              {activeStone.name[lang]}
-            </div>
-          </div>
-        </div>
+          ),
+        })}
 
         <div
           className={`grid gap-1.5 transition-opacity duration-200 ${

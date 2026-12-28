@@ -776,6 +776,97 @@ html[data-text-scale='large'] .sanctuary-prose {
   animation: sleepZDrift 2.6s ease-out infinite;
 }
 
+@keyframes companionBreathe {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(1.035) scaleX(0.975); }
+}
+
+.companion-breathe {
+  animation: companionBreathe 2.8s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+@keyframes waterRippleRing {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.65); opacity: 0; }
+}
+
+.water-ripple-ring {
+  animation: waterRippleRing 1.15s ease-out infinite;
+}
+
+@keyframes playOrbBob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(8px, -10px) scale(1.1); }
+  50% { transform: translate(16px, -2px) scale(0.96); }
+  75% { transform: translate(6px, -12px) scale(1.08); }
+}
+
+.play-orb-bob {
+  animation: playOrbBob 1.35s ease-in-out infinite;
+}
+
+/* iMessage-style subtle flowing gradient shimmer & breathing glow for language dropdown */
+@keyframes imessageLavaFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes imessageGlowBreath {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(212, 175, 106, 0.32), 0 0 12px -2px rgba(212, 175, 106, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.48), 0 0 18px -1px rgba(244, 114, 182, 0.34);
+  }
+}
+
+.lang-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    #f3dfb6 0%,
+    #7dd3fc 26%,
+    #f9a8d4 52%,
+    #fde68a 76%,
+    #f3dfb6 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: imessageLavaFlow 4.2s ease-in-out infinite;
+}
+
+.lang-glow-pill {
+  background: linear-gradient(
+    110deg,
+    rgba(212, 175, 106, 0.14) 0%,
+    rgba(125, 211, 252, 0.10) 50%,
+    rgba(244, 114, 182, 0.12) 100%
+  );
+  animation: imessageGlowBreath 3.6s ease-in-out infinite;
+}
+
+.lang-pulse-dot {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lang-shimmer-text {
+    animation: none;
+    background: none;
+    color: #f3dfb6;
+  }
+  .lang-glow-pill {
+    animation: none;
+    box-shadow: 0 0 0 1px rgba(212, 175, 106, 0.45);
+  }
+  .lang-pulse-dot {
+    animation: none;
+  }
+}
+
 .bird-fly-flap {
   animation: birdWingBeat 0.26s ease-in-out infinite;
 }

@@ -68,26 +68,44 @@ function renderThemeEmblemGlyph(
     default:
       return (
         <>
-          {/* Delicate bone-ivory skull silhouette */}
+          {/* Minimal geometric cardinal star ticks */}
           <path
-            d="M32 16C24.5 16 19.5 21 19.5 27.6C19.5 31.8 21.8 35.4 24.8 37.3V42.2C24.8 43.3 25.7 44.2 26.8 44.2H37.2C38.3 44.2 39.2 43.3 39.2 42.2V37.3C42.2 35.4 44.5 31.8 44.5 27.6C44.5 21 39.5 16 32 16Z"
-            fill="#E8DEC8"
-            fillOpacity="0.92"
+            d="M32 10.5V14M32 50V53.5M10.5 32H14M50 32H53.5"
             stroke={primaryFill}
-            strokeWidth="1.3"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeOpacity="0.82"
           />
-          <ellipse cx="27.3" cy="28.6" rx="3.1" ry="3.6" fill="#181210" />
-          <ellipse cx="36.7" cy="28.6" rx="3.1" ry="3.6" fill="#181210" />
-          <path d="M32 31.8L30 36H34L32 31.8Z" fill="#181210" />
-          <line x1="28.5" y1="39.5" x2="28.5" y2="43" stroke="#181210" strokeWidth="1.3" />
-          <line x1="32" y1="39.5" x2="32" y2="43" stroke="#181210" strokeWidth="1.3" />
-          <line x1="35.5" y1="39.5" x2="35.5" y2="43" stroke="#181210" strokeWidth="1.3" />
-          {/* Molten wax candle flame crown */}
+          {/* Zenith diamond star */}
           <path
-            d="M32 9.5C33.8 12.2 34.4 13.7 34.4 15.1C34.4 16.5 33.3 17.5 32 17.5C30.7 17.5 29.6 16.5 29.6 15.1C29.6 13.7 30.2 12.2 32 9.5Z"
+            d="M32 14.5L33.8 18.2L37.5 20L33.8 21.8L32 25.5L30.2 21.8L26.5 20L30.2 18.2Z"
             fill={primaryFill}
           />
-          <circle cx="32" cy="15.2" r="1.2" fill="#FFF3CE" />
+          {/* Delicate crescent moon cradling the celestial eye */}
+          <path
+            d="M18.5 36.5C21 44 26.8 48.2 32 48.2C37.2 48.2 43 44 45.5 36.5C41.5 41.2 37.2 43.4 32 43.4C26.8 43.4 22.5 41.2 18.5 36.5Z"
+            fill={primaryFill}
+            fillOpacity="0.92"
+          />
+          {/* Refined geometric almond eye */}
+          <path
+            d="M16.5 32.5C20.8 25.8 26 23 32 23C38 23 43.2 25.8 47.5 32.5C43.2 39.2 38 42 32 42C26 42 20.8 39.2 16.5 32.5Z"
+            fill="none"
+            stroke={primaryFill}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Fine inner iris & radiant pinpoint pupil */}
+          <circle
+            cx="32"
+            cy="32.5"
+            r="5.6"
+            stroke={primaryFill}
+            strokeWidth="1.4"
+            fill={primaryFill}
+            fillOpacity="0.14"
+          />
+          <circle cx="32" cy="32.5" r="2.2" fill={highlight} />
         </>
       );
   }

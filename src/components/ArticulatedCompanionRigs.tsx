@@ -26,7 +26,9 @@ export type CompanionGaitMode =
   | 'sleep'
   | 'stretch'
   | 'crouch'
-  | 'greet';
+  | 'greet'
+  | 'drink'
+  | 'play';
 
 export type BirdFlightPhase =
   | 'perched'
@@ -158,21 +160,25 @@ const ArticulatedCanidSvg: React.FC<{
   const isSniff = pose.mode === 'sniff';
   const isStretch = pose.mode === 'stretch';
   const isGreet = pose.mode === 'greet';
+  const isDrink = pose.mode === 'drink';
+  const isPlay = pose.mode === 'play';
 
   // Diagonal trot gait angles (degrees) — coupled to actual traveled stridePhase
-  const diagA = isRoam ? Math.sin(phase) * 28 * spd : 0;
-  const diagB = isRoam ? Math.sin(phase + Math.PI) * 28 * spd : 0;
-  const liftA = isRoam ? Math.max(0, -Math.cos(phase)) * 5.5 * spd : 0;
-  const liftB = isRoam ? Math.max(0, -Math.cos(phase + Math.PI)) * 5.5 * spd : 0;
+  const diagA = isRoam ? Math.sin(phase) * 28 * spd : isPlay ? Math.sin(t * 14) * 20 : 0;
+  const diagB = isRoam ? Math.sin(phase + Math.PI) * 28 * spd : isPlay ? Math.sin(t * 14 + Math.PI) * 20 : 0;
+  const liftA = isRoam ? Math.max(0, -Math.cos(phase)) * 5.5 * spd : isPlay ? Math.max(0, -Math.cos(t * 14)) * 4.5 : 0;
+  const liftB = isRoam ? Math.max(0, -Math.cos(phase + Math.PI)) * 5.5 * spd : isPlay ? Math.max(0, -Math.cos(t * 14 + Math.PI)) * 4.5 : 0;
 
   // Natural trotting vertical body bounce (peaks twice per full stride cycle)
   const trotBounce = isRoam ? -Math.abs(Math.sin(phase)) * 4.2 * spd : 0;
   const greetBounce = isGreet ? -Math.abs(Math.sin(t * 7.5)) * 4.5 : 0;
+  const playBounce = isPlay ? -Math.abs(Math.sin(t * 9.5)) * 6.5 : 0;
   const happyBounce = -Math.abs(Math.sin(t * 10)) * 7 * safeNum(pose.happyPulse);
   const bodyY =
-    (isSleep ? 18 : isSit ? 3 : isStretch ? 4 : 0) +
+    (isSleep ? 18 : isSit ? 3 : isStretch || isDrink ? 4 : 0) +
     trotBounce +
     greetBounce +
+    playBounce +
     happyBounce +
     breath * (isSleep ? 0.85 : 0.65);
 
@@ -180,33 +186,41 @@ const ArticulatedCanidSvg: React.FC<{
     ? -18
     : isStretch
       ? 15
-      : isSniff
-        ? 8
-        : isGreet
-          ? -5 + Math.sin(t * 4) * 3
-          : isRoam
-            ? Math.sin(phase * 2) * 2.4 * spd
-            : 0;
+      : isDrink
+        ? 11 + Math.sin(t * 7.2) * 3.5
+        : isSniff
+          ? 8
+          : isPlay
+            ? -6 + Math.sin(t * 8) * 5
+            : isGreet
+              ? -5 + Math.sin(t * 4) * 3
+              : isRoam
+                ? Math.sin(phase * 2) * 2.4 * spd
+                : 0;
 
-  // Tail wagging: fast joyful wag on trot/petting/greet, calm sway when sitting, curled low when sleeping
-  const wagFreq = pose.happyPulse > 0.1 || isGreet ? 13 : isRoam ? 8.5 : isSit ? 4.2 : 1.5;
-  const wagAmp = pose.happyPulse > 0.1 || isGreet ? 30 : isRoam ? 18 * spd + 5 : isSleep ? 3 : 10;
+  // Tail wagging: fast joyful wag on play/trot/petting/greet, calm sway when sitting, curled low when sleeping
+  const wagFreq = pose.happyPulse > 0.1 || isGreet || isPlay ? 14 : isRoam ? 8.5 : isDrink ? 5.5 : isSit ? 4.2 : 1.5;
+  const wagAmp = pose.happyPulse > 0.1 || isGreet || isPlay ? 32 : isRoam ? 18 * spd + 5 : isDrink ? 12 : isSleep ? 3 : 10;
   const tailBaseAngle = (isSleep ? 54 : isSit ? 18 : isStretch ? -30 : -18) + Math.sin(t * wagFreq) * wagAmp;
 
   // Head pitch & ear micro-life
   const headPitch =
-    isSniff
-      ? 24 + Math.sin(t * 7.5) * 4
-      : isGreet
-        ? -12 + Math.sin(t * 5.5) * 5
-        : isSleep
-          ? 14
-          : isStretch
-            ? 20
-            : isSit
-              ? 14 + Math.sin(t * 1.4) * 3
-              : Math.sin(phase * 2) * 3 * spd;
-  const earBounce = (isRoam ? Math.sin(phase * 2 - 0.5) * 8 * spd : 0) + safeNum(pose.earTwitch) * 14;
+    isDrink
+      ? 31 + Math.sin(t * 9.5) * 6.5
+      : isSniff
+        ? 24 + Math.sin(t * 7.5) * 4
+        : isPlay
+          ? -14 + Math.sin(t * 7.5) * 7
+          : isGreet
+            ? -12 + Math.sin(t * 5.5) * 5
+            : isSleep
+              ? 14
+              : isStretch
+                ? 20
+                : isSit
+                  ? 14 + Math.sin(t * 1.4) * 3
+                  : Math.sin(phase * 2) * 3 * spd;
+  const earBounce = (isRoam ? Math.sin(phase * 2 - 0.5) * 8 * spd : isPlay ? Math.sin(t * 12) * 10 : 0) + safeNum(pose.earTwitch) * 14;
   const eyeScaleY = isSleep ? 0.12 : Math.max(0.1, 1 - safeNum(pose.blink) * 0.9);
 
   // Back/front leg angles per posture (grounded on shadow cy=77)
@@ -420,39 +434,43 @@ const ArticulatedCatSvg: React.FC<{ pose: AnimalRigPose }> = ({ pose }) => {
   const isSleep = pose.mode === 'sleep';
   const isStretch = pose.mode === 'stretch';
   const isGreet = pose.mode === 'greet';
+  const isDrink = pose.mode === 'drink';
+  const isPlay = pose.mode === 'play';
 
   // Feline 4-beat lateral walk cycle (never glides; clean folded postures for sit/crouch/sleep)
-  const fl = isRoam ? Math.sin(phase) * 26 * spd : isSit ? 6 : isStretch ? -38 : 0;
-  const fr = isRoam ? Math.sin(phase + Math.PI) * 26 * spd : isSit ? 10 : isStretch ? -32 : 0;
+  const fl = isRoam ? Math.sin(phase) * 26 * spd : isSit ? 6 : isStretch ? -38 : isPlay ? Math.sin(t * 13) * 18 : 0;
+  const fr = isRoam ? Math.sin(phase + Math.PI) * 26 * spd : isSit ? 10 : isStretch ? -32 : isPlay ? Math.sin(t * 13 + Math.PI) * 18 : 0;
   const bl = isRoam ? Math.sin(phase + Math.PI * 0.5) * 25 * spd : isStretch ? 14 : 0;
   const br = isRoam ? Math.sin(phase + Math.PI * 1.5) * 25 * spd : isStretch ? 18 : 0;
 
-  const liftFL = isRoam ? Math.max(0, -Math.cos(phase)) * 4.6 * spd : 0;
-  const liftFR = isRoam ? Math.max(0, -Math.cos(phase + Math.PI)) * 4.6 * spd : 0;
+  const liftFL = isRoam ? Math.max(0, -Math.cos(phase)) * 4.6 * spd : isPlay ? Math.max(0, -Math.cos(t * 13)) * 4.2 : 0;
+  const liftFR = isRoam ? Math.max(0, -Math.cos(phase + Math.PI)) * 4.6 * spd : isPlay ? Math.max(0, -Math.cos(t * 13 + Math.PI)) * 4.2 : 0;
   const liftBL = isRoam ? Math.max(0, -Math.cos(phase + Math.PI * 0.5)) * 4.4 * spd : 0;
   const liftBR = isRoam ? Math.max(0, -Math.cos(phase + Math.PI * 1.5)) * 4.4 * spd : 0;
 
   const prowlLow = isRoam ? 2.2 * spd + Math.sin(phase * 2) * 1.5 * spd : 0;
   const greetHop = isGreet ? -Math.abs(Math.sin(t * 6.5)) * 3.5 : 0;
+  const playHop = isPlay ? -Math.abs(Math.sin(t * 8.8)) * 5.6 : 0;
   const bodyY =
-    (isSleep ? 17 : isCrouch ? 13 : isSit ? 3 : isStretch ? 2 : 0) +
+    (isSleep ? 17 : isCrouch ? 13 : isSit ? 3 : isStretch || isDrink ? 2 : 0) +
     prowlLow +
-    greetHop -
+    greetHop +
+    playHop -
     Math.abs(Math.sin(t * 9)) * 5 * safeNum(pose.happyPulse) +
     breath * 0.6;
 
-  const spinePitch = isSit ? -20 : isStretch ? 14 : isCrouch ? 3 : 0;
+  const spinePitch = isSit ? -20 : isStretch ? 14 : isDrink ? 10 + Math.sin(t * 8) * 3 : isPlay ? -5 + Math.sin(t * 7) * 4 : isCrouch ? 3 : 0;
 
   // 3-segment expressive feline tail (graceful S-curve + sudden flicks!)
-  const flickWave = Math.sin(t * (isCrouch ? 5.6 : 2.8)) + Math.sin(t * 7.1) * 0.25;
-  const tailSeg1 = (isSleep ? 68 : isSit ? 26 : isCrouch ? 18 : -28) + flickWave * (isSleep ? 2.5 : 16);
+  const flickWave = Math.sin(t * (isCrouch || isPlay ? 6.4 : 2.8)) + Math.sin(t * 7.1) * 0.25;
+  const tailSeg1 = (isSleep ? 68 : isSit ? 26 : isCrouch ? 18 : -28) + flickWave * (isSleep ? 2.5 : isPlay ? 22 : 16);
   const tailSeg2 = (isSleep ? 24 : -18) + Math.sin(t * 3.4 - 0.9) * (isSleep ? 3 : 22);
   const tailSeg3 = (isSleep ? 16 : -16) + Math.sin(t * 4.1 - 1.7) * (isSleep ? 2.5 : 24);
 
   // Sharp crisp cat ear twitch
   const twitchDeg = safeNum(pose.earTwitch) * 26;
   const eyeScaleY = isSleep ? 0.1 : Math.max(0.12, 1 - safeNum(pose.blink) * 0.88);
-  const headPitch = isSleep ? 12 : isCrouch ? 5 : isSit ? 16 : isStretch ? 14 : 2;
+  const headPitch = isDrink ? 28 + Math.sin(t * 9.5) * 6 : isSleep ? 12 : isPlay ? -10 + Math.sin(t * 8) * 5 : isCrouch ? 5 : isSit ? 16 : isStretch ? 14 : 2;
   const groundedLegs = !isSleep && !isCrouch;
 
   return (

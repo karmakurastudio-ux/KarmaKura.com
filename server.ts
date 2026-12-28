@@ -22,6 +22,62 @@ const audioAi = process.env.GEMINI_API_KEY
     })
   : null;
 
+// Dedicated module-scope Gemini client for Nano Banana 3 macro crystal photography
+const crystalImageAi = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+const CRYSTAL_IMAGE_MODEL = 'gemini-nano-banana-3';
+const MAX_CRYSTAL_IMAGE_CACHE = 48;
+
+interface CrystalImageCacheEntry {
+  imageUrl: string;
+  mimeType: string;
+  model: string;
+  createdAt: number;
+}
+
+const crystalImageCache = new Map<string, CrystalImageCacheEntry>();
+const inFlightCrystalImages = new Map<string, Promise<CrystalImageCacheEntry>>();
+
+function normalizeMineralCacheKey(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+function buildCrystalMacroPrompt(params: {
+  mineralName: string;
+  mineralFormula: string;
+  colorHint: string;
+}): string {
+  const safeName = params.mineralName.replace(/[^\p{L}\p{N}\s()\-.,/]/gu, '').trim().slice(0, 80);
+  const safeFormula = params.mineralFormula.replace(/[^\p{L}\p{N}\s()₀-₉⁺⁻\-.,/]/gu, '').trim().slice(0, 60);
+  const safeColor = params.colorHint.replace(/[^a-zA-Z0-9#\s,\-]/g, '').trim().slice(0, 40);
+
+  return [
+    `Photorealistic editorial macro photography of an authentic ${safeName}`,
+    safeFormula ? `(${safeFormula})` : '',
+    'mineral crystal specimen, showing one natural raw cluster alongside a smooth tumbled stone.',
+    safeColor ? `Natural mineral hues around ${safeColor} with realistic crystalline zoning and translucency.` : '',
+    'Resting on a dark honed matte slate stone surface.',
+    'Dramatic low-key studio lighting with a soft warm rim light revealing crisp facets, internal inclusions, and subtle surface reflections.',
+    'Shot on 100mm f/2.8 macro lens, shallow depth of field, tack-sharp focal plane on the crystal edges, museum catalog quality.',
+    'No text, no labels, no watermark, no hands, no people, no synthetic glow effects.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 const TTS_LANG_BCP47: Record<string, string> = {
   th: 'th-TH',
   ja: 'ja-JP',
@@ -1055,6 +1111,156 @@ async function startServer() {
         engine: 'system',
         rateLimited: false,
         retryAfterMs: 0,
+      });
+    }
+  });
+
+  // Crystal Macro Specimen Photography (Nano Banana 3 with server memory cache & strict error propagation)
+  app.post('/api/crystal/image', async (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawId = String(body.mineralId || '').trim().slice(0, 64);
+    const rawName = String(body.mineralName || '').trim().slice(0, 80);
+    const rawFormula = String(body.mineralFormula || '').trim().slice(0, 60);
+    const rawColor = String(body.colorHint || '').trim().slice(0, 40);
+    const forceRefresh = Boolean(body.forceRefresh);
+
+    const cacheKey = normalizeMineralCacheKey(rawId || rawName);
+    if (!cacheKey || !rawName) {
+      res.status(400).json({
+        error: 'A valid mineral name or id is required.',
+        retryable: false,
+      });
+      return;
+    }
+
+    if (!forceRefresh) {
+      const hit = crystalImageCache.get(cacheKey);
+      if (hit) {
+        // Refresh LRU order
+        crystalImageCache.delete(cacheKey);
+        crystalImageCache.set(cacheKey, hit);
+        res.json({
+          imageUrl: hit.imageUrl,
+          mimeType: hit.mimeType,
+          model: hit.model,
+          mineralKey: cacheKey,
+          cached: true,
+        });
+        return;
+      }
+    }
+
+    if (!crystalImageAi) {
+      res.status(503).json({
+        error: 'Crystal image generation is not configured on the server.',
+        code: 'MISSING_API_KEY',
+        retryable: false,
+      });
+      return;
+    }
+
+    try {
+      let pending = !forceRefresh ? inFlightCrystalImages.get(cacheKey) : undefined;
+      if (!pending) {
+        const prompt = buildCrystalMacroPrompt({
+          mineralName: rawName,
+          mineralFormula: rawFormula,
+          colorHint: rawColor,
+        });
+
+        pending = (async () => {
+          const interaction = await crystalImageAi.interactions.create({
+            model: CRYSTAL_IMAGE_MODEL,
+            input: prompt,
+            response_format: {
+              type: 'image',
+              aspect_ratio: '4:3',
+              image_size: '1K',
+            },
+            store: false,
+          });
+
+          let imageData: string | undefined = interaction.output_image?.data;
+          let mimeType: string = interaction.output_image?.mime_type || 'image/png';
+
+          if (!imageData) {
+            for (const step of interaction.steps ?? []) {
+              if (step.type === 'model_output') {
+                for (const block of step.content ?? []) {
+                  if (block.type === 'image' && block.data) {
+                    imageData = block.data;
+                    mimeType = block.mime_type || 'image/png';
+                    break;
+                  }
+                }
+              }
+              if (imageData) break;
+            }
+          }
+
+          if (!imageData) {
+            throw new Error(
+              `No image returned by ${CRYSTAL_IMAGE_MODEL} (status: ${interaction.status || 'unknown'}).`
+            );
+          }
+
+          const entry: CrystalImageCacheEntry = {
+            imageUrl: `data:${mimeType};base64,${imageData}`,
+            mimeType,
+            model: CRYSTAL_IMAGE_MODEL,
+            createdAt: Date.now(),
+          };
+
+          if (crystalImageCache.size >= MAX_CRYSTAL_IMAGE_CACHE) {
+            const oldestKey = crystalImageCache.keys().next().value;
+            if (oldestKey) crystalImageCache.delete(oldestKey);
+          }
+          crystalImageCache.set(cacheKey, entry);
+          return entry;
+        })().finally(() => {
+          inFlightCrystalImages.delete(cacheKey);
+        });
+
+        inFlightCrystalImages.set(cacheKey, pending);
+      }
+
+      const result = await pending;
+      res.json({
+        imageUrl: result.imageUrl,
+        mimeType: result.mimeType,
+        model: result.model,
+        mineralKey: cacheKey,
+        cached: false,
+      });
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const safeMsg = rawMsg.replace(/AIza[0-9A-Za-z_\-]{20,}/g, '[redacted]').slice(0, 220);
+
+      let status = 502;
+      let friendlyError = 'Unable to generate crystal specimen photograph. Please retry.';
+      let code = 'IMAGE_GEN_FAILED';
+
+      if (isRateLimitErrorMessage(safeMsg)) {
+        status = 429;
+        code = 'RATE_LIMITED';
+        friendlyError = 'Crystal photo generator is temporarily rate-limited. Please retry in a moment.';
+      } else if (/\b401\b|\b403\b|API_KEY|PERMISSION_DENIED|billing|paid/i.test(safeMsg)) {
+        status = 403;
+        code = 'AUTH_OR_BILLING_REQUIRED';
+        friendlyError = 'A paid Gemini API key with image access is required to generate crystal photos.';
+      } else if (/\b400\b|INVALID_ARGUMENT/i.test(safeMsg)) {
+        status = 400;
+        code = 'INVALID_REQUEST';
+        friendlyError = `Crystal photo request was rejected: ${safeMsg}`;
+      } else if (safeMsg) {
+        friendlyError = `Crystal photo generation failed: ${safeMsg}`;
+      }
+
+      console.warn(`[CrystalImage] Failed for "${cacheKey}" (${status}/${code}): ${safeMsg}`);
+      res.status(status).json({
+        error: friendlyError,
+        code,
+        retryable: true,
       });
     }
   });

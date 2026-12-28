@@ -19,16 +19,22 @@ import { PORTAL_THEMES } from './lib/portalTheme';
 import { CHAMBER_ATMOSPHERE } from './lib/chamberAtmosphere';
 import type { QuestCompletionPayload } from './components/SoulResonanceQuest';
 import {
+  detectBrowserPreferredLocale,
+  detectInitialDisplayLocale,
   detectInitialLanguage,
   detectInitialPortal,
   dismissThaiLocaleSuggestion,
+  fetchSuggestedLocaleByIp,
   getLanguageDirection,
+  HEADER_LOCALE_OPTIONS,
   PORTAL_ORDER,
   PORTALS,
   shouldSuggestThaiLocale,
   SUPPORTED_LANGUAGES,
   t,
   UI_COPY,
+  UiLocaleCode,
+  VALID_LANGS,
 } from './lib/i18n';
 import {
   getCanonicalPortalUrl,
@@ -327,6 +333,12 @@ const PortalLoadingFallback: React.FC = () => (
 
 export function App() {
   const [portal, setPortal] = useState<PortalId>(() => detectInitialPortal());
+  const [displayLocale, setDisplayLocale] = useState<UiLocaleCode>(() =>
+    detectInitialDisplayLocale()
+  );
+  const [suggestedLocale, setSuggestedLocale] = useState<UiLocaleCode | null>(() =>
+    detectBrowserPreferredLocale()
+  );
   const [lang, setLang] = useState<Language>(() => detectInitialLanguage());
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -665,7 +677,8 @@ export function App() {
   const copy = UI_COPY[lang];
   const currentMeta = PORTALS[portal];
   const activeLanguageInfo =
-    SUPPORTED_LANGUAGES.find((item) => item.code === lang) || SUPPORTED_LANGUAGES[0];
+    HEADER_LOCALE_OPTIONS.find((item) => item.code === displayLocale) ||
+    HEADER_LOCALE_OPTIONS[HEADER_LOCALE_OPTIONS.length - 1];
   const occasion = useMemo(
     () => buildLiveOccasionGreeting(now, lang, profile),
     [now, lang, profile]
@@ -1001,8 +1014,8 @@ export function App() {
   }, [reducedMotion]);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = getLanguageDirection(lang);
+    document.documentElement.lang = displayLocale;
+    document.documentElement.dir = getLanguageDirection(displayLocale);
     const title = currentMeta.seoTitle[lang];
     const description = currentMeta.seoDescription[lang];
     const canonicalUrl = getCanonicalPortalUrl(portal);
@@ -1043,11 +1056,27 @@ export function App() {
     }
 
     try {
-      window.localStorage.setItem('karmakura_lang', lang);
+      window.localStorage.setItem('karmakura_lang', displayLocale);
     } catch {
       // ignore
     }
-  }, [lang, portal, currentMeta]);
+  }, [displayLocale, lang, portal, currentMeta]);
+
+  // Non-blocking IP country fallback (zero GPS prompt) to highlight local language row
+  useEffect(() => {
+    if (suggestedLocale) return;
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 2800);
+    fetchSuggestedLocaleByIp(ctrl.signal)
+      .then((detected) => {
+        if (detected) setSuggestedLocale(detected);
+      })
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [suggestedLocale]);
 
   useEffect(() => {
     if (journeyActive && JOURNEY_STEPS.includes(portal as JourneyStepId)) {
@@ -1798,9 +1827,23 @@ export function App() {
     navigatePortal('community');
   };
 
-  const handleSelectLanguage = (nextLang: Language) => {
-    setLang(nextLang);
-    persistProfileUpdate((prev) => ({ ...prev, preferredLang: nextLang }));
+  const handleSelectLanguage = (nextLang: UiLocaleCode) => {
+    setDisplayLocale(nextLang);
+    try {
+      window.localStorage.setItem('karmakura_lang', nextLang);
+    } catch {
+      // ignore
+    }
+    if (VALID_LANGS.includes(nextLang as Language)) {
+      const resolved = nextLang as Language;
+      setLang(resolved);
+      persistProfileUpdate((prev) => ({ ...prev, preferredLang: resolved }));
+    } else {
+      // Hebrew renders full RTL chrome safely while keeping complete English copy fallback
+      setLang('en');
+    }
+    document.documentElement.lang = nextLang;
+    document.documentElement.dir = getLanguageDirection(nextLang);
   };
 
   const handleSelectTextScale = (nextScale: TextScale) => {
@@ -1979,8 +2022,8 @@ export function App() {
             }}
             className="group liquid-press inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#C9A25E] rounded-full pr-1"
           >
-            <span className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0 aspect-square shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
-              <KarmakuraLogoMark reactive className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 aspect-square" />
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 aspect-square shadow-[0_0_12px_rgba(212,175,106,0.22)]">
+              <KarmakuraLogoMark reactive className="w-7 h-7 shrink-0 aspect-square" />
             </span>
             <span className="text-[15px] sm:text-[17px] font-wordmark font-semibold tracking-[0.06em] uppercase neon-rainbow-text shrink-0">
               Karmakura
@@ -2112,29 +2155,51 @@ export function App() {
                     right: langMenuPos.right,
                     zIndex: 9999,
                   }}
-                  className="ios-spring-up w-44 p-1.5 rounded-3xl liquid-glass-sheet shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+                  className="ios-spring-up w-48 p-1.5 rounded-3xl liquid-glass-sheet shadow-[0_24px_60px_rgba(0,0,0,0.68)] space-y-0.5"
                 >
-                  {SUPPORTED_LANGUAGES.map((item) => (
-                    <button
-                      key={item.code}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        handleSelectLanguage(item.code);
-                        setLangMenuOpen(false);
-                      }}
-                      className={`liquid-press w-full flex items-center justify-between px-3 py-1.5 rounded-2xl text-xs ${
-                        item.code === lang
-                          ? 'bg-white/[0.16] text-white font-semibold border border-white/20'
-                          : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
-                      }`}
-                    >
-                      <span>{item.nativeLabel}</span>
-                      <span className="font-mono-tabular text-[10px] text-white/55">
-                        {item.code}
-                      </span>
-                    </button>
-                  ))}
+                  {HEADER_LOCALE_OPTIONS.map((item) => {
+                    const isActive = item.code === displayLocale;
+                    const isSuggested = Boolean(suggestedLocale && item.code === suggestedLocale);
+                    const highlight = isActive || isSuggested;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleSelectLanguage(item.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`liquid-press w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl text-xs transition-all ${
+                          highlight
+                            ? 'lang-glow-pill text-white font-semibold border border-white/25'
+                            : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
+                        }`}
+                      >
+                        <span
+                          dir={item.dir}
+                          className={highlight ? 'lang-shimmer-text font-semibold tracking-[0.01em]' : ''}
+                        >
+                          {item.nativeLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          {highlight && (
+                            <span
+                              aria-hidden="true"
+                              className={`lang-pulse-dot w-1.5 h-1.5 rounded-full ${
+                                isActive
+                                  ? 'bg-[#7DD3FC] shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                                  : 'bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.9)]'
+                              }`}
+                            />
+                          )}
+                          <span className="font-mono-tabular text-[10px] uppercase text-white/60">
+                            {item.code}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>,
                 document.body
               )}
@@ -2235,7 +2300,7 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-16 sm:pb-20 min-w-0"
+              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-12 min-w-0"
             >
               {/* Refined Inner Sanctuary Room Header (chambers with banners render their own integrated header) */}
               {portal !== 'home' && !hasMergedBanner && (

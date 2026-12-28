@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Cookie, Droplets, Footprints, Heart, Moon, Sparkles } from 'lucide-react';
+import { Cookie, Droplets, Footprints, Heart, Moon, Music2, Sparkles } from 'lucide-react';
 import { Language } from '../types';
 import { jungleAudioEngine } from '../lib/jungleAudioEngine';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 import {
   CompanionBondState,
   getCompanionMood,
@@ -544,8 +545,11 @@ const SingleLivingSanctuaryPair: React.FC<
 
   const isReduced = reducedMotion || sysReduced;
 
+  const { effectiveTheme } = useSanctuaryTheme();
+  const rimHex = effectiveTheme.ledHex || effectiveTheme.accentHex || '#D4AF6A';
+
   // =========================================================================
-  // 1. ARTICULATED GROUND COMPANION ENGINE (GAIT-COUPLED PHYSICS)
+  // 1. ARTICULATED GROUND COMPANION ENGINE (DAILY ROUTINE: PATROL · DRINK · PLAY · SLEEP)
   // =========================================================================
   const animalNodeRef = useRef<HTMLDivElement | null>(null);
   const animalSimRef = useRef({
@@ -554,6 +558,8 @@ const SingleLivingSanctuaryPair: React.FC<
     targetX: 160,
     facing: 1 as 1 | -1,
     mode: 'sit' as CompanionGaitMode,
+    pendingGoal: null as null | 'drink' | 'sleep' | 'play',
+    routineStep: 0,
     stridePhase: 0,
     timeSec: 0,
     happyPulse: 0,
@@ -575,9 +581,11 @@ const SingleLivingSanctuaryPair: React.FC<
   });
   const [animalFacing, setAnimalFacing] = useState<1 | -1>(1);
   const [hearts, setHearts] = useState<number[]>([]);
+  const [notes, setNotes] = useState<number[]>([]);
   const [sparkles, setSparkles] = useState<{ id: number; tone: 'gold' | 'aqua' }[]>([]);
   const [treatFx, setTreatFx] = useState<number | null>(null);
   const [waterFx, setWaterFx] = useState<number | null>(null);
+  const [petBounceKey, setPetBounceKey] = useState(0);
   const [careMenuPinned, setCareMenuPinned] = useState(false);
   const [birdSparkle, setBirdSparkle] = useState<number | null>(null);
   const [bondState, setBondState] = useState<CompanionBondState>(() => readCompanionBond());
@@ -592,6 +600,32 @@ const SingleLivingSanctuaryPair: React.FC<
 
   const companionMood = getCompanionMood(bondState);
   const companionMoodLabel = getCompanionMoodLabel(companionMood);
+
+  // Subtle live mood label shown on hover matching current daily routine
+  const liveMoodPillLabel = (() => {
+    if (animalPose.happyPulse > 0.25) return 'Happy';
+    switch (animalPose.mode) {
+      case 'sleep':
+        return 'Sleepy';
+      case 'drink':
+        return 'Thirsty';
+      case 'play':
+        return 'Playful';
+      case 'greet':
+        return 'Friendly';
+      case 'sniff':
+        return 'Curious';
+      case 'stretch':
+        return 'Cozy';
+      case 'crouch':
+      case 'sit':
+        return companionMoodLabel || 'Calm';
+      default:
+        return companionMoodLabel || 'Happy';
+    }
+  })();
+
+  const isLeftCornerPet = slotIndex % 2 === 0;
 
   const pickSafeGroundTarget = useCallback(
     (currentX: number, companionWidth: number, isCat: boolean): number => {
@@ -755,8 +789,10 @@ const SingleLivingSanctuaryPair: React.FC<
             other.lastGreetMs = nowMs;
             const heartId = nowMs + slotIndex;
             setHearts((prev) => [...prev.slice(-2), heartId]);
+            setNotes((prev) => [...prev.slice(-2), heartId + 17]);
             window.setTimeout(() => {
               setHearts((prev) => prev.filter((item) => item !== heartId));
+              setNotes((prev) => prev.filter((item) => item !== heartId + 17));
             }, 1250);
             break;
           }
@@ -770,15 +806,33 @@ const SingleLivingSanctuaryPair: React.FC<
 
         if (absDx < 3.5 && Math.abs(s.vx) < 8) {
           s.vx = 0;
-          if (spec.id === 'cat') {
+          if (s.pendingGoal === 'drink') {
+            s.pendingGoal = null;
+            s.mode = 'drink';
+            // Face the corner edge water bowl
+            const bowlFace: 1 | -1 = isLeftCornerPet ? -1 : 1;
+            if (bowlFace !== s.facing) {
+              s.facing = bowlFace;
+              setAnimalFacing(bowlFace);
+            }
+            s.modeTimerSec = 5.2 + Math.random() * 1.8;
+          } else if (s.pendingGoal === 'play') {
+            s.pendingGoal = null;
+            s.mode = 'play';
+            s.modeTimerSec = 4.6 + Math.random() * 2.0;
+          } else if (s.pendingGoal === 'sleep') {
+            s.pendingGoal = null;
+            s.mode = 'sleep';
+            s.modeTimerSec = 8.5 + Math.random() * 4.5;
+          } else if (spec.id === 'cat') {
             s.mode = 'crouch';
-            s.modeTimerSec = 3.0 + Math.random() * 2.4;
+            s.modeTimerSec = 2.8 + Math.random() * 2.0;
           } else if (spec.id === 'turtle' || spec.id === 'snail') {
             s.mode = 'sit';
-            s.modeTimerSec = 4.2 + Math.random() * 3.0;
+            s.modeTimerSec = 3.8 + Math.random() * 2.4;
           } else {
             s.mode = 'sniff';
-            s.modeTimerSec = 2.2 + Math.random() * 1.4;
+            s.modeTimerSec = 2.0 + Math.random() * 1.4;
           }
         } else {
           const dir: 1 | -1 = dx >= 0 ? 1 : -1;
@@ -805,42 +859,50 @@ const SingleLivingSanctuaryPair: React.FC<
 
         s.modeTimerSec -= dt;
         if (s.modeTimerSec <= 0) {
-          if (s.mode === 'greet') {
+          if (s.mode === 'drink') {
+            s.happyPulse = 0.65;
+            s.mode = 'sit';
+            s.modeTimerSec = 2.8 + Math.random() * 1.8;
+          } else if (s.mode === 'play') {
+            const noteId = nowMs + slotIndex + 5;
+            setNotes((prev) => [...prev.slice(-2), noteId]);
+            window.setTimeout(() => {
+              setNotes((prev) => prev.filter((item) => item !== noteId));
+            }, 1100);
+            s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
+            s.modeTimerSec = 2.6 + Math.random() * 1.8;
+          } else if (s.mode === 'greet') {
             s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
             s.mode = 'roam';
-          } else if (s.mode === 'sniff') {
-            s.mode = Math.random() < 0.45 ? 'roam' : 'sit';
-            s.modeTimerSec = s.mode === 'sit' ? 3.6 + Math.random() * 2.6 : 0;
-            if (s.mode === 'roam') {
+          } else if (s.mode === 'sleep') {
+            s.mode = spec.id === 'turtle' || spec.id === 'snail' ? 'sit' : 'stretch';
+            s.modeTimerSec = 2.4;
+          } else {
+            // Structured daily routine cycle: PATROL -> DRINK -> PLAY -> SLEEP -> PATROL
+            const step = s.routineStep % 4;
+            s.routineStep += 1;
+            if (step === 0) {
+              // Walk calmly to corner water bowl for DRINK
+              s.pendingGoal = 'drink';
+              const bowlX = isLeftCornerPet
+                ? activeSpan.minX + 18
+                : Math.max(activeSpan.minX, activeSpan.maxX - 18);
+              s.targetX = bowlX;
+              s.mode = 'roam';
+            } else if (step === 1) {
+              // Short patrol then playful hop & chase
+              s.pendingGoal = 'play';
               s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
-            }
-          } else if (s.mode === 'crouch') {
-            s.mode = Math.random() < 0.36 ? 'sleep' : 'roam';
-            s.modeTimerSec = s.mode === 'sleep' ? 7.5 + Math.random() * 4.0 : 0;
-            if (s.mode === 'roam') {
-              if (activeSpans.length >= 2 && Math.random() < 0.38 && ledgeSwitchTimeoutRef.current === null) {
-                const otherSpan = activeSpans.find((sp) => sp !== activeSpan) || activeSpans[0];
-                const isMovingRight = otherSpan.minX > activeSpan.minX;
-                setLedgeTransitioning(true);
-                ledgeSwitchTimeoutRef.current = window.setTimeout(() => {
-                  ledgeSwitchTimeoutRef.current = null;
-                  s.x = isMovingRight ? otherSpan.minX + 6 : otherSpan.maxX - 6;
-                  s.targetX = isMovingRight
-                    ? otherSpan.maxX - Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25)
-                    : otherSpan.minX + Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25);
-                  s.vx = 0;
-                  setLedgeTransitioning(false);
-                }, 240);
-              } else {
-                s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, true);
-              }
-            }
-          } else if (s.mode === 'sit') {
-            if (Math.random() < 0.32) {
-              s.mode = 'sleep';
-              s.modeTimerSec = 8.0 + Math.random() * 4.5;
+              s.mode = 'roam';
+            } else if (step === 2) {
+              // Curl up on glowing cushion for SLEEP
+              s.pendingGoal = 'sleep';
+              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+              s.mode = 'roam';
             } else {
-              if (activeSpans.length >= 2 && Math.random() < 0.38 && ledgeSwitchTimeoutRef.current === null) {
+              // Calm patrol walk with natural pauses
+              s.pendingGoal = null;
+              if (activeSpans.length >= 2 && Math.random() < 0.25 && ledgeSwitchTimeoutRef.current === null) {
                 const otherSpan = activeSpans.find((sp) => sp !== activeSpan) || activeSpans[0];
                 const isMovingRight = otherSpan.minX > activeSpan.minX;
                 setLedgeTransitioning(true);
@@ -858,12 +920,6 @@ const SingleLivingSanctuaryPair: React.FC<
               }
               s.mode = 'roam';
             }
-          } else if (s.mode === 'sleep') {
-            s.mode = spec.id === 'turtle' || spec.id === 'snail' ? 'sit' : 'stretch';
-            s.modeTimerSec = 2.4;
-          } else if (s.mode === 'stretch') {
-            s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
-            s.mode = 'roam';
           }
         }
       }
@@ -941,15 +997,19 @@ const SingleLivingSanctuaryPair: React.FC<
     const s = animalSimRef.current;
     s.happyPulse = 1;
     s.vx = 0;
-    s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
-    s.modeTimerSec = 4.5;
+    s.pendingGoal = null;
+    s.mode = 'play';
+    s.modeTimerSec = 3.2;
+    setPetBounceKey((k) => k + 1);
     setCareMenuPinned(true);
-    window.setTimeout(() => setCareMenuPinned(false), 4500);
+    window.setTimeout(() => setCareMenuPinned(false), 3200);
     const id = Date.now();
     setHearts((prev) => [...prev.slice(-2), id]);
+    setNotes((prev) => [...prev.slice(-1), id + 11]);
     triggerSparkleBurst('gold');
     window.setTimeout(() => {
       setHearts((prev) => prev.filter((item) => item !== id));
+      setNotes((prev) => prev.filter((item) => item !== id + 11));
     }, 1300);
   };
 
@@ -985,8 +1045,9 @@ const SingleLivingSanctuaryPair: React.FC<
     recordCompanionCare('water');
     const s = animalSimRef.current;
     s.vx = 0;
-    s.mode = 'sniff';
-    s.modeTimerSec = 3.2;
+    s.pendingGoal = null;
+    s.mode = 'drink';
+    s.modeTimerSec = 4.6;
     const id = Date.now();
     setWaterFx(id);
     triggerSparkleBurst('aqua');
@@ -1340,23 +1401,70 @@ const SingleLivingSanctuaryPair: React.FC<
 
   const companionNodes = (
     <>
-      {/* 1. ARTICULATED GROUND COMPANION (UNCLIPPED DOCUMENT-BODY PORTAL ON OPEN FOREGROUND LEDGES) */}
+      {/* Corner Water Bowl Prop (strictly behind dock inside the lane) */}
+      {spec && hasClearLedge && (
+        <div
+          aria-hidden="true"
+          className={`fixed bottom-[2px] z-30 pointer-events-none select-none ${
+            isLeftCornerPet ? 'left-4' : 'right-4'
+          }`}
+        >
+          <div className="relative w-7 h-3.5 flex items-end justify-center">
+            {animalPose.mode === 'drink' && !isReduced && (
+              <>
+                <span
+                  className="water-ripple-ring absolute top-1 left-1/2 w-5 h-2 rounded-full border border-[#7CD2FA]/85"
+                />
+                <span
+                  className="water-ripple-ring absolute top-1 left-1/2 w-5 h-2 rounded-full border border-[#BCEBFF]/70"
+                  style={{ animationDelay: '0.55s' }}
+                />
+              </>
+            )}
+            <svg viewBox="0 0 36 18" className="w-7 h-3.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+              <ellipse cx="18" cy="14.5" rx="14" ry="2.6" fill="rgba(0,0,0,0.42)" />
+              <path
+                d="M5 7C5 13 9.5 15.5 18 15.5C26.5 15.5 31 13 31 7Z"
+                fill="#2C262E"
+                stroke="rgba(212,175,106,0.52)"
+                strokeWidth="1.2"
+              />
+              <ellipse cx="18" cy="7" rx="13" ry="3.2" fill="#1C3A4F" stroke="rgba(212,175,106,0.45)" strokeWidth="0.9" />
+              <ellipse cx="18" cy="7.2" rx="10.2" ry="2.1" fill="#5BBCE8" fillOpacity="0.82" />
+              <ellipse cx="14.5" cy="6.6" rx="3.2" ry="0.7" fill="#E3F7FF" fillOpacity="0.75" />
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* 1. ARTICULATED GROUND COMPANION (SEPARATE z-30 LANE BEHIND THE FLOATING DOCK) */}
       {spec && hasClearLedge && (
         <CompanionRigGuard resetKey={spec.id}>
           <div
             ref={animalNodeRef}
             style={{ willChange: 'transform', transform: 'translate3d(20px, 0, 0)' }}
-            className={`fixed left-0 bottom-1 z-[55] pointer-events-none select-none group/companion transition-opacity duration-250 ${
+            className={`fixed left-0 bottom-[2px] z-30 pointer-events-none select-none group/companion transition-opacity duration-250 ${
               ledgeTransitioning ? 'opacity-0' : 'opacity-100'
-            } scale-[0.62] lg:scale-[0.68] origin-bottom-left`}
+            } scale-[0.64] lg:scale-[0.70] origin-bottom-left`}
           >
-            {/* Compact frosted Care Pill (Pet · Treat · Water + Bond/Mood meter + Pose controls) */}
+            {/* Subtle Hover Mood Pill */}
             <div
-              className={`pointer-events-auto absolute -top-[62px] ${
+              className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#120F16]/88 border border-white/15 backdrop-blur-md text-[10px] font-semibold tracking-wide text-[#F3DFB6] shadow-[0_4px_12px_rgba(0,0,0,0.55)] whitespace-nowrap transition-all duration-150 ${
                 careMenuPinned
                   ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 translate-y-1.5 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0'
-              } transition-all duration-200 flex flex-col gap-1 px-2 py-1.5 rounded-2xl bg-[#14070B]/88 ring-1 ring-inset ring-white/14 shadow-[0_14px_30px_rgba(0,0,0,0.82)] backdrop-blur-xl whitespace-nowrap ${
+                  : 'opacity-0 translate-y-1 group-hover/companion:opacity-100 group-hover/companion:translate-y-0'
+              }`}
+            >
+              {liveMoodPillLabel}
+            </div>
+
+            {/* Compact frosted Care Pill (revealed on focus/click pin, positioned safely above hover pill) */}
+            <div
+              className={`pointer-events-auto absolute -top-[88px] ${
+                careMenuPinned
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-1.5 pointer-events-none group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0 group-focus-within/companion:pointer-events-auto'
+              } transition-all duration-200 flex flex-col gap-1 px-2 py-1.5 rounded-2xl bg-[#14070B]/90 ring-1 ring-inset ring-white/14 shadow-[0_14px_30px_rgba(0,0,0,0.82)] backdrop-blur-xl whitespace-nowrap ${
                 actionAlign === 'left'
                   ? 'left-0'
                   : actionAlign === 'right'
@@ -1364,7 +1472,6 @@ const SingleLivingSanctuaryPair: React.FC<
                     : 'left-1/2 -translate-x-1/2'
               }`}
             >
-              {/* Primary Care Row: Pet · Treat · Water + Tiny Bond Meter */}
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -1397,12 +1504,10 @@ const SingleLivingSanctuaryPair: React.FC<
                   <span>Water</span>
                 </button>
               </div>
-
-              {/* Quiet Bond / Mood bar + Pose icons */}
               <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-white/10">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[9px] font-semibold text-white/75 tracking-wide">
-                    {companionMoodLabel}
+                    {liveMoodPillLabel}
                   </span>
                   <div className="w-12 h-1 rounded-full bg-white/12 overflow-hidden">
                     <div
@@ -1434,7 +1539,7 @@ const SingleLivingSanctuaryPair: React.FC<
                     title={uiCopy.sit}
                     aria-label={uiCopy.sit}
                     className={`p-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                      animalPose.mode === 'sit' || animalPose.mode === 'crouch'
+                      animalPose.mode === 'sit' || animalPose.mode === 'crouch' || animalPose.mode === 'play'
                         ? 'text-[#F5DFA9] bg-[#D4AF6A]/20'
                         : 'text-white/55 hover:text-white'
                     }`}
@@ -1461,19 +1566,70 @@ const SingleLivingSanctuaryPair: React.FC<
             <button
               type="button"
               onClick={handlePetAnimal}
-              aria-label={`${localizedAnimalName} — ${companionMoodLabel} (${bondState.bond}%) · ${uiCopy.tapToPet}`}
-              title={`${localizedAnimalName} · ${companionMoodLabel} (${bondState.bond}%)`}
+              aria-label={`${localizedAnimalName} — ${liveMoodPillLabel} (${bondState.bond}%) · ${uiCopy.tapToPet}`}
+              title={`${localizedAnimalName} · ${liveMoodPillLabel}`}
               style={{ width: spec.widthPx, height: spec.heightPx }}
-              className={`pointer-events-auto relative block focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-xl cursor-pointer ${
-                animalPose.happyPulse > 0.25 && !isReduced ? 'retriever-hop' : ''
-              }`}
+              className={`pointer-events-auto relative block focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-xl cursor-pointer`}
             >
+              {/* Soft ground contact shadow (compresses during hops, widens during sleep) */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 bottom-[2px] -translate-x-1/2 rounded-full transition-all duration-300"
+                style={{
+                  width:
+                    animalPose.mode === 'sleep'
+                      ? spec.widthPx * 0.88
+                      : animalPose.mode === 'play' || animalPose.happyPulse > 0.25
+                        ? spec.widthPx * 0.56
+                        : spec.widthPx * 0.72,
+                  height: animalPose.mode === 'sleep' ? 12 : 9,
+                  background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.56) 0%, rgba(0,0,0,0) 74%)',
+                }}
+              />
+
+              {/* Glowing cozy sleep cushion/mat underneath while SLEEPing */}
+              {animalPose.mode === 'sleep' && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 bottom-[1px] -translate-x-1/2 rounded-full"
+                  style={{
+                    width: spec.widthPx * 0.96,
+                    height: 18,
+                    background:
+                      'radial-gradient(ellipse at center, rgba(72,44,58,0.92) 0%, rgba(36,22,30,0.88) 65%, rgba(20,12,18,0) 100%)',
+                    boxShadow: `0 0 18px ${rimHex}55, inset 0 1px 0 rgba(255,235,190,0.38)`,
+                    border: `1px solid ${rimHex}66`,
+                  }}
+                />
+              )}
+
+              {/* Playful floating sparkle orb chased during PLAY */}
+              {animalPose.mode === 'play' && !isReduced && (
+                <span
+                  aria-hidden="true"
+                  className="play-orb-bob pointer-events-none absolute top-4 w-3.5 h-3.5 rounded-full"
+                  style={{
+                    [animalFacing === 1 ? 'right' : 'left']: '-8px',
+                    background: `radial-gradient(circle at 35% 35%, #FFFFFF, ${rimHex})`,
+                    boxShadow: `0 0 12px ${rimHex}, 0 0 4px #FFFFFF`,
+                  }}
+                />
+              )}
+
               <div
+                key={petBounceKey}
                 style={{
                   transform: `scaleX(${animalFacing})`,
                   transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  filter: `drop-shadow(0 0 5px ${rimHex}44) drop-shadow(0 6px 12px rgba(0,0,0,0.5))`,
                 }}
-                className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.48)]"
+                className={`relative z-10 w-full h-full ${
+                  animalPose.happyPulse > 0.2 && !isReduced
+                    ? 'retriever-hop'
+                    : animalPose.mode !== 'roam' && !isReduced
+                      ? 'companion-breathe'
+                      : ''
+                }`}
               >
                 <ArticulatedAnimalRig species={spec.id} pose={animalPose} />
               </div>
@@ -1490,21 +1646,22 @@ const SingleLivingSanctuaryPair: React.FC<
               )}
 
               {/* Animated water sip droplet */}
-              {waterFx !== null && !isReduced && (
+              {(waterFx !== null || animalPose.mode === 'drink') && !isReduced && (
                 <span
-                  key={waterFx}
+                  key={waterFx ?? 'drink-loop'}
                   aria-hidden="true"
-                  className="companion-water-drop absolute top-2 left-1/2 pointer-events-none text-[#7CD2FA]"
+                  className="companion-water-drop absolute top-4 pointer-events-none text-[#7CD2FA]"
+                  style={{ [animalFacing === 1 ? 'right' : 'left']: '2px' }}
                 >
-                  <Droplets className="w-4 h-4 fill-[#7CD2FA]/50 drop-shadow-[0_0_8px_rgba(124,210,250,0.8)]" />
+                  <Droplets className="w-3.5 h-3.5 fill-[#7CD2FA]/60 drop-shadow-[0_0_8px_rgba(124,210,250,0.85)]" />
                 </span>
               )}
 
-              {/* Drifting golden Z motes while curled up sleeping */}
+              {/* Drifting golden zZ motes while curled up sleeping */}
               {animalPose.mode === 'sleep' && !isReduced && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-1 right-2 pointer-events-none select-none font-serif font-bold text-[#D4AF6A] dark:text-[#F3D48B]"
+                  className="absolute -top-2 right-2 pointer-events-none select-none font-serif font-bold text-[#F3D48B]"
                 >
                   <span className="sleep-z-drift inline-block text-[11px]">z</span>
                   <span
@@ -1516,14 +1673,25 @@ const SingleLivingSanctuaryPair: React.FC<
                 </span>
               )}
 
-              {/* Floating hearts when petted */}
+              {/* Floating hearts when petted / greeting */}
               {hearts.map((id) => (
                 <span
                   key={id}
                   aria-hidden="true"
-                  className="companion-float-sparkle absolute -top-3 left-1/2 -translate-x-1/2 text-[#F3DFB6] pointer-events-none"
+                  className="companion-float-sparkle absolute -top-3 left-1/2 -translate-x-1/2 text-[#FF9EC2] pointer-events-none"
                 >
-                  <Heart className="w-3.5 h-3.5 fill-[#D4AF6A]" />
+                  <Heart className="w-4 h-4 fill-[#FF7AA8] drop-shadow-[0_0_8px_rgba(255,122,168,0.8)]" />
+                </span>
+              ))}
+
+              {/* Floating music notes when greeting / playing / petted */}
+              {notes.map((id) => (
+                <span
+                  key={id}
+                  aria-hidden="true"
+                  className="companion-float-sparkle absolute -top-4 left-[28%] text-[#F3DFB6] pointer-events-none"
+                >
+                  <Music2 className="w-3.5 h-3.5 drop-shadow-[0_0_6px_rgba(243,223,182,0.8)]" />
                 </span>
               ))}
 
@@ -1546,8 +1714,7 @@ const SingleLivingSanctuaryPair: React.FC<
     </>
   );
 
-  if (typeof document === 'undefined') return null;
-  return createPortal(companionNodes, document.body);
+  return companionNodes;
 };
 
 interface SkyBirdFlightState {
@@ -1765,17 +1932,27 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
   return (
     <>
-      {effectiveGround.map((g, idx) => (
-        <SingleLivingSanctuaryPair
-          key={`ground-slot-${idx}-${g}`}
-          slotIndex={idx}
-          animalKind={g}
-          birdKind="none"
-          activePortal={activePortal}
-          lang={lang}
-          reducedMotion={reducedMotion}
-        />
-      ))}
+      {effectiveGround.length > 0 &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-companion-lane="true"
+            className="fixed bottom-0 left-0 right-0 h-[120px] z-30 pointer-events-none overflow-visible"
+          >
+            {effectiveGround.map((g, idx) => (
+              <SingleLivingSanctuaryPair
+                key={`ground-slot-${idx}-${g}`}
+                slotIndex={idx}
+                animalKind={g}
+                birdKind="none"
+                activePortal={activePortal}
+                lang={lang}
+                reducedMotion={reducedMotion}
+              />
+            ))}
+          </div>,
+          document.body
+        )}
       <SkyBirdOverlayLayer birds={effectiveBirds} reducedMotion={reducedMotion} />
     </>
   );

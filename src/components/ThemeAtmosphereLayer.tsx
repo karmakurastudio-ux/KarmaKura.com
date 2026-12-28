@@ -598,10 +598,10 @@ const ThemeAmbientMotionBackdrop: React.FC<{
           </div>
 
           {/* Intricate anatomical skulls, ribs & tall dripping flickering pillar candles in bottom margins */}
-          <div className="hidden md:block absolute bottom-0 left-0 w-[150px] lg:w-[196px] opacity-80">
+          <div className="hidden md:block pointer-events-none absolute bottom-0 left-0 z-0 w-[150px] lg:w-[196px] opacity-80">
             <AnatomicalOssuaryCorner className="w-full h-auto" />
           </div>
-          <div className="hidden md:block absolute bottom-0 right-0 w-[150px] lg:w-[196px] opacity-80">
+          <div className="hidden md:block pointer-events-none absolute bottom-0 right-0 z-0 w-[150px] lg:w-[196px] opacity-80">
             <AnatomicalOssuaryCorner flip className="w-full h-auto" />
           </div>
 
