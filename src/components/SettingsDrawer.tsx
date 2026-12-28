@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BarChart3,
   BookMarked,
   Calendar,
   Check,
+  ChevronRight,
   Clock,
   Compass,
+  Crown,
   Download,
   EyeOff,
   Feather,
@@ -61,6 +64,15 @@ import {
   SANCTUARY_THEMES,
   useSanctuaryTheme,
 } from '../lib/sanctuaryThemes';
+import { PrivateSanctuaryModal } from './PrivateSanctuaryModal';
+import {
+  clearAnonymousTrendArchive,
+  downloadAnonymousTrendJson,
+  getAnonymousTrendSummaryStats,
+  isAnonymousTrendsOptedIn,
+  setAnonymousTrendsOptIn,
+  subscribeAnonymousTrendsOptIn,
+} from '../lib/anonymousTrends';
 
 export type SettingsSection = 'profile' | 'voice' | 'sanctuary';
 
@@ -164,6 +176,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   );
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [privateSanctuaryOpen, setPrivateSanctuaryOpen] = useState(false);
+  const [anonTrendsOptIn, setAnonTrendsOptInState] = useState<boolean>(() =>
+    isAnonymousTrendsOptedIn()
+  );
+  const [trendStatsVersion, setTrendStatsVersion] = useState(0);
   const { themeId: activeSanctuaryThemeId, setTheme: setSanctuaryTheme } = useSanctuaryTheme();
 
   useEffect(() => {
@@ -185,11 +202,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     const unsubPersona = subscribeVoicePersona(setPersonaState);
     const unsubSpeed = subscribeVoiceSpeed(setSpeedState);
     const unsubEnginePref = subscribeVoiceEnginePreference(setEnginePrefState);
+    const unsubAnonTrends = subscribeAnonymousTrendsOptIn(setAnonTrendsOptInState);
     return () => {
       unsubAudio();
       unsubPersona();
       unsubSpeed();
       unsubEnginePref();
+      unsubAnonTrends();
     };
   }, []);
 
@@ -1371,6 +1390,46 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </div>
               </div>
 
+              {/* Subtle Private Sanctuary Bespoke Concierge Entry (Zero pricing on main chambers) */}
+              <div className="pt-3 border-t border-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={() => setPrivateSanctuaryOpen(true)}
+                  className="group w-full p-3.5 rounded-xl border border-[#C9A25E]/22 bg-[#1A1511]/75 hover:border-[#C9A25E]/50 hover:bg-[#C9A25E]/[0.08] transition-colors flex items-center justify-between gap-3 text-left"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Crown className="w-4 h-4 text-[#C9A25E] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[13px] font-semibold text-[#F5E3BC]">
+                        {t(lang, {
+                          th: 'Private Sanctuary · งานสั่งทำพิเศษและผู้ดูแลส่วนตัว',
+                          ja: 'Private Sanctuary · 特注制作とプライベート相談',
+                          ko: 'Private Sanctuary · 비스포크 커미션 · 컨시어지',
+                          zh: 'Private Sanctuary · 專屬訂製與私人禮賓',
+                          vi: 'Private Sanctuary · Chế Tác & Tư Vấn Riêng',
+                          hi: 'Private Sanctuary · विशेष व्यक्तिगत सेवा',
+                          es: 'Private Sanctuary · Comisiones y Concierge',
+                          en: 'Private Sanctuary',
+                        })}
+                      </div>
+                      <div className="text-[11px] text-[#B5A796] leading-snug">
+                        {t(lang, {
+                          th: 'หนังสือแผนที่ดวงชะตาเย็บกี่ การปรึกษาสดส่วนตัว และงานแกะสลักแร่โดยช่างฝีมือ',
+                          ja: '手製本の出生チャート書籍、個別対面リーディング、刻印鉱石の特注制作。',
+                          ko: '수제 출생 차트 북, 1:1 라이브 리딩, 맞춤 각인 원석 커미션 안내.',
+                          zh: '手工精裝本命星盤典籍、一對一真人私密諮詢與天然原礦刻字訂製。',
+                          vi: 'Sách bản đồ sao đóng bìa thủ công, đọc bài riêng trực tiếp và chế tác khoáng thạch.',
+                          hi: 'कस्टम जन्म-कुंडली ग्रंथ, निजी लाइव सत्र व उत्कीर्ण रत्न निर्माण।',
+                          es: 'Libros de carta natal a medida, lecturas privadas en vivo y talismanes grabados.',
+                          en: 'Bespoke bound natal books, private live readings & engraved crystal commissions.',
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#C9A25E]/70 group-hover:text-[#F5E3BC] group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+              </div>
+
               {/* Privacy, Data Export & Account Deletion (GDPR) */}
               <div className="pt-3 border-t border-white/[0.08] space-y-3">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EAD5A7]">
@@ -1437,6 +1496,115 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     </span>
                   </button>
                 )}
+
+                {/* Strictly Opt-In Anonymous Aggregate Trend Insights (Zero PII) */}
+                <div className="rounded-xl border border-white/[0.10] bg-[#1B1612]/72 overflow-hidden">
+                  <button
+                    type="button"
+                    aria-pressed={anonTrendsOptIn}
+                    onClick={() => {
+                      const next = !anonTrendsOptIn;
+                      setAnonymousTrendsOptIn(next);
+                      setAnonTrendsOptInState(next);
+                      setTrendStatsVersion((v) => v + 1);
+                    }}
+                    className={`w-full p-3 transition-colors flex items-center justify-between gap-3 text-left ${
+                      anonTrendsOptIn ? 'bg-[#C9A25E]/10' : ''
+                    }`}
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[13px] font-semibold text-[#F5ECE6] inline-flex items-center gap-1.5">
+                        <BarChart3 className="w-3.5 h-3.5 text-[#C9A25E] shrink-0" />
+                        <span>
+                          {t(lang, {
+                            th: 'ร่วมแบ่งปันสถิติเทรนด์รวมแบบไม่ระบุตัวตน (ไม่บังคับ)',
+                            ja: '匿名・季節トレンド統計への協力（任意・オプトイン）',
+                            ko: '익명 시즌 트렌드 통계 참여 (선택 · 비식별)',
+                            zh: '自願參與匿名季節趨勢統計（零個資）',
+                            vi: 'Đóng góp xu hướng ẩn danh theo mùa (tùy chọn)',
+                            hi: 'अनाम मौसमी रुझान योगदान (वैकल्पिक)',
+                            es: 'Tendencias estacionales anónimas (opcional)',
+                            en: 'Anonymous Seasonal Trend Insights (Opt-In)',
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#B8A3A8] leading-snug">
+                        {t(lang, {
+                          th: 'เก็บเฉพาะผลรวมหมวดอารมณ์และหินมงคลตามภูมิภาคและฤดูกาล ไม่มีชื่อ อีเมล หรือข้อมูลระบุตัวตน',
+                          ja: '地域・季節ごとの傾向（気分や天然石の集計値）のみ記録。個人識別情報は一切含みません。',
+                          ko: '지역·계절별 기분 및 원석 선택 집계만 저장하며 개인 식별 정보는 전혀 수집하지 않습니다.',
+                          zh: '僅統計大區域與季節之熱門心情與水晶偏好總數，絕不蒐集任何個人識別資訊。',
+                          vi: 'Chỉ tổng hợp xu hướng tâm trạng và khoáng thạch theo vùng & mùa, hoàn toàn không lưu danh tính.',
+                          hi: 'केवल क्षेत्र व मौसम के अनुसार समग्र रुझान गिनती सहेजता है — कोई व्यक्तिगत पहचान नहीं।',
+                          es: 'Solo recopila recuentos agregados por macro-región y estación; cero identificadores personales.',
+                          en: 'Aggregates top moods and mineral picks by macro-region and season only—zero personal identifiers.',
+                        })}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        anonTrendsOptIn
+                          ? 'bg-[#D4AF6A]/25 text-[#F3DFB6]'
+                          : 'bg-white/10 text-[#B8A3A8]'
+                      }`}
+                    >
+                      {anonTrendsOptIn ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  {(() => {
+                    void trendStatsVersion;
+                    const stats = getAnonymousTrendSummaryStats();
+                    if (!anonTrendsOptIn && stats.totalSignals === 0) return null;
+                    return (
+                      <div className="px-3 py-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A99D8E]">
+                        <span className="font-mono-tabular">
+                          {stats.currentBucketKey} · {stats.totalSignals}{' '}
+                          {t(lang, {
+                            th: 'สัญญาณรวม',
+                            ja: '件集計',
+                            ko: '건 집계',
+                            zh: '筆匿名彙總',
+                            vi: 'tín hiệu',
+                            hi: 'संकेत',
+                            es: 'señales',
+                            en: 'aggregated',
+                          })}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => downloadAnonymousTrendJson()}
+                            className="text-[#EAD5A7] hover:underline underline-offset-2 font-medium"
+                          >
+                            JSON
+                          </button>
+                          {stats.totalSignals > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearAnonymousTrendArchive();
+                                setTrendStatsVersion((v) => v + 1);
+                              }}
+                              className="text-[#C5B8A8] hover:text-[#F5CBD2] font-medium"
+                            >
+                              {t(lang, {
+                                th: 'ล้าง',
+                                ja: '消去',
+                                ko: '초기화',
+                                zh: '清除',
+                                vi: 'Xóa',
+                                hi: 'साफ़ करें',
+                                es: 'Borrar',
+                                en: 'Clear',
+                              })}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {onDownloadData && (
@@ -1570,6 +1738,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           )}
         </div>
       </div>
+
+      <PrivateSanctuaryModal
+        open={privateSanctuaryOpen}
+        onClose={() => setPrivateSanctuaryOpen(false)}
+        lang={lang}
+        profile={profile}
+      />
     </div>
   );
 };

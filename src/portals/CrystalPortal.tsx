@@ -14,6 +14,10 @@ import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { CollapsibleInsightSection } from '../components/ProgressiveReadingReveal';
+import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
+import { AcquireMineralLink } from '../components/AcquireMineralLink';
+import { getMineralDropForCrystal } from '../lib/curatedMineralAffiliates';
+import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderCrystalShareCard } from '../lib/crystalCardCanvas';
 import crystalAltarImg from '../assets/images/healing-crystal-stones-altar.jpg';
 
@@ -62,8 +66,13 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
   const [isStageFocused, setIsStageFocused] = useState(false);
   const [revealNonce, setRevealNonce] = useState(0);
   const [cardShareUrl, setCardShareUrl] = useState<string | null>(null);
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
 
   const activeStone = castStones[activeIdx] || castStones[0];
+  const activeMineralDrop = useMemo(
+    () => getMineralDropForCrystal(activeStone.id),
+    [activeStone.id]
+  );
 
   const applySituationPreset = (preset: SituationCrystalPreset) => {
     stopSpeaking();
@@ -82,6 +91,11 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     setRevealNonce((n) => n + 1);
     if (matched[0]) {
       onResonanceSignal?.({ symbol: matched[0].name[lang], element: 'earth', topic: preset.id });
+      recordAnonymousTrendSignal({
+        chamber: 'crystal',
+        moodTopic: preset.id,
+        mineralId: matched[0].id,
+      });
     }
   };
 
@@ -115,6 +129,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
       setRevealNonce((n) => n + 1);
       if (picked[0]) {
         onResonanceSignal?.({ symbol: picked[0].name[lang], element: 'earth' });
+        recordAnonymousTrendSignal({ chamber: 'crystal', mineralId: picked[0].id });
       }
     }, 240);
   };
@@ -132,6 +147,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
     setIsStageFocused(true);
     setRevealNonce((n) => n + 1);
     onResonanceSignal?.({ symbol: stone.name[lang], element: 'earth' });
+    recordAnonymousTrendSignal({ chamber: 'crystal', mineralId: stone.id });
   };
 
   useEffect(() => {
@@ -478,6 +494,11 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
             <Share2 className="w-3.5 h-3.5 shrink-0" />
             <span>9:16</span>
           </button>
+          <KeepsakeTriggerButton
+            lang={lang}
+            variant="icon-pill"
+            onClick={() => setKeepsakeOpen(true)}
+          />
         </>
       }
       drawerTitle={activeStone.name[lang]}
@@ -580,6 +601,8 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
             readingSummary={activeParagraph}
             readingHighlight={activeStone.name[lang]}
           />
+
+          <AcquireMineralLink drop={activeMineralDrop} lang={lang} />
         </div>
       }
     />
@@ -779,7 +802,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
           )}
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleOpenCrystalCard}
@@ -799,6 +822,7 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
               })}
             </span>
           </button>
+          <KeepsakeTriggerButton lang={lang} onClick={() => setKeepsakeOpen(true)} />
         </div>
 
         <ReadingActionsBar
@@ -847,6 +871,8 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
           readingSummary={activeParagraph}
           readingHighlight={activeStone.name[lang]}
         />
+
+        <AcquireMineralLink drop={activeMineralDrop} lang={lang} />
       </div>
     </div>
   );
@@ -1018,6 +1044,31 @@ export const CrystalPortal: React.FC<CrystalPortalProps> = ({
           </div>
         </div>
       )}
+
+      <KeepsakeGiftModal
+        open={keepsakeOpen}
+        onClose={() => setKeepsakeOpen(false)}
+        lang={lang}
+        profile={profile}
+        seed={{
+          chamber: 'crystal',
+          chamberLabel: t(lang, {
+            th: 'วิหารคริสตัล',
+            ja: 'クリスタル神殿',
+            ko: '크리스탈 챔버',
+            zh: '水晶能量殿',
+            vi: 'Đền Khoáng Thạch',
+            hi: 'रत्न कक्ष',
+            es: 'Cámara de Cristales',
+            en: 'Crystal Sanctuary',
+          }),
+          headline: activeStone.name[lang],
+          subtitle: activePreset ? activePreset.label[lang] : activeStone.essence[lang],
+          excerpt: activeParagraph,
+          guidance: activePreset ? activePreset.affirmation[lang] : activeStone.actionGuidance[lang],
+          accentHex: activeStone.accentHex || '#C9A25E',
+        }}
+      />
     </>
   );
 };

@@ -12,6 +12,7 @@ import {
   UserProfile,
 } from './types';
 import { buildPortalWhisper, detectRegionFromTimezone } from './lib/resonanceEngine';
+import { recordAnonymousTrendSignal } from './lib/anonymousTrends';
 import { buildLiveOccasionGreeting } from './lib/occasionEngine';
 import { PORTAL_THEMES } from './lib/portalTheme';
 import { CHAMBER_ATMOSPHERE } from './lib/chamberAtmosphere';
@@ -1615,6 +1616,7 @@ export function App() {
 
   const handleResonanceSignal = useCallback(
     (signal: { symbol: string; element?: ElementAffinity; topic?: LifeTopic }) => {
+      recordAnonymousTrendSignal({ chamber: portal, moodTopic: signal.topic });
       if (profileRef.current.personalizationConsent === false) return;
       persistProfileUpdate((prev) => ({
         ...prev,
@@ -1624,7 +1626,7 @@ export function App() {
         resonanceDepth: Math.min(1000, (prev.resonanceDepth || 0) + 1),
       }));
     },
-    [persistProfileUpdate]
+    [persistProfileUpdate, portal]
   );
 
   const handleDeleteReading = (readingId: string) => {

@@ -21,6 +21,8 @@ import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { DobThreeColumnPicker } from '../components/DobThreeColumnPicker';
 import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
+import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
+import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderBirthdayShareCard } from '../lib/birthdayCardCanvas';
 import celestialObservatoryImg from '../assets/images/birth-chart-zodiac-constellation.jpg';
 
@@ -76,6 +78,7 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [birthdayCardUrl, setBirthdayCardUrl] = useState<string | null>(null);
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
 
   useEffect(() => {
     if (profile.dob) setDobInput(profile.dob);
@@ -151,6 +154,7 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
     setIsStageFocused(true);
     setRevealNonce((n) => n + 1);
     playSanctuaryTone('chime', profile.soundFx);
+    recordAnonymousTrendSignal({ chamber: 'birthday' });
   };
 
   useEffect(() => {
@@ -555,6 +559,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                     {t(lang, { th: 'การ์ด 9:16', ja: 'カード', ko: '카드', zh: '分享卡', vi: 'Thẻ 9:16', hi: 'कार्ड', es: 'Tarjeta', en: '9:16 Card' })}
                   </span>
                 </button>
+                <KeepsakeTriggerButton
+                  lang={lang}
+                  variant="icon-pill"
+                  onClick={() => setKeepsakeOpen(true)}
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -1077,6 +1086,7 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                       })}
                     </span>
                   </button>
+                  <KeepsakeTriggerButton lang={lang} onClick={() => setKeepsakeOpen(true)} />
                 </div>
 
                 <ReadingActionsBar
@@ -1365,6 +1375,33 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
           </div>
         </div>
       </div>
+    )}
+
+    {blueprint && (
+      <KeepsakeGiftModal
+        open={keepsakeOpen}
+        onClose={() => setKeepsakeOpen(false)}
+        lang={lang}
+        profile={profile}
+        seed={{
+          chamber: 'birthday',
+          chamberLabel: t(lang, {
+            th: 'แผนที่ดวงวันเกิด',
+            ja: 'バースデー星図',
+            ko: '생일 별자리 설계도',
+            zh: '生辰星盤密碼',
+            vi: 'Bản Đồ Ngày Sinh',
+            hi: 'जन्म कुंडली मानचित्र',
+            es: 'Mapa Natal',
+            en: 'Birthday Cipher',
+          }),
+          headline: `${blueprint.astro.westernSign.name[lang]} · ${blueprint.astro.asianZodiac.name[lang]}`,
+          subtitle: `${blueprint.astro.weekday.name[lang]} · ${blueprint.guardianCard.name[lang]}`,
+          excerpt: blueprint.supportiveSummary[lang],
+          guidance: blueprint.astro.weekday.templeHint[lang],
+          accentHex: blueprint.astro.weekday.colorHex || '#C9A25E',
+        }}
+      />
     )}
     </>
   );

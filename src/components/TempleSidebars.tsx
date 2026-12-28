@@ -19,9 +19,19 @@ import { PORTAL_ORDER, PORTALS, SUPPORTED_LANGUAGES, t } from '../lib/i18n';
 import { getPortalHref } from '../lib/seoRoutes';
 import { PortalVisualIcon } from './PortalVisualIcon';
 import { ZodiacCrest } from './ZodiacCrest';
-import { RIGHT_PANEL_AD_SLOT_ID, SubtleAdCard } from './SubtleAdCard';
+import {
+  LEFT_PANEL_AD_SLOT_ID,
+  RIGHT_PANEL_AD_SLOT_ID,
+  SubtleAdCard,
+} from './SubtleAdCard';
 import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
-import { DailyAlmanacModal, WeatherMoodIcon } from './DailyAlmanacModal';
+import { WeatherMoodIcon } from './DailyAlmanacModal';
+import {
+  SidebarCalendarPopover,
+  SidebarWeatherPopover,
+  formatCompactShortDate,
+  getNextCompactEventBadge,
+} from './SidebarAlmanacPopovers';
 import { computeDobAstrology } from '../lib/astrology';
 import { LiveOccasionGreeting } from '../lib/occasionEngine';
 import {
@@ -143,6 +153,19 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
       <div className="flex flex-col gap-0.5">
         {SECONDARY_RAIL_PORTALS.map((id) => renderNavItem(id, onAfterSelect))}
       </div>
+
+      {/* Subtle Left-Margin Patronage Slot (Desktop only, contained inside rail) */}
+      {!onAfterSelect && (
+        <div className="hidden xl:block mt-auto pt-3">
+          <SubtleAdCard
+            slotKey="left-rail-sponsored"
+            adSlot={LEFT_PANEL_AD_SLOT_ID}
+            portal={activePortal}
+            variant="compact"
+            alwaysShowFrame
+          />
+        </div>
+      )}
     </nav>
   );
 
@@ -222,10 +245,13 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
     jungleAudioEngine.getState()
   );
   const [speechActive, setSpeechActive] = useState(false);
-  const [almanacOpen, setAlmanacOpen] = useState(false);
+  const [activePopover, setActivePopover] = useState<'calendar' | 'weather' | null>(null);
+  const [calendarFocusDateKey, setCalendarFocusDateKey] = useState<string | null>(null);
+  const [eventsVersion, setEventsVersion] = useState(0);
   const [weather, setWeather] = useState<LocalWeatherData | null>(() =>
     getCachedLocalWeather()
   );
+  const todayCardRef = React.useRef<HTMLDivElement | null>(null);
 
   useEffect(() => jungleAudioEngine.subscribe(setAudioState), []);
   useEffect(() => subscribeSpeechSync((s) => setSpeechActive(s.active)), []);
@@ -323,274 +349,338 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
     },
   ];
 
+  const compactDateLabel = React.useMemo(
+    () => formatCompactShortDate(new Date(), lang),
+    [lang]
+  );
+
+  const nextEventBadge = React.useMemo(
+    () => getNextCompactEventBadge(new Date(), lang, profile),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lang, profile.dob, eventsVersion]
+  );
+
+  const greetingHeading =
+    profile.signedIn && profile.email
+      ? occasion.greetingPrimary
+      : t(lang, {
+          th: 'ยินดีต้อนรับ ผู้เยี่ยมชม',
+          ja: 'ようこそ、ゲストさん',
+          ko: '환영합니다, 게스트님',
+          zh: '歡迎光臨，訪客',
+          vi: 'Chào mừng, Khách',
+          hi: 'स्वागत है, अतिथि',
+          es: 'Bienvenido, Invitado',
+          en: 'Welcome, Guest',
+        });
+
+  const handleToggleCalendar = (focusDateKey: string | null = null) => {
+    setCalendarFocusDateKey(focusDateKey);
+    setActivePopover((prev) =>
+      prev === 'calendar' && focusDateKey === calendarFocusDateKey ? null : 'calendar'
+    );
+  };
+
+  const handleToggleWeather = () => {
+    setActivePopover((prev) => (prev === 'weather' ? null : 'weather'));
+  };
+
   return (
     <aside className="relative z-40 h-full min-h-0 overflow-hidden hidden xl:flex w-[268px] shrink-0 flex-col rounded-[26px] liquid-glass-island select-none">
       {/* Unclipped High Perch: Crow / Raven watching quietly from the upper outer corner above SubtleAdCard */}
       <ThemeAtmosphereLayer slot="right-rail" />
 
-      <div className="relative z-20 flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-3.5">
-        {/* Expandable Contextual Daily Resonance Card (Weather · Date · Calendar · Holidays) */}
-        <button
-          type="button"
-          onClick={() => setAlmanacOpen(true)}
-          aria-expanded={almanacOpen}
-          aria-label={t(lang, {
-            th: 'เปิดดูพยากรณ์อากาศ ปฏิทิน และวันสำคัญ',
-            ja: '天気予報・カレンダー・祝日を開く',
-            ko: '날씨 예보 · 달력 · 휴일 열기',
-            zh: '展開天氣預報・日曆與節日',
-            vi: 'Mở thời tiết, lịch và ngày lễ',
-            hi: 'मौसम, कैलेंडर और त्योहार खोलें',
-            es: 'Abrir clima, calendario y festivos',
-            en: 'Expand weather forecast, calendar, and holidays',
-          })}
-          className="group relative w-full text-start overflow-hidden rounded-[22px] liquid-glass border border-[#C9A25E]/22 bg-gradient-to-br from-[#1C1713]/92 via-[#15110E]/92 to-[#100D0B]/96 transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-[#EAD5A7]"
-        >
-        {/* Subtle Renaissance Codex astrolabe & golden-ratio ink watermark (no duplicated room photo) */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 180 180"
-          fill="none"
-          className="pointer-events-none absolute -top-8 -right-8 w-36 h-36 opacity-[0.17] transition-transform duration-700 group-hover:rotate-6"
-        >
-          <circle cx="90" cy="90" r="76" stroke="#C9A25E" strokeWidth="0.7" />
-          <circle cx="90" cy="90" r="54" stroke="#C9A25E" strokeWidth="0.6" strokeDasharray="2 4" />
-          <circle cx="90" cy="90" r="30" stroke="#EAD5A7" strokeWidth="0.55" />
-          <line x1="10" y1="90" x2="170" y2="90" stroke="#C9A25E" strokeWidth="0.5" />
-          <line x1="90" y1="10" x2="90" y2="170" stroke="#C9A25E" strokeWidth="0.5" />
-          <path d="M90 14 A76 76 0 0 1 166 90 A47 47 0 0 1 119 137 A29 29 0 0 1 90 108" stroke="#EAD5A7" strokeWidth="0.7" />
-        </svg>
+      <div className="relative z-20 flex-1 min-h-0 overflow-y-auto no-scrollbar p-2.5 flex flex-col gap-2.5">
+        {/* Compact Supplementary Today Strip (2-line header + independent Date/Calendar & Weather toggles) */}
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(201,162,94,0.12),transparent_58%)]"
-        />
-        <div className="relative z-10 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#EAD5A7]/75">
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-[#C9A25E] shrink-0" />
-              <span className="truncate">
-                {t(lang, {
-                  th: 'คลื่นพลังงานวันนี้',
-                  ja: '今日の共鳴',
-                  ko: '오늘의 공명',
-                  zh: '今日共振',
-                  vi: 'Cộng hưởng hôm nay',
-                  hi: 'आज की ऊर्जा',
-                  es: 'Resonancia de hoy',
-                  en: 'Today',
-                })}
-              </span>
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#C9A25E]/60 group-hover:text-[#EAD5A7] group-hover:translate-x-0.5 transition-all shrink-0" />
-          </div>
-
-          <div className="space-y-0.5 min-w-0">
-            <p className="font-display text-[19px] font-semibold tracking-[-0.01em] text-[#F3ECE0] leading-snug">
-              {profile.signedIn && profile.email
-                ? occasion.greetingPrimary
-                : t(lang, {
-                    th: 'ยินดีต้อนรับ ผู้เยี่ยมชม',
-                    ja: 'ようこそ、ゲストさん',
-                    ko: '환영합니다, 게스트님',
-                    zh: '歡迎光臨，訪客',
-                    vi: 'Chào mừng, Khách',
-                    hi: 'स्वागत है, अतिथि',
-                    es: 'Bienvenido, Invitado',
-                    en: 'Welcome, Guest',
-                  })}
-            </p>
-            {profile.signedIn && profile.email && occasion.regionLabel && (
-              <p className="text-xs font-normal text-white/60 leading-snug truncate">
-                {occasion.regionLabel}
-              </p>
-            )}
-          </div>
-
-          {/* Compact Date & Live Weather Preview — tap card to expand full forecast, calendar & holidays */}
-          <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2 text-[11px] text-white/75">
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              <CalendarDays className="w-3.5 h-3.5 text-[#F3DFB6]/85 shrink-0" />
-              <span className="truncate">{occasion.dateLabel}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-white/90 shrink-0">
-              <WeatherMoodIcon
-                mood={weather?.mood}
-                isNight={weather?.isNight}
-                className="w-3.5 h-3.5 shrink-0"
-              />
-              <span>{weather ? `${weather.tempC}°C` : '--'}</span>
-            </span>
-          </div>
-
-          {astro && (
-            <div className="pt-2.5 border-t border-white/[0.1] flex items-center justify-between gap-2 text-xs text-white/90">
-              <div className="flex items-center gap-2 min-w-0">
-                <ZodiacCrest
-                  signId={astro.westernSign.id}
-                  symbol={astro.westernSign.symbol}
-                  size="sm"
-                />
-                <span className="truncate font-semibold">
-                  {astro.westernSign.name[lang]}
-                </span>
-              </div>
-              <span className="font-mono-tabular text-white/65 shrink-0">
-                #{astro.lifePathNumber}
-              </span>
-            </div>
-          )}
-
-          {/* Compact Visual 3-Icon Energy Meter (Luck · Heart · Shadow) */}
-          <div
-            className="pt-2.5 border-t border-white/[0.1] space-y-2"
-            aria-label="Daily energy meter"
+          ref={todayCardRef}
+          className="relative w-full overflow-hidden rounded-[20px] liquid-glass border border-[#C9A25E]/22 bg-gradient-to-br from-[#1C1713]/92 via-[#15110E]/92 to-[#100D0B]/96"
+        >
+          {/* Subtle Renaissance Codex astrolabe ink watermark */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 180 180"
+            fill="none"
+            className="pointer-events-none absolute -top-9 -right-9 w-28 h-28 opacity-[0.14]"
           >
-            {energyMeters.map((meter) => (
-              <div
-                key={meter.id}
-                className="flex items-center justify-between gap-2"
-                aria-label={`${meter.label}: ${meter.score} of 5`}
-              >
-                <div className="inline-flex items-center gap-1.5 min-w-0">
-                  {meter.icon}
-                  <span className="text-xs font-normal text-white/75 truncate">
-                    {meter.label}
+            <circle cx="90" cy="90" r="76" stroke="#C9A25E" strokeWidth="0.7" />
+            <circle cx="90" cy="90" r="54" stroke="#C9A25E" strokeWidth="0.6" strokeDasharray="2 4" />
+            <circle cx="90" cy="90" r="30" stroke="#EAD5A7" strokeWidth="0.55" />
+            <line x1="10" y1="90" x2="170" y2="90" stroke="#C9A25E" strokeWidth="0.5" />
+            <line x1="90" y1="10" x2="90" y2="170" stroke="#C9A25E" strokeWidth="0.5" />
+          </svg>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(201,162,94,0.10),transparent_58%)]"
+          />
+
+          <div className="relative z-10 p-3 space-y-2">
+            {/* Compact 2-Line Header */}
+            <div className="space-y-1.5">
+              {/* Line 1: Greeting + Small Clickable Weather Pill */}
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <p
+                  title={greetingHeading}
+                  className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[#F3ECE0] leading-tight truncate min-w-0"
+                >
+                  {greetingHeading}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleToggleWeather}
+                  aria-expanded={activePopover === 'weather'}
+                  aria-label={t(lang, {
+                    th: 'เปิดดูพยากรณ์อากาศ',
+                    ja: '天気予報を開く',
+                    ko: '날씨 예보 열기',
+                    zh: '展開天氣預報',
+                    vi: 'Mở dự báo thời tiết',
+                    hi: 'मौसम पूर्वानुमान खोलें',
+                    es: 'Abrir pronóstico del tiempo',
+                    en: 'Toggle compact weather forecast',
+                  })}
+                  className={`liquid-press inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono-tabular font-semibold border transition-colors shrink-0 ${
+                    activePopover === 'weather'
+                      ? 'bg-[#C9A25E]/22 border-[#C9A25E]/65 text-[#FFF4DC]'
+                      : 'bg-white/[0.06] border-white/[0.12] text-white/90 hover:border-[#C9A25E]/45 hover:bg-white/[0.11]'
+                  }`}
+                >
+                  <WeatherMoodIcon
+                    mood={weather?.mood}
+                    isNight={weather?.isNight}
+                    className="w-3 h-3 shrink-0"
+                  />
+                  <span>{typeof weather?.tempC === 'number' ? `${weather.tempC}°C` : '--'}</span>
+                </button>
+              </div>
+
+              {/* Line 2: Compact Date + Next-Event Badge (both open independent Calendar popover) */}
+              <div className="flex items-center justify-between gap-1.5 text-[11px] min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleCalendar(null)}
+                  aria-expanded={activePopover === 'calendar'}
+                  aria-label={t(lang, {
+                    th: 'เปิดปฏิทิน',
+                    ja: 'カレンダーを開く',
+                    ko: '달력 열기',
+                    zh: '展開日曆',
+                    vi: 'Mở lịch',
+                    hi: 'कैलेंडर खोलें',
+                    es: 'Abrir calendario',
+                    en: 'Open monthly calendar',
+                  })}
+                  className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 -ml-1 transition-colors min-w-0 ${
+                    activePopover === 'calendar'
+                      ? 'text-[#EAD5A7] bg-white/[0.06]'
+                      : 'text-white/70 hover:text-[#F3ECE0] hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <CalendarDays className="w-3 h-3 text-[#C9A25E] shrink-0" />
+                  <span className="truncate font-medium">{compactDateLabel}</span>
+                </button>
+
+                {nextEventBadge && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCalendar(nextEventBadge.dateKey)}
+                    title={nextEventBadge.event.title}
+                    className={`liquid-press inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono-tabular font-medium border transition-colors shrink-0 max-w-[132px] ${
+                      activePopover === 'calendar' && calendarFocusDateKey === nextEventBadge.dateKey
+                        ? 'bg-[#C9A25E]/24 border-[#C9A25E]/65 text-[#FFF4DC]'
+                        : 'bg-[#C9A25E]/[0.10] border-[#C9A25E]/28 text-[#EAD5A7] hover:bg-[#C9A25E]/20 hover:border-[#C9A25E]/50'
+                    }`}
+                  >
+                    <span className="truncate">{nextEventBadge.label}</span>
+                    <ChevronRight className="w-2.5 h-2.5 opacity-70 shrink-0" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Compact Zodiac + Life Path Row */}
+            {astro && (
+              <div className="pt-1.5 border-t border-white/[0.08] flex items-center justify-between gap-2 text-[11.5px] text-white/90">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <ZodiacCrest
+                    signId={astro.westernSign.id}
+                    symbol={astro.westernSign.symbol}
+                    size="sm"
+                  />
+                  <span className="truncate font-semibold">
+                    {astro.westernSign.name[lang]}
                   </span>
                 </div>
-                <div className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((pip) => (
-                    <span
-                      key={pip}
-                      className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                        pip <= meter.score ? meter.filledClass : 'bg-white/12'
-                      }`}
-                    />
-                  ))}
-                </div>
+                <span className="font-mono-tabular text-[11px] text-[#EAD5A7]/80 shrink-0">
+                  #{astro.lifePathNumber}
+                </span>
               </div>
-            ))}
+            )}
+
+            {/* Compact Visual 3-Icon Energy Meter (Luck · Heart · Shadow) */}
+            <div
+              className="pt-1.5 border-t border-white/[0.08] space-y-1"
+              aria-label="Daily energy meter"
+            >
+              {energyMeters.map((meter) => (
+                <div
+                  key={meter.id}
+                  className="flex items-center justify-between gap-2"
+                  aria-label={`${meter.label}: ${meter.score} of 5`}
+                >
+                  <div className="inline-flex items-center gap-1.5 min-w-0">
+                    {meter.icon}
+                    <span className="text-[11px] font-normal text-white/75 truncate">
+                      {meter.label}
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center gap-1 shrink-0" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((pip) => (
+                      <span
+                        key={pip}
+                        className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
+                          pip <= meter.score ? meter.filledClass : 'bg-white/12'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        </button>
 
-      {/* Active Language & Voice Quick Status */}
-      <div className="rounded-[22px] liquid-glass p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-            <Globe className="w-3.5 h-3.5 text-[#F3DFB6]" />
-            <span>{activeLangMeta.nativeLabel}</span>
-          </span>
-          <span className="font-mono-tabular text-[11px] font-normal text-white/60">
-            {getSpeechLocaleForLang(lang)}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
-          <button
-            type="button"
-            onClick={() =>
-              jungleAudioEngine.setAsmrPlaying(!audioState.asmrPlaying, activePortal)
-            }
-            className={`liquid-press flex-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${
-              audioState.asmrPlaying
-                ? 'bg-white/[0.16] text-white border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
-                : 'bg-white/[0.05] text-white/70 border-white/[0.1] hover:text-white hover:bg-white/[0.1]'
-            }`}
-          >
-            {audioState.asmrPlaying ? (
-              <Volume2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="truncate">
-              {activeSoundscape.labels[lang] || activeSoundscape.labels.en}
+        {/* Compact Language & Audio Box (tightened padding so Patronage stays above the fold) */}
+        <div className="rounded-[18px] liquid-glass px-3 py-2 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-white">
+              <Globe className="w-3 h-3 text-[#F3DFB6]" />
+              <span>{activeLangMeta.nativeLabel}</span>
             </span>
-          </button>
+            <span className="font-mono-tabular text-[10.5px] font-normal text-white/55">
+              {getSpeechLocaleForLang(lang)}
+            </span>
+          </div>
 
-          {speechActive && (
+          <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/[0.08]">
             <button
               type="button"
-              onClick={() => stopSpeaking()}
-              title="Stop narration"
-              className="liquid-press inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/[0.16] text-[#F3DFB6] border border-white/25 hover:bg-white/[0.24] shrink-0"
+              onClick={() =>
+                jungleAudioEngine.setAsmrPlaying(!audioState.asmrPlaying, activePortal)
+              }
+              className={`liquid-press flex-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                audioState.asmrPlaying
+                  ? 'bg-white/[0.16] text-white border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                  : 'bg-white/[0.05] text-white/75 border-white/[0.1] hover:text-white hover:bg-white/[0.1]'
+              }`}
             >
-              <Headphones className="w-3.5 h-3.5 animate-pulse" />
+              {audioState.asmrPlaying ? (
+                <Volume2 className="w-3 h-3 shrink-0" />
+              ) : (
+                <VolumeX className="w-3 h-3 shrink-0" />
+              )}
+              <span className="truncate">
+                {activeSoundscape.labels[lang] || activeSoundscape.labels.en}
+              </span>
             </button>
-          )}
+
+            {speechActive && (
+              <button
+                type="button"
+                onClick={() => stopSpeaking()}
+                title="Stop narration"
+                className="liquid-press inline-flex items-center justify-center w-7 h-7 rounded-full bg-white/[0.16] text-[#F3DFB6] border border-white/25 hover:bg-white/[0.24] shrink-0"
+              >
+                <Headphones className="w-3 h-3 animate-pulse" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Vertical Frosted-Glass AdSense Placement (Visible Above the Fold) */}
+        <div className="hidden xl:flex flex-col w-full shrink-0">
+          <SubtleAdCard
+            slotKey="right-rail-sponsored"
+            adSlot={RIGHT_PANEL_AD_SLOT_ID}
+            portal={activePortal}
+            alwaysShowFrame
+          />
+        </div>
+
+        {/* Quiet Temple Links */}
+        <div className="mt-auto pt-2 flex items-center justify-between gap-1.5 border-t border-white/[0.08]">
+          <button
+            type="button"
+            onClick={onOpenDm}
+            className="group liquid-press relative flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08]"
+          >
+            <MessageCircle className="w-3.5 h-3.5 cue-icon-anim" />
+            <span>
+              {t(lang, {
+                th: 'ข้อความ',
+                ja: '便り',
+                ko: '소식',
+                zh: '私訊',
+                vi: 'Tin',
+                hi: 'संदेश',
+                es: 'Mensajes',
+                en: 'Inbox',
+              })}
+            </span>
+            {hasUnreadDm && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="group liquid-press flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08]"
+          >
+            <BookOpen className="w-3.5 h-3.5 cue-icon-anim" />
+            <span>
+              {t(lang, {
+                th: 'คู่มือ',
+                ja: '案内',
+                ko: '안내',
+                zh: '指南',
+                vi: 'HD',
+                hi: 'गाइड',
+                es: 'Guía',
+                en: 'Guide',
+              })}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Settings"
+            className="group liquid-press inline-flex items-center justify-center w-8 h-8 rounded-full text-white/65 hover:text-white hover:bg-white/[0.08] shrink-0"
+          >
+            <Compass className="w-3.5 h-3.5 cue-icon-anim" />
+          </button>
         </div>
       </div>
 
-      {/* Vertical Frosted-Glass AdSense Placement (Desktop xl, below ambience pill & above Inbox / Guide) */}
-      <div className="hidden xl:flex flex-col w-full shrink-0 py-1">
-        <SubtleAdCard
-          slotKey="right-rail-sponsored"
-          adSlot={RIGHT_PANEL_AD_SLOT_ID}
-          portal={activePortal}
-          alwaysShowFrame
-        />
-      </div>
-
-      {/* Quiet Temple Links */}
-      <div className="mt-auto pt-3 flex items-center justify-between gap-1.5 border-t border-white/[0.08]">
-        <button
-          type="button"
-          onClick={onOpenDm}
-          className="group liquid-press relative flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08]"
-        >
-          <MessageCircle className="w-3.5 h-3.5 cue-icon-anim" />
-          <span>
-            {t(lang, {
-              th: 'ข้อความ',
-              ja: '便り',
-              ko: '소식',
-              zh: '私訊',
-              vi: 'Tin',
-              hi: 'संदेश',
-              es: 'Mensajes',
-              en: 'Inbox',
-            })}
-          </span>
-          {hasUnreadDm && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onOpenGuide}
-          className="group liquid-press flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08]"
-        >
-          <BookOpen className="w-3.5 h-3.5 cue-icon-anim" />
-          <span>
-            {t(lang, {
-              th: 'คู่มือ',
-              ja: '案内',
-              ko: '안내',
-              zh: '指南',
-              vi: 'HD',
-              hi: 'गाइड',
-              es: 'Guía',
-              en: 'Guide',
-            })}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          title="Settings"
-          className="group liquid-press inline-flex items-center justify-center w-8 h-8 rounded-full text-white/65 hover:text-white hover:bg-white/[0.08] shrink-0"
-        >
-          <Compass className="w-3.5 h-3.5 cue-icon-anim" />
-        </button>
-      </div>
-      </div>
-      <DailyAlmanacModal
-        open={almanacOpen}
-        onClose={() => setAlmanacOpen(false)}
+      {/* Independent Lightweight Calendar Popover */}
+      <SidebarCalendarPopover
+        open={activePopover === 'calendar'}
+        onClose={() => setActivePopover(null)}
         lang={lang}
         profile={profile}
+        initialDateKey={calendarFocusDateKey}
+        anchorRef={todayCardRef}
+        onEventsMutated={() => setEventsVersion((v) => v + 1)}
+      />
+
+      {/* Independent Lightweight Weather Popover */}
+      <SidebarWeatherPopover
+        open={activePopover === 'weather'}
+        onClose={() => setActivePopover(null)}
+        lang={lang}
         regionLabel={occasion.regionLabel}
         weather={weather}
         onWeatherChange={setWeather}
+        anchorRef={todayCardRef}
       />
     </aside>
   );

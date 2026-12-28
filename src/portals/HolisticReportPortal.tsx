@@ -23,6 +23,7 @@ import { PORTAL_THEMES } from '../lib/portalTheme';
 import { PortalVisualIcon } from '../components/PortalVisualIcon';
 import { InlinePlayButton } from '../components/InlinePlayButton';
 import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
+import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
 import { renderDiplomaStoryCard } from '../lib/diplomaStoryCard';
 import {
   ALL_ECOSYSTEM_MODULES,
@@ -160,6 +161,7 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
   const [exportBusy, setExportBusy] = useState<'png' | 'story' | null>(null);
   const [storyPreviewUrl, setStoryPreviewUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
 
   const diplomaRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -680,6 +682,8 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
                     })}
               </span>
             </button>
+
+            <KeepsakeTriggerButton lang={lang} onClick={() => setKeepsakeOpen(true)} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1193,6 +1197,31 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
           </div>
         </section>
       )}
+
+      <KeepsakeGiftModal
+        open={keepsakeOpen}
+        onClose={() => setKeepsakeOpen(false)}
+        lang={lang}
+        profile={profile}
+        seed={{
+          chamber: 'holistic',
+          chamberLabel: t(lang, {
+            th: 'บทสรุปจิตวิญญาณครบวงจร',
+            ja: '統合ソウルサマリー',
+            ko: '통합 영혼 요약',
+            zh: '全方位靈魂總覽',
+            vi: 'Tổng Quan Tâm Hồn',
+            hi: 'समग्र आत्म सारांश',
+            es: 'Síntesis del Alma',
+            en: 'Holistic Soul Summary',
+          }),
+          headline: synthesis.headline,
+          subtitle: `${synthesis.completedCount}/${synthesis.totalCount} Chambers Harmonized`,
+          excerpt: synthesis.thesisParagraph,
+          guidance: synthesis.dailyIntegrationRitual,
+          accentHex: '#C9A25E',
+        }}
+      />
     </div>
   );
 };

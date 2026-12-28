@@ -40,6 +40,9 @@ import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
+import { AcquireMineralLink } from '../components/AcquireMineralLink';
+import { getMineralDropForWisdomTradition } from '../lib/curatedMineralAffiliates';
+import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import {
   hasInstalledVoiceForLang,
   sanitizeTtsText,
@@ -261,10 +264,20 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
   const todayStr = new Date().toISOString().slice(0, 10);
   const dailyVerse = useMemo(() => getDailySacredVerse(new Date()), []);
   const trad = SACRED_TRADITIONS[activeTradition];
+  const wisdomMineralDrop = useMemo(
+    () => getMineralDropForWisdomTradition(activeTradition),
+    [activeTradition]
+  );
   const activeVerse = useMemo(
     () => getVerseByTraditionAndFocus(activeTradition, focus),
     [activeTradition, focus]
   );
+
+  useEffect(() => {
+    if (ritualPhase === 'revealed') {
+      recordAnonymousTrendSignal({ chamber: 'wisdom', traditionId: activeTradition });
+    }
+  }, [ritualPhase, activeTradition]);
 
   const isBookmarked = bookmarks.includes(activeVerse.id);
   const claimedDailyToday = streak.lastDate === todayStr;
@@ -1281,6 +1294,8 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                     readingHighlight={pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}
                   />
 
+                  <AcquireMineralLink drop={wisdomMineralDrop} lang={lang} />
+
                   <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
                     {tx(
                       'Boundary Note: Classical scripture citations and contemplative reflections are offered for personal inspiration—not formal religious rulings or sacraments.',
@@ -1613,7 +1628,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
               </button>
             </div>
 
-            <div className="px-6 pb-5 sm:px-10 bg-[#F5F1E8]/60 dark:bg-[#191715]">
+            <div className="px-6 pb-5 sm:px-10 bg-[#F5F1E8]/60 dark:bg-[#191715] space-y-3">
               <ArchetypeLensBox
                 moduleId="wisdom"
                 lang={lang}
@@ -1621,6 +1636,7 @@ export const SacredWisdomPortal: React.FC<SacredWisdomPortalProps> = ({
                 readingSummary={`${pickSacredText(activeVerse.quote, lang, rtlMode)} ${pickSacredText(activeVerse.mentorReflection, lang, rtlMode)}`}
                 readingHighlight={pickSacredText(activeVerse.dailyPracticeTitle, lang, rtlMode)}
               />
+              <AcquireMineralLink drop={wisdomMineralDrop} lang={lang} />
             </div>
           </div>
         )}

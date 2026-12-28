@@ -20,6 +20,8 @@ import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
 import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberPromptBar';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
+import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
+import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderTarotShareCard } from '../lib/tarotCardCanvas';
 import tarotBannerDarkImg from '../assets/images/tarot-reading-sanctuary-banner.jpg';
 import type { JourneyTarotData } from '../lib/journeyEngine';
@@ -106,6 +108,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
   const [dealNonce, setDealNonce] = useState(0);
   const [setupOverrideOpen, setSetupOverrideOpen] = useState(false);
   const [tarotPrompt, setTarotPrompt] = useState('');
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const tarotPresets = useMemo<ChamberPromptPreset[]>(
@@ -203,18 +206,20 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
       playSanctuaryTone('chime', profile.soundFx);
       const leadCard = nextDrawn[nextDrawn.length - 1]?.card;
       if (leadCard) {
+        const mappedTopic: LifeTopic | undefined =
+          topic === 'love'
+            ? 'relationship'
+            : topic === 'career'
+            ? 'work'
+            : topic === 'wealth'
+            ? 'financial'
+            : 'peace';
         onResonanceSignal?.({
           symbol: leadCard.name[lang],
           element: leadCard.element,
-          topic:
-            topic === 'love'
-              ? 'relationship'
-              : topic === 'career'
-              ? 'work'
-              : topic === 'wealth'
-              ? 'financial'
-              : undefined,
+          topic: mappedTopic,
         });
+        recordAnonymousTrendSignal({ chamber: 'tarot', moodTopic: mappedTopic });
       }
     }
   };
@@ -248,18 +253,20 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
     setIsSaved(false);
     const leadCard = nextDrawn[0]?.card;
     if (leadCard) {
+      const mappedTopic: LifeTopic | undefined =
+        topic === 'love'
+          ? 'relationship'
+          : topic === 'career'
+          ? 'work'
+          : topic === 'wealth'
+          ? 'financial'
+          : 'peace';
       onResonanceSignal?.({
         symbol: leadCard.name[lang],
         element: leadCard.element,
-        topic:
-          topic === 'love'
-            ? 'relationship'
-            : topic === 'career'
-            ? 'work'
-            : topic === 'wealth'
-            ? 'financial'
-            : undefined,
+        topic: mappedTopic,
       });
+      recordAnonymousTrendSignal({ chamber: 'tarot', moodTopic: mappedTopic });
     }
   };
 
@@ -739,6 +746,11 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                   <Share2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{shareCardBusy ? '...' : '9:16'}</span>
                 </button>
+                <KeepsakeTriggerButton
+                  lang={lang}
+                  variant="icon-pill"
+                  onClick={() => setKeepsakeOpen(true)}
+                />
               </>
             }
             drawerTitle={`${activeDrawn.card.name[lang]} · ${copy.yourHint}`}
@@ -1043,6 +1055,37 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
           </div>
         </div>
       </div>
+    )}
+
+    {activeDrawn && (
+      <KeepsakeGiftModal
+        open={keepsakeOpen}
+        onClose={() => setKeepsakeOpen(false)}
+        lang={lang}
+        profile={profile}
+        seed={{
+          chamber: 'tarot',
+          chamberLabel: t(lang, {
+            th: 'ห้องไพ่ทาโรต์',
+            ja: 'タロット神殿',
+            ko: '타로 챔버',
+            zh: '塔羅聖殿',
+            vi: 'Đền Bài Tarot',
+            hi: 'टैरो कक्ष',
+            es: 'Cámara del Tarot',
+            en: 'Tarot Sanctuary',
+          }),
+          headline: `${activeDrawn.card.numeral} · ${activeDrawn.card.name[lang]}`,
+          subtitle: activeDrawn.reversed
+            ? activeDrawn.card.reversedKeywords[lang]
+            : activeDrawn.card.uprightKeywords[lang],
+          excerpt: activeDrawn.reversed
+            ? activeDrawn.card.reversedMeaning[lang]
+            : activeDrawn.card.uprightMeaning[lang],
+          guidance: activeDrawn.card.actionHint[lang],
+          accentHex: '#C9A25E',
+        }}
+      />
     )}
     </>
   );
