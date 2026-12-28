@@ -266,6 +266,16 @@ function applyThemeCssVars(themeId: SanctuaryThemeId) {
   const root = document.documentElement;
   root.dataset.sanctuaryTheme = themeId;
   root.dataset.sanctuaryPolarity = cfg.isLight ? 'light' : 'dark';
+  if (cfg.isLight) {
+    root.classList.remove('dark');
+  } else {
+    try {
+      const savedMode = window.localStorage.getItem('karmakura_theme_v2');
+      root.classList.toggle('dark', savedMode !== 'light');
+    } catch {
+      root.classList.add('dark');
+    }
+  }
   root.style.setProperty('--theme-led', cfg.ledHex);
   root.style.setProperty('--theme-led-2', cfg.ledSecondaryHex);
   root.style.setProperty('--theme-led-glow', cfg.ledGlowRgba);

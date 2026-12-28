@@ -572,11 +572,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     }),
   };
 
+  const isLightDock = activeSanctuaryTheme.isLight;
+
   const dockBtnClass = (active: boolean) =>
     `group liquid-press relative inline-flex items-center justify-center w-6 h-6 p-0 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
       active
-        ? 'bg-white/[0.18] text-white border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_24px_rgba(0,0,0,0.4)]'
-        : 'bg-white/[0.05] text-white/80 border-white/[0.12] hover:text-white hover:bg-white/[0.12] hover:border-white/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+        ? isLightDock
+          ? 'bg-[#6F8B5F]/20 text-[#231F20] border-[#6F8B5F]/65 shadow-[0_4px_12px_rgba(94,121,78,0.18)]'
+          : 'bg-white/[0.18] text-white border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_24px_rgba(0,0,0,0.4)]'
+        : isLightDock
+          ? 'bg-[#FAF8F6]/75 text-[#342D2F] border-[#F2A7C3]/65 hover:text-[#231F20] hover:bg-[#F2A7C3]/25 hover:border-[#6F8B5F]/55'
+          : 'bg-white/[0.05] text-white/80 border-white/[0.12] hover:text-white hover:bg-white/[0.12] hover:border-white/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
     }`;
 
   const renderPopoverBody = () => {
@@ -602,8 +608,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     }}
                     className={`flex items-center gap-2 px-2.5 py-2 min-h-[40px] rounded-xl text-left transition-all ${
                       selected
-                        ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]'
-                        : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18 hover:ring-[#D4AF6A]/45'
+                        ? isLightDock
+                          ? 'bg-[#6F8B5F]/18 ring-1 ring-inset ring-[#6F8B5F]/65 text-[#231F20]'
+                          : 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]'
+                        : isLightDock
+                          ? 'bg-[#F7EFF2]/80 ring-1 ring-inset ring-[#F2A7C3]/55 text-[#342D2F] hover:bg-[#F2A7C3]/28'
+                          : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18 hover:ring-[#D4AF6A]/45'
                     }`}
                   >
                     <TraditionGuideSilhouette
@@ -1272,8 +1282,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     onClick={() => setVoicePersona(p.id)}
                     className={`py-2 px-2.5 rounded-xl text-[11px] font-semibold transition-colors ${
                       selected
-                        ? 'bg-[#9E0B22]/42 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
-                        : 'bg-white/[0.04] ring-1 ring-inset ring-white/[0.06] text-[#C8B4BA] hover:text-[#F5ECE6]'
+                        ? isLightDock
+                          ? 'bg-[#6F8B5F]/20 ring-1 ring-inset ring-[#6F8B5F]/65 text-[#231F20]'
+                          : 'bg-[#9E0B22]/42 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                        : isLightDock
+                          ? 'bg-[#F7EFF2]/80 ring-1 ring-inset ring-[#F2A7C3]/55 text-[#342D2F] hover:text-[#231F20]'
+                          : 'bg-white/[0.04] ring-1 ring-inset ring-white/[0.06] text-[#C8B4BA] hover:text-[#F5ECE6]'
                     }`}
                   >
                     {p.label}
@@ -1286,7 +1300,11 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 type="button"
                 disabled={voicePersona === 'off'}
                 onClick={() => previewVoicePersona(voicePersona, lang)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#D4AF6A]/18 hover:bg-[#D4AF6A]/28 disabled:opacity-40 ring-1 ring-inset ring-[#D4AF6A]/50 text-xs font-semibold text-[#F3DFB6] transition-colors"
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full disabled:opacity-40 ring-1 ring-inset text-xs font-semibold transition-colors ${
+                  isLightDock
+                    ? 'bg-[#6F8B5F]/18 hover:bg-[#6F8B5F]/28 ring-[#6F8B5F]/55 text-[#231F20]'
+                    : 'bg-[#D4AF6A]/18 hover:bg-[#D4AF6A]/28 ring-[#D4AF6A]/50 text-[#F3DFB6]'
+                }`}
               >
                 <Play className="w-3 h-3 fill-current" />
                 <span>Test Voice</span>
@@ -1308,7 +1326,11 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 onSelectPortal?.('dream');
                 setOpenMenu('none');
               }}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-1 ring-inset ring-white/[0.08] text-xs font-semibold text-[#F5ECE6] transition-colors"
+              className={`w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full ring-1 ring-inset text-xs font-semibold transition-colors ${
+                isLightDock
+                  ? 'bg-[#F7EFF2]/85 hover:bg-[#F2A7C3]/28 ring-[#F2A7C3]/65 text-[#231F20]'
+                  : 'bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-white/[0.08] text-[#F5ECE6]'
+              }`}
             >
               <Mic className={`w-3.5 h-3.5 text-[#D4AF6A] ${speechActive ? 'animate-pulse' : ''}`} />
               <span>Voice input</span>
@@ -1331,8 +1353,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                   }}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold transition-colors ${
                     activePortal === id
-                      ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
-                      : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18'
+                      ? isLightDock
+                        ? 'bg-[#6F8B5F]/20 ring-1 ring-inset ring-[#6F8B5F]/65 text-[#231F20]'
+                        : 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
+                      : isLightDock
+                        ? 'bg-[#F7EFF2]/80 ring-1 ring-inset ring-[#F2A7C3]/55 text-[#342D2F] hover:bg-[#F2A7C3]/28'
+                        : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18'
                   }`}
                 >
                   <PortalVisualIcon portal={id} className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
@@ -1494,15 +1520,20 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         <nav
           data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
-          className="pointer-events-auto relative inline-flex items-center justify-center gap-1.5 h-[34px] max-h-[34px] py-0 px-3 rounded-full bg-[#0E0D12]/80 backdrop-blur-xl border border-white/[0.15] shadow-[0_8px_28px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.12)] max-w-full overflow-visible"
+          className={`pointer-events-auto relative inline-flex items-center justify-center gap-1.5 h-[34px] max-h-[34px] py-0 px-3 rounded-full backdrop-blur-xl border max-w-full overflow-visible ${
+            isLightDock
+              ? 'bg-[#FAF8F6]/92 border-[#F2A7C3]/80 text-[#231F20] shadow-[0_8px_24px_rgba(82,54,64,0.14),inset_0_1px_0_rgba(255,255,255,0.95)]'
+              : 'bg-[#0E0D12]/80 border-white/[0.15] shadow-[0_8px_28px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.12)]'
+          }`}
         >
-          {/* Delicate gold top hairline glow matching theme */}
+          {/* Delicate hairline glow matching theme */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-6 top-0 h-[1px] rounded-full opacity-70"
             style={{
-              background:
-                'linear-gradient(90deg, transparent 0%, rgba(212,175,106,0.72) 50%, transparent 100%)',
+              background: isLightDock
+                ? 'linear-gradient(90deg, transparent 0%, rgba(111,139,95,0.72) 50%, transparent 100%)'
+                : 'linear-gradient(90deg, transparent 0%, rgba(212,175,106,0.72) 50%, transparent 100%)',
             }}
           />
 
@@ -1515,7 +1546,9 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           >
             <Search
               aria-hidden="true"
-              className="w-3 h-3 text-[#C9A25E]/85 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+              className={`w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none ${
+                isLightDock ? 'text-[#5E794E]' : 'text-[#C9A25E]/85'
+              }`}
             />
             <input
               type="text"
@@ -1546,14 +1579,20 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 en: 'Search rooms…',
               })}
               aria-label="Search chambers"
-              className="w-full h-[24px] py-0 pl-7 pr-5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] focus:bg-white/[0.12] border border-white/[0.14] focus:border-[#C9A25E]/55 text-xs text-white placeholder:text-white/50 outline-none transition-colors"
+              className={`w-full h-[24px] py-0 pl-7 pr-5 rounded-full border text-xs outline-none transition-colors ${
+                isLightDock
+                  ? 'bg-[#F7EFF2]/90 hover:bg-white focus:bg-white border-[#F2A7C3]/75 focus:border-[#6F8B5F]/65 text-[#231F20] placeholder:text-[#61565A]'
+                  : 'bg-white/[0.06] hover:bg-white/[0.1] focus:bg-white/[0.12] border-white/[0.14] focus:border-[#C9A25E]/55 text-white placeholder:text-white/50'
+              }`}
             />
             {dockSearch && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setDockSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
+                className={`absolute right-2 top-1/2 -translate-y-1/2 ${
+                  isLightDock ? 'text-[#61565A] hover:text-[#231F20]' : 'text-white/60 hover:text-white'
+                }`}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1576,7 +1615,9 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
               width: `${dockSearchPos.width}px`,
               zIndex: 9999,
             }}
-            className="ios-spring-up p-2 rounded-2xl liquid-glass-sheet text-[#F7F4F8] shadow-[0_24px_60px_rgba(0,0,0,0.72)]"
+            className={`ios-spring-up p-2 rounded-2xl liquid-glass-sheet shadow-[0_24px_60px_rgba(0,0,0,0.28)] ${
+              isLightDock ? 'text-[#231F20]' : 'text-[#F7F4F8]'
+            }`}
           >
             {matchingDockChambers.length === 0 ? (
               <div className="px-3 py-2 text-xs text-white/65">No matching chamber</div>
@@ -1593,8 +1634,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     }}
                     className={`liquid-press flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs ${
                       activePortal === id
-                        ? 'bg-[#C9A25E]/20 text-white border border-[#C9A25E]/40'
-                        : 'text-white/80 hover:bg-white/[0.08] border border-transparent'
+                        ? isLightDock
+                          ? 'bg-[#6F8B5F]/18 text-[#231F20] border border-[#6F8B5F]/50'
+                          : 'bg-[#C9A25E]/20 text-white border border-[#C9A25E]/40'
+                        : isLightDock
+                          ? 'text-[#342D2F] hover:bg-[#F2A7C3]/22 border border-transparent'
+                          : 'text-white/80 hover:bg-white/[0.08] border border-transparent'
                     }`}
                   >
                     <PortalVisualIcon portal={id} className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
@@ -1623,7 +1668,9 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="ios-spring-up z-[70] p-4 rounded-3xl liquid-glass-sheet text-[#F7F4F8] overflow-visible"
+            className={`ios-spring-up z-[70] p-4 rounded-3xl liquid-glass-sheet overflow-visible ${
+              isLightDock ? 'text-[#231F20]' : 'text-[#F7F4F8]'
+            }`}
           >
             {/* Razor-sharp 1.5px LED micro-accent along top edge of active popover */}
             <span
@@ -1638,7 +1685,11 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
             <span
               aria-hidden="true"
               style={{ left: `${coords.caretX - 6}px` }}
-              className="pointer-events-none absolute -bottom-[6px] w-3 h-3 rotate-45 bg-[#1B101B]/80 backdrop-blur-2xl border-r border-b border-white/[0.16]"
+              className={`pointer-events-none absolute -bottom-[6px] w-3 h-3 rotate-45 backdrop-blur-2xl border-r border-b ${
+                isLightDock
+                  ? 'bg-[#FAF8F6]/95 border-[#F2A7C3]/80'
+                  : 'bg-[#1B101B]/80 border-white/[0.16]'
+              }`}
             />
           </div>,
           document.body

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PortalId } from '../types';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 
 export const ADSENSE_CLIENT_ID = 'ca-pub-9905017422241068';
 export const ADS_TXT_PUBLISHER_ID = 'pub-9905017422241068';
@@ -50,6 +51,8 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
   variant = 'vertical',
   className = '',
 }) => {
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
   const [adState, setAdState] = useState<'pending' | 'filled' | 'unfilled'>('pending');
@@ -130,12 +133,18 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       className={`relative w-full transition-all duration-300 ${
         isCollapsed
           ? 'max-h-0 min-h-0 h-0 p-0 m-0 border-0 opacity-0 overflow-hidden pointer-events-none'
-          : `min-w-0 max-h-[68px] rounded-[12px] liquid-glass border border-[#C9A25E]/18 bg-[#16120F]/68 px-2 py-1.5 gap-1 flex flex-col overflow-hidden ${className}`
+          : isLight
+            ? `min-w-0 max-h-[68px] rounded-[12px] liquid-glass border border-[#F2A7C3]/75 bg-[#FAF8F6]/90 px-2 py-1.5 gap-1 flex flex-col overflow-hidden ${className}`
+            : `min-w-0 max-h-[68px] rounded-[12px] liquid-glass border border-[#C9A25E]/18 bg-[#16120F]/68 px-2 py-1.5 gap-1 flex flex-col overflow-hidden ${className}`
       }`}
     >
       {!isCollapsed && (
         <div className="relative z-10 flex items-center justify-between px-0.5 select-none shrink-0">
-          <span className="text-[8.5px] font-medium text-[#EAD5A7]/55 tracking-[0.1em] uppercase leading-none truncate">
+          <span
+            className={`text-[8.5px] font-medium tracking-[0.1em] uppercase leading-none truncate ${
+              isLight ? 'text-[#61565A]' : 'text-[#EAD5A7]/55'
+            }`}
+          >
             Sponsored
           </span>
         </div>
@@ -144,7 +153,11 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       {!isCollapsed && (
         <div
           style={{ maxHeight: `${maxSlotPx}px`, height: `${maxSlotPx}px` }}
-          className="relative z-10 w-full min-w-0 rounded-lg bg-[#120F0C]/60 border border-[#C9A25E]/12 overflow-hidden flex items-center justify-center shrink-0"
+          className={`relative z-10 w-full min-w-0 rounded-lg border overflow-hidden flex items-center justify-center shrink-0 ${
+            isLight
+              ? 'bg-[#F7EFF2]/80 border-[#F2A7C3]/45'
+              : 'bg-[#120F0C]/60 border-[#C9A25E]/12'
+          }`}
         >
           <ins
             ref={insRef}

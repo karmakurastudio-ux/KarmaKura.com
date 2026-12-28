@@ -34,8 +34,114 @@ const crystalImageAi = process.env.GEMINI_API_KEY
     })
   : null;
 
+// Dedicated module-scope Gemini client for Luna conversational SMS & custom chamber readings
+const textAi = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+const TEXT_MODEL = 'gemini-helium';
 const CRYSTAL_IMAGE_MODEL = 'gemini-nano-banana-3';
 const MAX_CRYSTAL_IMAGE_CACHE = 48;
+
+const LOCALE_LANGUAGE_NAMES: Record<string, string> = {
+  he: 'Hebrew (עברית)',
+  th: 'Thai (ภาษาไทย)',
+  ja: 'Japanese (日本語)',
+  ko: 'Korean (한국어)',
+  zh: 'Traditional Chinese (繁體中文)',
+  vi: 'Vietnamese (Tiếng Việt)',
+  hi: 'Hindi (हिन्दी)',
+  es: 'Spanish (Español)',
+  en: 'English',
+};
+
+function getLocaleLanguageName(langCode: string, displayLocale?: string): string {
+  const normalizedDisplay = String(displayLocale || '').trim().toLowerCase().slice(0, 5);
+  if (normalizedDisplay && LOCALE_LANGUAGE_NAMES[normalizedDisplay]) {
+    return LOCALE_LANGUAGE_NAMES[normalizedDisplay];
+  }
+  const normalizedLang = String(langCode || 'en').trim().toLowerCase().slice(0, 2);
+  return LOCALE_LANGUAGE_NAMES[normalizedLang] || 'English';
+}
+
+function extractInteractionText(interaction: unknown): string {
+  const record = interaction as {
+    output_text?: string;
+    steps?: Array<{
+      type?: string;
+      content?: Array<{ type?: string; text?: string }>;
+    }>;
+  } | null;
+
+  if (record?.output_text && typeof record.output_text === 'string' && record.output_text.trim()) {
+    return record.output_text.trim();
+  }
+
+  for (const step of record?.steps ?? []) {
+    if (step?.type === 'model_output') {
+      const parts = (step.content ?? [])
+        .filter((b) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim())
+        .map((b) => b.text!.trim());
+      if (parts.length > 0) return parts.join('\n').trim();
+    }
+  }
+  return '';
+}
+
+function safeParseJsonObject(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) return null;
+  try {
+    const parsed = JSON.parse(cleaned) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function mapGeminiTextError(
+  err: unknown,
+  fallbackMessage: string
+): { status: number; code: string; error: string; retryable: boolean } {
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const safeMsg = rawMsg.replace(/AIza[0-9A-Za-z_\-]{20,}/g, '[redacted]').slice(0, 220);
+
+  if (isRateLimitErrorMessage(safeMsg)) {
+    return {
+      status: 429,
+      code: 'RATE_LIMITED',
+      error: 'Sanctuary AI is taking a brief breath due to high demand. Please retry shortly.',
+      retryable: true,
+    };
+  }
+  if (/\b401\b|\b403\b|API_KEY|PERMISSION_DENIED/i.test(safeMsg)) {
+    return {
+      status: 503,
+      code: 'AI_UNAVAILABLE',
+      error: 'Sanctuary AI credentials could not be verified on the server.',
+      retryable: false,
+    };
+  }
+  return {
+    status: 502,
+    code: 'AI_REQUEST_FAILED',
+    error: fallbackMessage,
+    retryable: true,
+  };
+}
 
 interface CrystalImageCacheEntry {
   imageUrl: string;
@@ -881,9 +987,434 @@ async function startServer() {
     dream_world: { creditCost: 3, label: 'Playable Dream World' },
   };
 
-  app.post('/api/ai', (req: Request, res: Response) => {
+  app.post('/api/chat/luna', async (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawMessage = String(body.message || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+    if (!rawMessage) {
+      res.status(400).json({ error: 'Please write a message for Luna.', retryable: false });
+      return;
+    }
+
+    if (!textAi) {
+      res.status(503).json({
+        error: 'Luna chat is not configured on the server.',
+        code: 'MISSING_API_KEY',
+        retryable: false,
+      });
+      return;
+    }
+
+    const lang = String(body.lang || 'en').trim().toLowerCase().slice(0, 5);
+    const displayLocale = String(body.displayLocale || lang).trim().toLowerCase().slice(0, 5);
+    const targetLanguage = getLocaleLanguageName(lang, displayLocale);
+    const userName = String(body.userName || '').trim().slice(0, 60);
+    const dob = String(body.dob || '').trim().slice(0, 10);
+    const activePortal = String(body.activePortal || 'home').trim().slice(0, 40);
+
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-10) : [];
+    const transcriptLines: string[] = [];
+    for (const item of rawHistory) {
+      if (!item || typeof item !== 'object') continue;
+      const entry = item as Record<string, unknown>;
+      const role = entry.role === 'assistant' || entry.from === 'guide' ? 'Luna' : 'User';
+      const msgText = String(entry.text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+      if (msgText) transcriptLines.push(`${role}: ${msgText}`);
+    }
+
+    const contextHints = [
+      userName ? `Visitor name: ${userName}` : '',
+      dob ? `Birth date: ${dob}` : '',
+      activePortal ? `Current sanctuary chamber: ${activePortal}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    const systemInstruction = [
+      `You are Luna, the warm, emotionally perceptive sanctuary guide on Karmakura.`,
+      `Always reply strictly in ${targetLanguage}.`,
+      `Write in a calm, intimate, natural SMS text-message voice: 1 to 3 concise sentences, warm and reflective without sounding robotic, preachy, or theatrical.`,
+      `Do not use markdown formatting, bullet points, or hashtags.`,
+      `Acknowledge what the visitor just shared directly, offer a grounded contemplative or gentle next reflection suited to their question, and never give medical, legal, or financial guarantees.`,
+      contextHints ? `Visitor context: ${contextHints}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const promptInput =
+      transcriptLines.length > 0
+        ? `Recent conversation:\n${transcriptLines.join('\n')}\n\nLatest message from visitor:\n${rawMessage}\n\nLuna's reply in ${targetLanguage}:`
+        : `Message from visitor:\n${rawMessage}\n\nLuna's reply in ${targetLanguage}:`;
+
+    try {
+      const interaction = await textAi.interactions.create({
+        model: TEXT_MODEL,
+        system_instruction: systemInstruction,
+        input: promptInput,
+        store: false,
+      });
+
+      const reply = extractInteractionText(interaction);
+      if (!reply) {
+        throw new Error('Luna returned an empty reply.');
+      }
+
+      res.json({
+        ok: true,
+        reply,
+        model: TEXT_MODEL,
+      });
+    } catch (err) {
+      const mapped = mapGeminiTextError(
+        err,
+        'Luna could not reach the sanctuary channel right now. Please tap Retry.'
+      );
+      console.warn(`[LunaChat] Failed (${mapped.status}/${mapped.code}):`, err);
+      res.status(mapped.status).json(mapped);
+    }
+  });
+
+  app.post('/api/ai', async (req: Request, res: Response) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawTask = String(body.task || 'daily_reading').trim().toLowerCase();
+    const customQuestion = String(body.question || body.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+
+    const isCustomGeminiTask =
+      rawTask === 'custom_dream' ||
+      rawTask === 'custom_tarot' ||
+      rawTask === 'custom_horoscope' ||
+      rawTask === 'custom_cipher' ||
+      (rawTask === 'oracle_qa' && Boolean(customQuestion));
+
+    if (isCustomGeminiTask) {
+      if (!textAi) {
+        res.status(503).json({
+          error: 'Personalized AI readings are not configured on the server.',
+          code: 'MISSING_API_KEY',
+          retryable: false,
+        });
+        return;
+      }
+
+      const lang = String(body.targetLang || body.language || body.lang || 'en').trim().toLowerCase().slice(0, 5);
+      const displayLocale = String(body.displayLocale || lang).trim().toLowerCase().slice(0, 5);
+      const targetLanguage = getLocaleLanguageName(lang, displayLocale);
+      const dob = String(body.dob || '').trim().slice(0, 10);
+
+      try {
+        if (rawTask === 'custom_dream') {
+          if (!customQuestion) {
+            res.status(400).json({ error: 'Please describe your dream first.', retryable: false });
+            return;
+          }
+          const explainStyle = String(body.explainStyle || 'gentle').toLowerCase() === 'classic' ? 'classic' : 'gentle';
+          const interaction = await textAi.interactions.create({
+            model: TEXT_MODEL,
+            system_instruction: [
+              `You are Karmakura's dream interpretation guide combining compassionate modern depth psychology with poetic symbolic dream lore.`,
+              `Respond strictly in ${targetLanguage}.`,
+              `Style mode: ${explainStyle === 'gentle' ? 'clear, warm, grounded, supportive and free of fearmongering' : 'classical symbolic omen & dream dictionary voice mixed with calm hopeful counsel'}.`,
+              `Never predict doom or physical harm; even challenging symbols become constructive turning points.`,
+            ].join('\n'),
+            input: [
+              `Dream narrative: "${customQuestion}"`,
+              dob ? `Dreamer DOB: ${dob}` : '',
+              `Return a structured JSON dream reading in ${targetLanguage} with: a vivid short title (2-6 words), omen ('auspicious' | 'transformative' | 'care'), meaning (2-3 clear sentences on the core dream symbols), gentleSubconscious (2 calm sentences on what emotion or transition the subconscious is processing), hopeReinforcement (1-2 encouraging sentences), practicalAdvice (1-2 actionable grounded steps for today), and luckyNumbers (3 two-digit strings like "07").`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  omen: { type: 'string', enum: ['auspicious', 'transformative', 'care'] },
+                  meaning: { type: 'string' },
+                  gentleSubconscious: { type: 'string' },
+                  hopeReinforcement: { type: 'string' },
+                  practicalAdvice: { type: 'string' },
+                  luckyNumbers: {
+                    type: 'array',
+                    items: { type: 'string' },
+                  },
+                },
+                required: [
+                  'title',
+                  'omen',
+                  'meaning',
+                  'gentleSubconscious',
+                  'hopeReinforcement',
+                  'practicalAdvice',
+                  'luckyNumbers',
+                ],
+              },
+            },
+            store: false,
+          });
+
+          const rawText = extractInteractionText(interaction);
+          const parsed = safeParseJsonObject(rawText);
+          if (!parsed || !parsed.meaning) {
+            throw new Error('Malformed dream JSON returned from Gemini.');
+          }
+
+          const rawNums = Array.isArray(parsed.luckyNumbers) ? parsed.luckyNumbers : [];
+          const normalizedNums = rawNums
+            .map((n) => String(n).replace(/\D/g, '').padStart(2, '0').slice(-2))
+            .filter((n) => n.length === 2)
+            .slice(0, 3);
+          while (normalizedNums.length < 3) {
+            normalizedNums.push(String(((customQuestion.length * 13 + normalizedNums.length * 29) % 89) + 10));
+          }
+
+          const rawOmen = String(parsed.omen || 'transformative').toLowerCase();
+          const omen =
+            rawOmen === 'auspicious' || rawOmen === 'care' || rawOmen === 'transformative'
+              ? rawOmen
+              : 'transformative';
+
+          res.json({
+            ok: true,
+            source: 'gemini',
+            model: TEXT_MODEL,
+            dream: {
+              title: String(parsed.title || customQuestion.slice(0, 36)).trim(),
+              omen,
+              meaning: String(parsed.meaning || '').trim(),
+              gentleSubconscious: String(parsed.gentleSubconscious || '').trim(),
+              hopeReinforcement: String(parsed.hopeReinforcement || '').trim(),
+              practicalAdvice: String(parsed.practicalAdvice || '').trim(),
+              luckyNumbers: normalizedNums,
+            },
+          });
+          return;
+        }
+
+        if (rawTask === 'custom_tarot') {
+          if (!customQuestion) {
+            res.status(400).json({ error: 'Please ask a question for your tarot reading.', retryable: false });
+            return;
+          }
+          const topic = String(body.topic || 'daily').trim().slice(0, 40);
+          const cards = Array.isArray(body.cards) ? body.cards.slice(0, 3) : [];
+          const cardsSummary = cards
+            .map((c, idx) => {
+              const cardObj = (c || {}) as Record<string, unknown>;
+              const pos = String(cardObj.positionLabel || `Card ${idx + 1}`).slice(0, 40);
+              const name = String(cardObj.name || 'Arcana').slice(0, 60);
+              const reversed = cardObj.reversed ? 'Reversed' : 'Upright';
+              const baseMeaning = String(cardObj.baseMeaning || '').slice(0, 220);
+              return `- ${pos}: ${name} (${reversed}) — Traditional core: ${baseMeaning}`;
+            })
+            .join('\n');
+
+          const interaction = await textAi.interactions.create({
+            model: TEXT_MODEL,
+            system_instruction: [
+              `You are Karmakura's grounded, insightful Tarot reader.`,
+              `Respond strictly in ${targetLanguage}.`,
+              `Synthesize the drawn Tarot card(s) directly with the visitor's specific question without generic filler or fatalism.`,
+              `Keep the tone calm, empowering, and clear.`,
+            ].join('\n'),
+            input: [
+              `Visitor question: "${customQuestion}"`,
+              `Topic focus: ${topic}`,
+              dob ? `Visitor DOB: ${dob}` : '',
+              `Drawn Tarot Cards:\n${cardsSummary || '- Focus Arcana drawn'}`,
+              `Return a structured JSON tarot synthesis in ${targetLanguage} with headline (short poetic synthesis title), narrative (3-4 cohesive sentences weaving these exact cards to answer the visitor's question directly), and actionHint (1-2 clear, practical steps for the next 48 hours).`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  headline: { type: 'string' },
+                  narrative: { type: 'string' },
+                  actionHint: { type: 'string' },
+                },
+                required: ['headline', 'narrative', 'actionHint'],
+              },
+            },
+            store: false,
+          });
+
+          const rawText = extractInteractionText(interaction);
+          const parsed = safeParseJsonObject(rawText);
+          if (!parsed || !parsed.narrative) {
+            throw new Error('Malformed tarot JSON returned from Gemini.');
+          }
+
+          res.json({
+            ok: true,
+            source: 'gemini',
+            model: TEXT_MODEL,
+            headline: String(parsed.headline || '').trim(),
+            narrative: String(parsed.narrative || '').trim(),
+            actionHint: String(parsed.actionHint || '').trim(),
+          });
+          return;
+        }
+
+        if (rawTask === 'custom_horoscope') {
+          if (!customQuestion) {
+            res.status(400).json({ error: 'Please ask a cosmic question first.', retryable: false });
+            return;
+          }
+          const signName = String(body.signName || '').trim().slice(0, 40);
+          const signDateRange = String(body.signDateRange || '').trim().slice(0, 40);
+          const signElement = String(body.signElement || '').trim().slice(0, 30);
+          const weekdayName = String(body.weekdayName || '').trim().slice(0, 40);
+          const planetName = String(body.planetName || '').trim().slice(0, 40);
+          const lifePathNumber = body.lifePathNumber ? String(body.lifePathNumber) : '';
+
+          const interaction = await textAi.interactions.create({
+            model: TEXT_MODEL,
+            system_instruction: [
+              `You are Karmakura's thoughtful astrological guide blending Western zodiac archetypes with Thai/Vedic planetary weekday wisdom.`,
+              `Respond strictly in ${targetLanguage}.`,
+              `Keep guidance warm, empowering, and directly responsive to the visitor's question.`,
+            ].join('\n'),
+            input: [
+              `Visitor question: "${customQuestion}"`,
+              `Active chart anchor: ${signName} (${signDateRange}, ${signElement} element) | Weekday Ruler: ${weekdayName} (${planetName})`,
+              dob ? `Birth Date: ${dob}${lifePathNumber ? ` (Life Path ${lifePathNumber})` : ''}` : '',
+              `Return a structured JSON horoscope reflection in ${targetLanguage} with headline, narrative (3 warm sentences answering the visitor's question through their sign & weekday planet), loveHint (1 sentence on relationships/heart), workHint (1 sentence on craft/purpose), and mindfulPractice (1 short grounding practice for today).`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  headline: { type: 'string' },
+                  narrative: { type: 'string' },
+                  loveHint: { type: 'string' },
+                  workHint: { type: 'string' },
+                  mindfulPractice: { type: 'string' },
+                },
+                required: ['headline', 'narrative', 'loveHint', 'workHint', 'mindfulPractice'],
+              },
+            },
+            store: false,
+          });
+
+          const rawText = extractInteractionText(interaction);
+          const parsed = safeParseJsonObject(rawText);
+          if (!parsed || !parsed.narrative) {
+            throw new Error('Malformed horoscope JSON returned from Gemini.');
+          }
+
+          res.json({
+            ok: true,
+            source: 'gemini',
+            model: TEXT_MODEL,
+            headline: String(parsed.headline || '').trim(),
+            narrative: String(parsed.narrative || '').trim(),
+            loveHint: String(parsed.loveHint || '').trim(),
+            workHint: String(parsed.workHint || '').trim(),
+            mindfulPractice: String(parsed.mindfulPractice || '').trim(),
+          });
+          return;
+        }
+
+        if (rawTask === 'custom_cipher') {
+          if (!customQuestion) {
+            res.status(400).json({ error: 'Please ask a question about your birth cipher.', retryable: false });
+            return;
+          }
+          const weekday = String(body.weekday || '').trim().slice(0, 40);
+          const asianZodiac = String(body.asianZodiac || '').trim().slice(0, 40);
+          const westernSign = String(body.westernSign || '').trim().slice(0, 40);
+          const element = String(body.element || '').trim().slice(0, 40);
+          const lifePathNumber = String(body.lifePathNumber || '').trim().slice(0, 12);
+          const personalYear = String(body.personalYear || '').trim().slice(0, 12);
+          const guardianCard = String(body.guardianCard || '').trim().slice(0, 60);
+          const alignedCrystal = String(body.alignedCrystal || '').trim().slice(0, 60);
+
+          const interaction = await textAi.interactions.create({
+            model: TEXT_MODEL,
+            system_instruction: [
+              `You are Karmakura's Birth Cipher interpreter uniting numerology (Life Path & Personal Year), Asian 4-pillar zodiac/element lore, and Tarot guardian symbolism.`,
+              `Respond strictly in ${targetLanguage}.`,
+              `Be concrete, warm, observant, and directly answer the visitor's inquiry using their specific cipher coordinates.`,
+            ].join('\n'),
+            input: [
+              `Visitor question: "${customQuestion}"`,
+              `Birth Cipher Profile: DOB=${dob || 'not set'} | Weekday=${weekday} | Asian Zodiac=${asianZodiac} | Western Sign=${westernSign} | Element=${element} | Life Path=${lifePathNumber} | Personal Year=${personalYear} | Guardian Card=${guardianCard} | Crystal=${alignedCrystal}`,
+              `Return a structured JSON Birth Cipher reading in ${targetLanguage} with headline (short title), narrative (3-4 cohesive sentences synthesizing these specific coordinates to answer the visitor's question), and guidance (1-2 practical steps aligned with their current Personal Year & Element).`,
+            ].join('\n'),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  headline: { type: 'string' },
+                  narrative: { type: 'string' },
+                  guidance: { type: 'string' },
+                },
+                required: ['headline', 'narrative', 'guidance'],
+              },
+            },
+            store: false,
+          });
+
+          const rawText = extractInteractionText(interaction);
+          const parsed = safeParseJsonObject(rawText);
+          if (!parsed || !parsed.narrative) {
+            throw new Error('Malformed cipher JSON returned from Gemini.');
+          }
+
+          res.json({
+            ok: true,
+            source: 'gemini',
+            model: TEXT_MODEL,
+            headline: String(parsed.headline || '').trim(),
+            narrative: String(parsed.narrative || '').trim(),
+            guidance: String(parsed.guidance || '').trim(),
+          });
+          return;
+        }
+
+        // oracle_qa with custom question
+        const chamber = String(body.chamber || body.tab || 'home').trim().slice(0, 40);
+        const interaction = await textAi.interactions.create({
+          model: TEXT_MODEL,
+          system_instruction: `You are Karmakura's calm contemplative guide. Reply strictly in ${targetLanguage} in 2-3 clear, supportive sentences with zero markdown formatting.`,
+          input: `Chamber: ${chamber}\n${dob ? `DOB: ${dob}\n` : ''}Question: "${customQuestion}"`,
+          store: false,
+        });
+
+        const readingText = extractInteractionText(interaction);
+        if (!readingText) {
+          throw new Error('Empty oracle response returned from Gemini.');
+        }
+
+        res.json({
+          ok: true,
+          source: 'gemini',
+          model: TEXT_MODEL,
+          task: 'oracle_qa',
+          reading: readingText,
+        });
+        return;
+      } catch (err) {
+        const mapped = mapGeminiTextError(
+          err,
+          'Unable to complete your custom reading right now. Please tap Retry.'
+        );
+        console.warn(`[CustomAI:${rawTask}] Failed (${mapped.status}/${mapped.code}):`, err);
+        res.status(mapped.status).json(mapped);
+        return;
+      }
+    }
+
     const task = [
       'daily_reading',
       'oracle_qa',

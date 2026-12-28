@@ -4,7 +4,7 @@ import { SlidersHorizontal, X } from 'lucide-react';
 import { Language } from '../types';
 import { t } from '../lib/i18n';
 import { stopSpeaking } from '../lib/soundAndVoice';
-import { triggerSanctuaryEdgeFlare } from '../lib/sanctuaryThemes';
+import { triggerSanctuaryEdgeFlare, useSanctuaryTheme } from '../lib/sanctuaryThemes';
 import { PaginatedSlideReader } from './PaginatedSlideReader';
 
 export type ChamberRevealVariant =
@@ -141,6 +141,8 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
   darkSurface = false,
   skipCenterPause = false,
 }) => {
+  const { theme } = useSanctuaryTheme();
+  const effectiveDark = !theme.isLight && (darkSurface || true);
   const [phase, setPhase] = useState<'center' | 'docked'>(() => {
     if (skipCenterPause) return 'docked';
     if (
@@ -202,10 +204,10 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
 
   return (
     <div
-      className={`relative w-full min-h-[380px] sm:min-h-[440px] rounded-3xl backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-inset ring-white/[0.06] transition-colors duration-300 ${
-        darkSurface
-          ? 'bg-[#12070A]/52 text-[#F5ECE6]'
-          : 'bg-[#12070A]/42 text-[#F5ECE6]'
+      className={`relative w-full min-h-[380px] sm:min-h-[440px] rounded-3xl backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
+        effectiveDark
+          ? 'bg-[#12070A]/52 text-[#F5ECE6] ring-1 ring-inset ring-white/[0.06]'
+          : 'bg-[#FAF8F6]/94 text-[#231F20] border border-[#F2A7C3]/75 shadow-[0_14px_34px_rgba(82,54,64,0.10)]'
       }`}
     >
       {/* Subtle Chamber Radial Atmosphere */}
@@ -363,7 +365,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                 speedMs={40}
                 autoSpeak={autoSpeak}
                 playBowlChime={playBowlChime}
-                darkSurface
+                darkSurface={effectiveDark}
                 onSpeechChange={onSpeechChange}
               />
 
@@ -375,9 +377,9 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               {(footerActions || drawerContent) && (
                 <div
                   className={`shrink-0 pt-2 border-t flex flex-wrap items-center justify-between gap-2 ${
-                    darkSurface
+                    effectiveDark
                       ? 'border-white/10'
-                      : 'border-black/8 dark:border-white/10'
+                      : 'border-[#F2A7C3]/45'
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -390,9 +392,9 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                       onClick={() => setDrawerOpen(true)}
                       style={{ borderColor: `${accentHex}70` }}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold transition-all hover:scale-[1.02] ${
-                        darkSurface
+                        effectiveDark
                           ? 'bg-white/6 text-[#F5DFA9] hover:bg-white/12'
-                          : 'bg-black/[0.03] dark:bg-white/[0.06] text-[#5C4114] dark:text-[#F3D895] hover:bg-[#D4AF6A]/15'
+                          : 'bg-[#F7E8EE]/75 text-[#231F20] hover:bg-[#F2A7C3]/30'
                       }`}
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
@@ -430,11 +432,15 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-y-0 right-0 z-50 w-[min(92vw,460px)] flex flex-col bg-[#12070A]/92 backdrop-blur-2xl border-l border-white/10 text-[#F5ECE6] shadow-2xl"
+              className={`fixed inset-y-0 right-0 z-50 w-[min(92vw,460px)] flex flex-col backdrop-blur-2xl border-l shadow-2xl ${
+                effectiveDark
+                  ? 'bg-[#12070A]/92 border-white/10 text-[#F5ECE6]'
+                  : 'bg-[#FAF8F6]/97 border-[#F2A7C3]/75 text-[#231F20]'
+              }`}
             >
               <div
                 className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-2 ${
-                  darkSurface ? 'border-white/10' : 'border-black/8 dark:border-white/10'
+                  effectiveDark ? 'border-white/10' : 'border-[#F2A7C3]/45'
                 }`}
               >
                 <h3 className="text-base font-display font-bold whitespace-normal leading-snug">
@@ -448,9 +454,9 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
                   }}
                   aria-label={closeLabel}
                   className={`inline-flex items-center justify-center w-9 h-9 rounded-xl transition-colors ${
-                    darkSurface
+                    effectiveDark
                       ? 'text-[#D6C9B8] hover:bg-white/10'
-                      : 'text-[#5A5F72] dark:text-[#B5AEA2] hover:bg-black/6 dark:hover:bg-white/10'
+                      : 'text-[#61565A] hover:bg-[#F2A7C3]/22'
                   }`}
                 >
                   <X className="w-4 h-4" />

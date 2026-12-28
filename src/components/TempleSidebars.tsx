@@ -26,6 +26,7 @@ import {
 } from './SubtleAdCard';
 import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
 import { WeatherMoodIcon } from './DailyAlmanacModal';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 import {
   SidebarCalendarPopover,
   SidebarWeatherPopover,
@@ -70,6 +71,8 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
   onCloseMobile,
   onSelectPortal,
 }) => {
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
   const [now, setNow] = useState<Date>(() => new Date());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarFocusDateKey, setCalendarFocusDateKey] = useState<string | null>(null);
@@ -199,7 +202,11 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
                 setCalendarFocusDateKey(nextEventBadge?.dateKey || '2026-12-31');
                 setCalendarOpen(true);
               }}
-              className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-[#C9A25E]/[0.12] hover:bg-[#C9A25E]/[0.2] border border-[#C9A25E]/28 text-[10px] font-mono-tabular font-semibold text-[#EAD5A7] transition-colors"
+              className={`w-full flex items-center justify-between gap-1 px-2 py-1 rounded-lg border text-[10px] font-mono-tabular font-semibold transition-colors ${
+                isLight
+                  ? 'bg-[#6F8B5F]/14 hover:bg-[#6F8B5F]/22 border-[#6F8B5F]/40 text-[#3F5333]'
+                  : 'bg-[#C9A25E]/[0.12] hover:bg-[#C9A25E]/[0.2] border-[#C9A25E]/28 text-[#EAD5A7]'
+              }`}
             >
               <span className="truncate">
                 NYE · {nyeCountdown.days}d
@@ -349,6 +356,8 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
 }) => {
   void onOpenSettings;
   void onOpenGuide;
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [weather, setWeather] = useState<LocalWeatherData | null>(() =>
     getCachedLocalWeather()
@@ -557,7 +566,11 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
                       <span
                         key={pip}
                         className={`w-1.5 h-1.5 rounded-full ${
-                          pip <= meter.score ? meter.filledClass : 'bg-white/12'
+                          pip <= meter.score
+                            ? meter.filledClass
+                            : isLight
+                              ? 'bg-[#231F20]/15'
+                              : 'bg-white/12'
                         }`}
                       />
                     ))}
@@ -580,7 +593,9 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
                   <AvatarBadge avatarId="moon_empress" size="sm" />
                   <span
                     aria-hidden="true"
-                    className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4FC4A4] ring-1 ring-[#16120F]"
+                    className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4FC4A4] ring-1 ${
+                      isLight ? 'ring-[#FAF8F6]' : 'ring-[#16120F]'
+                    }`}
                   />
                 </div>
                 <span className="text-[11px] font-semibold text-white truncate leading-none">

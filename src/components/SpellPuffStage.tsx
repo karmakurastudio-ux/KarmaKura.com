@@ -4,6 +4,7 @@ import { Language } from '../types';
 import { t } from '../lib/i18n';
 import { jungleAudioEngine } from '../lib/jungleAudioEngine';
 import { setReadingStageActive } from '../lib/readingStageStore';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 
 interface SpellPuffStageProps {
   portalId: string;
@@ -38,6 +39,8 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
   stageContent,
   dir,
 }) => {
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
   const prevCollapsedRef = useRef<boolean>(isCollapsed);
   const [puffNonce, setPuffNonce] = useState(0);
 
@@ -114,7 +117,9 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
             className={`group inline-flex items-center gap-2 px-4 py-2 rounded-full border backdrop-blur-xl text-xs font-medium transition-all min-h-[38px] max-w-full ${
               isMeridian
                 ? 'bg-[#12070A]/62 border-[#D4AF6A]/38 text-[#F7E5BE] hover:border-[#F3DFB6]/70'
-                : 'bg-[#12070A]/55 border-white/12 ring-1 ring-inset ring-white/5 text-[#F5ECE6] hover:border-[#D4AF6A]/60 hover:bg-[#9E0B22]/22'
+                : isLight
+                  ? 'bg-[#FAF8F6]/92 border-[#F2A7C3]/75 text-[#231F20] shadow-[0_6px_18px_rgba(82,54,64,0.08)] hover:border-[#6F8B5F]/65 hover:bg-[#F7E8EE]/80'
+                  : 'bg-[#12070A]/55 border-white/12 ring-1 ring-inset ring-white/5 text-[#F5ECE6] hover:border-[#D4AF6A]/60 hover:bg-[#9E0B22]/22'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
@@ -122,7 +127,7 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
             <span aria-hidden="true" className="opacity-40 select-none">
               ·
             </span>
-            <span className="inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 text-[#F3DFB6] group-hover:underline underline-offset-2">
+            <span className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 group-hover:underline underline-offset-2 ${isLight && !isMeridian ? 'text-[#5E794E]' : 'text-[#F3DFB6]'}`}>
               <Pencil className="w-3 h-3 shrink-0" />
               <span>{changeLabel}</span>
             </span>

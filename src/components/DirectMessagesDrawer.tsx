@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUp, Check, CheckCheck, Heart, Send, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, Check, CheckCheck, Heart, RotateCcw, Send, X } from 'lucide-react';
 import { Language, UserProfile } from '../types';
 import { t } from '../lib/i18n';
 import { AvatarBadge } from './BrandVisuals';
 import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
+import { sendLunaChatMessage } from '../lib/karmakuraAiClient';
 import {
   ChatStyleMode,
   playChatReceiveChime,
@@ -80,29 +81,11 @@ function buildInitialMessages(lang: Language, userName: string): DirectMessage[]
   ];
 }
 
-function buildAffirmingReply(lang: Language, seed: number): string {
-  const englishReplies = [
-    'Your kind note is safely held here. May that gentle warmth circle right back to you today.',
-    'Thank you for sharing that. Take one quiet breath—you are doing better than you think.',
-    'I hear you, and you never have to carry the whole day alone. Keep going gently.',
-    'Holding that thought softly for you. Wishing you calm shoulders and a steady heart tonight.',
-  ];
-  return t(lang, {
-    th: 'ได้รับข้อความอันอ่อนโยนของคุณแล้วนะ ขอให้พลังดีๆ และความสงบโอบกอดคุณไว้ตลอดวัน',
-    ja: 'あなたの大切な言葉を受け取りました。その想いがやさしい光となって戻ってきますように。',
-    ko: '당신의 따뜻한 마음을 잘 받았어요. 이 다정한 기운이 하루 종일 곁을 지켜 줄 거예요.',
-    zh: '已經為你珍藏這份溫柔心意。願這份善意化作光亮，在接下來的日子裡輕輕回報給你。',
-    vi: 'Lời nhắn dịu dàng của bạn đã được nâng niu giữ lại. Mong ánh sáng bình an luôn bên bạn.',
-    hi: 'आपका स्नेहभरा संदेश सहेज लिया गया है—यह सकारात्मक भाव पूरे दिन आपके साथ रहे।',
-    es: 'Tu mensaje ha sido guardado con cariño. Que esta luz tranquila te acompañe hoy.',
-    en: englishReplies[seed % englishReplies.length],
-  });
-}
-
 interface DirectMessagesDrawerProps {
   open: boolean;
   lang: Language;
   profile: UserProfile;
+  activePortal?: string;
   onClose: () => void;
   onOpenCircle: () => void;
 }
@@ -114,12 +97,13 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
   open,
   lang,
   profile,
+  activePortal,
   onClose,
   onOpenCircle,
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
-  const replyTimerRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const { theme } = useSanctuaryTheme();
   const isLight = theme.isLight;
   const [chatStyle, setChatStyle] = useChatStyle();
@@ -140,6 +124,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
   });
   const [draft, setDraft] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [chatError, setChatError] = useState<{ message: string; pendingText: string; outgoingId: string } | null>(null);
   const [anchorPos, setAnchorPos] = useState<{ bottom: number; left: number; caretX: number }>({
     bottom: 58,
     left: 16,
@@ -206,9 +191,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
 
   useEffect(() => {
     return () => {
-      if (replyTimerRef.current !== null) {
-        window.clearTimeout(replyTimerRef.current);
-      }
+      abortRef.current?.abort();
     };
   }, []);
 
@@ -225,10 +208,65 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     setChatStyle(next);
   };
 
+  const requestLunaReply = async (cleanText: string, outgoingId: string, baseMessages: DirectMessage[]) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setChatError(null);
+    setIsTyping(true);
+    const activeStyle = chatStyle;
+
+    try {
+      const historyPayload = baseMessages.slice(-10).map((m) => ({
+        role: (m.fromMe ? 'user' : 'assistant') as 'user' | 'assistant',
+        text: m.body,
+      }));
+      const result = await sendLunaChatMessage(
+        {
+          message: cleanText,
+          history: historyPayload,
+          lang,
+          userName: profile.nickname || profile.name,
+          dob: profile.dob,
+          activePortal,
+        },
+        controller.signal
+      );
+
+      if (controller.signal.aborted) return;
+
+      const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const replyMsg: DirectMessage = {
+        id: `dm_luna_${Date.now()}`,
+        senderName: 'Luna',
+        senderAvatarId: 'moon_empress',
+        body: result.reply,
+        timeLabel: replyTime,
+      };
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === outgoingId ? { ...m, read: true } : m)),
+        replyMsg,
+      ]);
+      playChatReceiveChime(activeStyle);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      const errMessage =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to reach Luna right now. Please retry.';
+      setChatError({ message: errMessage, pendingText: cleanText, outgoingId });
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsTyping(false);
+      }
+    }
+  };
+
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = draft.trim();
-    if (!clean) return;
+    if (!clean || isTyping) return;
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const outgoingId = `dm_${Date.now()}`;
     const outgoing: DirectMessage = {
@@ -253,34 +291,12 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
       read: false,
     };
 
+    const nextHistorySnapshot = messages;
     setMessages((prev) => [...prev, outgoing]);
     setDraft('');
     playChatSendChime(chatStyle);
 
-    // Show bouncing typing dots before companion sends an affirming reply
-    setIsTyping(true);
-    if (replyTimerRef.current !== null) {
-      window.clearTimeout(replyTimerRef.current);
-    }
-    const seed = messages.length + clean.length;
-    const activeStyle = chatStyle;
-    replyTimerRef.current = window.setTimeout(() => {
-      const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const warmEcho: DirectMessage = {
-        id: `dm_echo_${Date.now()}`,
-        senderName: 'Luna',
-        senderAvatarId: 'moon_empress',
-        body: buildAffirmingReply(lang, seed),
-        timeLabel: replyTime,
-      };
-      setMessages((prev) => [
-        ...prev.map((m) => (m.id === outgoingId ? { ...m, read: true } : m)),
-        warmEcho,
-      ]);
-      setIsTyping(false);
-      playChatReceiveChime(activeStyle);
-      replyTimerRef.current = null;
-    }, 1150);
+    void requestLunaReply(clean, outgoingId, nextHistorySnapshot);
   };
 
   // Explicit polarity-safe palette colors (keeps #FFFFFF legible even in light Olive Dove theme)
@@ -521,6 +537,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
                       </svg>
                     )}
                     <div
+                      dir="auto"
                       style={{
                         backgroundColor: isOut ? outgoingBg : incomingBg,
                         color: isOut ? '#FFFFFF' : incomingText,
@@ -567,6 +584,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
                   />
                 )}
                 <div
+                  dir="auto"
                   style={{
                     backgroundColor: isOut ? outgoingBg : incomingBg,
                     color: isOut ? '#FFFFFF' : incomingText,
@@ -648,6 +666,42 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
               </div>
             </div>
           )}
+          {/* Explicit Error + Retry Banner when Gemini Chat fails */}
+          {chatError && !isTyping && (
+            <div
+              role="alert"
+              style={{
+                backgroundColor: isLight ? 'rgba(220, 38, 38, 0.08)' : 'rgba(220, 38, 38, 0.16)',
+                borderColor: isLight ? 'rgba(220, 38, 38, 0.30)' : 'rgba(248, 113, 113, 0.35)',
+                color: isLight ? '#991B1B' : '#FECACA',
+              }}
+              className="rounded-xl border px-3 py-2 text-[11px] flex items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-start gap-1.5 min-w-0 leading-snug">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span className="break-words">{chatError.message}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const historyBeforePending = messages.filter((m) => m.id !== chatError.outgoingId);
+                  void requestLunaReply(
+                    chatError.pendingText,
+                    chatError.outgoingId,
+                    historyBeforePending
+                  );
+                }}
+                style={{
+                  backgroundColor: isLight ? '#991B1B' : 'rgba(255,255,255,0.16)',
+                  color: '#FFFFFF',
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold shrink-0 hover:opacity-90"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Quiet Circle Link */}
@@ -687,9 +741,10 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
         <form onSubmit={handleSend} className="px-3 pb-2.5 pt-1 flex items-center gap-1.5 shrink-0">
           <input
             type="text"
+            dir="auto"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            maxLength={240}
+            maxLength={400}
             placeholder={
               isIOS
                 ? 'iMessage...'
@@ -719,7 +774,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
           />
           <button
             type="submit"
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || isTyping}
             aria-label="Send message"
             style={{
               backgroundColor: isIOS ? '#007AFF' : isLight ? '#0F766E' : '#1D6B68',

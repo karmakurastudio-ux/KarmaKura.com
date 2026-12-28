@@ -103,7 +103,7 @@ import { StepOnboardingGate } from './components/StepOnboardingGate';
 import { TempleLeftSidebar, TempleRightSidebar } from './components/TempleSidebars';
 import { ThemeAtmosphereLayer } from './components/ThemeAtmosphereLayer';
 import { ThemeAttunedToast } from './components/ThemeAttunedToast';
-import { setSanctuaryOverlayOpen } from './lib/sanctuaryThemes';
+import { setSanctuaryOverlayOpen, useSanctuaryTheme } from './lib/sanctuaryThemes';
 import {
   consumePatronTrial,
   getPatronTrialStatus,
@@ -340,6 +340,8 @@ export function App() {
     detectBrowserPreferredLocale()
   );
   const [lang, setLang] = useState<Language>(() => detectInitialLanguage());
+  const { effectiveTheme } = useSanctuaryTheme();
+  const isLightTheme = effectiveTheme.isLight;
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     const saved = window.localStorage.getItem('karmakura_theme_v2');
@@ -985,7 +987,8 @@ export function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (darkMode) root.classList.add('dark');
+    const shouldUseDark = darkMode && !effectiveTheme.isLight;
+    if (shouldUseDark) root.classList.add('dark');
     else root.classList.remove('dark');
     try {
       window.localStorage.setItem('karmakura_theme_v2', darkMode ? 'dark' : 'light');
@@ -993,7 +996,7 @@ export function App() {
     } catch {
       // ignore
     }
-  }, [darkMode]);
+  }, [darkMode, effectiveTheme.isLight]);
 
   useEffect(() => {
     jungleAudioEngine.setSpellPuffEnabled(spellPuffEnabled);
@@ -2064,15 +2067,23 @@ export function App() {
                 }}
                 className={`relative liquid-press px-2 xl:px-2.5 py-1.5 rounded-full text-[11.5px] xl:text-[12px] font-medium whitespace-nowrap transition-colors shrink-0 ${
                   isActive
-                    ? 'bg-[#C9A25E]/18 text-[#FFF4DC] border border-[#C9A25E]/40 shadow-[inset_0_1px_0_rgba(234,213,167,0.18)]'
-                    : 'text-white/70 border border-transparent hover:text-white hover:bg-white/[0.06]'
+                    ? isLightTheme
+                      ? 'bg-[#6F8B5F]/18 text-[#231F20] border border-[#6F8B5F]/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]'
+                      : 'bg-[#C9A25E]/18 text-[#FFF4DC] border border-[#C9A25E]/40 shadow-[inset_0_1px_0_rgba(234,213,167,0.18)]'
+                    : isLightTheme
+                      ? 'text-[#342D2F] border border-transparent hover:text-[#231F20] hover:bg-[#F2A7C3]/22'
+                      : 'text-white/70 border border-transparent hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 {item.label}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#EAD5A7] shadow-[0_0_6px_rgba(234,213,167,0.95)]"
+                    className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full ${
+                      isLightTheme
+                        ? 'bg-[#5E794E]'
+                        : 'bg-[#EAD5A7] shadow-[0_0_6px_rgba(234,213,167,0.95)]'
+                    }`}
                   />
                 )}
               </a>
@@ -2101,8 +2112,12 @@ export function App() {
             })}
             className={`liquid-press inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3.5 rounded-full border shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold shrink-0 transition-colors ${
               guideOpen
-                ? 'bg-[#C9A25E]/22 border-[#C9A25E]/55 text-[#FFF4DC]'
-                : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/85 hover:text-white'
+                ? isLightTheme
+                  ? 'bg-[#6F8B5F]/20 border-[#6F8B5F]/60 text-[#231F20]'
+                  : 'bg-[#C9A25E]/22 border-[#C9A25E]/55 text-[#FFF4DC]'
+                : isLightTheme
+                  ? 'bg-[#FAF8F6]/85 hover:bg-[#F7E8EE] border-[#F2A7C3]/75 text-[#231F20]'
+                  : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/85 hover:text-white'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
@@ -2136,7 +2151,11 @@ export function App() {
               }}
               aria-label="Switch language"
               aria-expanded={langMenuOpen}
-              className="liquid-press inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
+              className={`liquid-press inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:px-3 rounded-full border shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold shrink-0 ${
+                isLightTheme
+                  ? 'bg-[#FAF8F6]/85 hover:bg-[#F7E8EE] border-[#F2A7C3]/75 text-[#231F20]'
+                  : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/85 hover:text-white'
+              }`}
             >
               <Globe className="w-3.5 h-3.5 text-[#F3DFB6]" />
               <span className="uppercase hidden sm:inline">{activeLanguageInfo.code}</span>
@@ -2172,8 +2191,12 @@ export function App() {
                         }}
                         className={`liquid-press w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl text-xs transition-all ${
                           highlight
-                            ? 'lang-glow-pill text-white font-semibold border border-white/25'
-                            : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
+                            ? isLightTheme
+                              ? 'lang-glow-pill text-[#231F20] font-semibold border border-[#6F8B5F]/55'
+                              : 'lang-glow-pill text-white font-semibold border border-white/25'
+                            : isLightTheme
+                              ? 'text-[#342D2F] hover:bg-[#F2A7C3]/22 hover:text-[#231F20] border border-transparent'
+                              : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
                         }`}
                       >
                         <span
@@ -2188,12 +2211,16 @@ export function App() {
                               aria-hidden="true"
                               className={`lang-pulse-dot w-1.5 h-1.5 rounded-full ${
                                 isActive
-                                  ? 'bg-[#7DD3FC] shadow-[0_0_8px_rgba(125,211,252,0.9)]'
-                                  : 'bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.9)]'
+                                  ? isLightTheme
+                                    ? 'bg-[#5E794E] shadow-[0_0_6px_rgba(94,121,78,0.85)]'
+                                    : 'bg-[#7DD3FC] shadow-[0_0_8px_rgba(125,211,252,0.9)]'
+                                  : isLightTheme
+                                    ? 'bg-[#C45B82] shadow-[0_0_6px_rgba(196,91,130,0.85)]'
+                                    : 'bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.9)]'
                               }`}
                             />
                           )}
-                          <span className="font-mono-tabular text-[10px] uppercase text-white/60">
+                          <span className={`font-mono-tabular text-[10px] uppercase ${isLightTheme ? 'text-[#61565A]' : 'text-white/60'}`}>
                             {item.code}
                           </span>
                         </span>
@@ -2206,7 +2233,13 @@ export function App() {
           </div>
 
           {/* Sleek Liquid Glass Avatar + Attached Compact Settings Gear Wheel */}
-          <div className="inline-flex items-center rounded-full bg-white/[0.08] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0">
+          <div
+            className={`inline-flex items-center rounded-full border shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0 ${
+              isLightTheme
+                ? 'bg-[#FAF8F6]/85 border-[#F2A7C3]/75'
+                : 'bg-white/[0.08] border-white/[0.18]'
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
@@ -2755,6 +2788,7 @@ export function App() {
             open={dmOpen}
             lang={lang}
             profile={profile}
+            activePortal={portal}
             onClose={() => setDmOpen(false)}
             onOpenCircle={() => {
               setDmOpen(false);

@@ -1,5 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, ArrowRight, Check, ChevronDown, ChevronUp, Download, HeartHandshake, Share2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Check,
+  Download,
+  HeartHandshake,
+  Layers,
+  Loader2,
+  RefreshCw,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GenderOption, Language, PortalId, SavedReading, UserProfile } from '../types';
 import { t, UI_COPY } from '../lib/i18n';
@@ -24,6 +38,12 @@ import { ChamberPromptBar, ChamberPromptPreset } from '../components/ChamberProm
 import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
 import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderBirthdayShareCard } from '../lib/birthdayCardCanvas';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
+import {
+  AiRequestError,
+  CustomCipherReadingResponse,
+  requestCustomCipherReading,
+} from '../lib/karmakuraAiClient';
 import celestialObservatoryImg from '../assets/images/birth-chart-zodiac-constellation.jpg';
 
 interface BirthdayPortalProps {
@@ -67,6 +87,9 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
   onJourneyCapture,
 }) => {
   const copy = UI_COPY[lang];
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
+
   const [dobInput, setDobInput] = useState(profile.dob || '1994-05-14');
   const [genderInput, setGenderInput] = useState<GenderOption>(profile.gender || 'unspecified');
   const [dobDrawerOpen, setDobDrawerOpen] = useState<boolean>(() => !profile.dob);
@@ -80,14 +103,31 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
   const [birthdayCardUrl, setBirthdayCardUrl] = useState<string | null>(null);
   const [keepsakeOpen, setKeepsakeOpen] = useState(false);
 
+  const [cipherPrompt, setCipherPrompt] = useState('');
+  const [customQuestion, setCustomQuestion] = useState('');
+  const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [aiReading, setAiReading] = useState<CustomCipherReadingResponse | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
+
+  const cancelCipherAi = useCallback(() => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     if (profile.dob) setDobInput(profile.dob);
     if (profile.gender) setGenderInput(profile.gender);
   }, [profile.dob, profile.gender]);
 
   useEffect(() => {
-    return () => stopSpeaking();
-  }, []);
+    return () => {
+      cancelCipherAi();
+      stopSpeaking();
+    };
+  }, [cancelCipherAi]);
 
   const blueprint = useMemo(() => {
     const astro = computeDobAstrology(dobInput);
@@ -143,11 +183,76 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
     };
   }, [dobInput]);
 
-  const spokenText = blueprint
-    ? `${blueprint.supportiveSummary[lang]} ${blueprint.astro.weekday.templeHint[lang]}`
-    : '';
+  const runCustomCipherAi = useCallback(
+    async (questionText: string) => {
+      if (!blueprint) return;
+      const cleaned = questionText.trim();
+      if (!cleaned) return;
+
+      cancelCipherAi();
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+
+      setCustomQuestion(cleaned);
+      setAiStatus('loading');
+      setAiError(null);
+      setAiReading(null);
+      setDobDrawerOpen(false);
+      setIsStageFocused(true);
+      setIsSaved(false);
+      setRevealNonce((n) => n + 1);
+
+      try {
+        const res = await requestCustomCipherReading(
+          {
+            question: cleaned,
+            dob: dobInput,
+            weekday: blueprint.astro.weekday.name[lang],
+            asianZodiac: blueprint.astro.asianZodiac.name[lang],
+            westernSign: blueprint.astro.westernSign.name[lang],
+            element: blueprint.astro.element[lang],
+            lifePathNumber: blueprint.astro.lifePathNumber,
+            personalYear: blueprint.personalYear,
+            guardianCard: blueprint.guardianCard.name[lang],
+            alignedCrystal: blueprint.alignedCrystal.name[lang],
+            lang,
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        setAiReading(res);
+        setAiStatus('ready');
+        playSanctuaryTone('chime', profile.soundFx);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        const msg =
+          err instanceof AiRequestError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : 'Unable to decode your cipher question right now.';
+        setAiError(msg);
+        setAiStatus('error');
+      }
+    },
+    [blueprint, cancelCipherAi, dobInput, lang, profile.soundFx]
+  );
+
+  const spokenText = useMemo(() => {
+    if (aiStatus === 'ready' && aiReading) {
+      return `${aiReading.headline}. ${aiReading.narrative} ${aiReading.guidance}`;
+    }
+    return blueprint
+      ? `${blueprint.supportiveSummary[lang]} ${blueprint.astro.weekday.templeHint[lang]}`
+      : '';
+  }, [aiReading, aiStatus, blueprint, lang]);
 
   const handleSaveBirthProfile = () => {
+    cancelCipherAi();
+    setAiStatus('idle');
+    setAiReading(null);
+    setAiError(null);
+    setCustomQuestion('');
     onUpdateDob(dobInput, genderInput);
     setJustSavedChronicle(true);
     setDobDrawerOpen(false);
@@ -259,9 +364,13 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
           <button
             type="button"
             onClick={handleOpenBirthdayCard}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#B88A3B]/42 bg-[#FBF8F1]/96 dark:bg-[#151826]/95 text-xs font-semibold text-[#1C1917] dark:text-[#F6EFE2] hover:border-[#B88A3B] min-h-[38px] whitespace-nowrap transition-colors"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold min-h-[38px] whitespace-nowrap transition-colors ${
+              isLight
+                ? 'border-[#6F8B5F]/35 bg-[#FAF8F6]/96 text-[#231F20] hover:border-[#5E794E]'
+                : 'border-[#B88A3B]/42 bg-[#151826]/95 text-[#F6EFE2] hover:border-[#B88A3B]'
+            }`}
           >
-            <Share2 className="w-3.5 h-3.5 text-[#8C621B] dark:text-[#E8C574]" />
+            <Share2 className={`w-3.5 h-3.5 ${isLight ? 'text-[#5E794E]' : 'text-[#E8C574]'}`} />
             <span>
               {t(lang, { th: 'การ์ด', ja: 'カード', ko: '카드', zh: '分享卡', vi: 'Thẻ', hi: 'कार्ड', es: 'Tarjeta', en: 'Card' })}
             </span>
@@ -269,237 +378,282 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
         ) : undefined
       }
       setupContent={
-        <>
-          {/* Unified Dark Observatory Header Banner */}
+        <div className="space-y-2.5">
+          {/* Unified Observatory Header Banner */}
           <PortalHeroBanner
             portal="birthday"
             lang={lang}
             profile={profile}
             imageSrc={celestialObservatoryImg}
+            compact
           />
 
-          {/* Shared Chamber Prompt Bar directly beneath the hero banner */}
+          {/* Shared Chamber Prompt Bar directly beneath the compact hero banner */}
           <ChamberPromptBar
             lang={lang}
+            hideHeader
+            showInlineTypewriter
+            openOnFocus
+            busy={aiStatus === 'loading'}
             heading={t(lang, {
-              th: 'เปิดดูรหัสวันเกิดส่วนใดดี?',
-              ja: '誕生日の設計図のどこを見ますか？',
-              ko: '생일 설계도의 어떤 부분을 살펴볼까요?',
-              zh: '想探索生辰星盤的哪一章？',
-              vi: 'Bạn muốn khám phá phần nào của bản đồ ngày sinh?',
-              hi: 'अपनी जन्म कुंडली का कौन सा भाग देखना चाहेंगे?',
-              es: '¿Qué parte de tu mapa natal deseas explorar?',
-              en: 'Which layer of your birth cipher calls to you?',
+              th: 'เปิดดูรหัสวันเกิดหรือถามคำถามเฉพาะตัว',
+              ja: '誕生日の設計図を開く・パーソナル質問',
+              ko: '생일 설계도 또는 개인 맞춤 질문',
+              zh: '探索生辰密碼或向星盤提問',
+              vi: 'Khám phá bản đồ ngày sinh hoặc hỏi riêng',
+              hi: 'अपनी जन्म कुंडली देखें या प्रश्न पूछें',
+              es: 'Explora tu mapa natal o haz una consulta',
+              en: 'Decode your birth cipher or ask a personal question',
             })}
             headingIcon={<Calendar className="w-4 h-4 text-[#C9A25E]" />}
+            value={cipherPrompt}
+            onValueChange={setCipherPrompt}
+            placeholder={t(lang, {
+              th: 'ถามรหัสชีวิต ปีจร หรือเลือกวันเกิด / 4 เสาหลัก...',
+              ja: '今年のテーマや強みを質問、または生年月日・4柱を選択...',
+              ko: '생일 암호 질문을 입력하거나 생년월일 · 4기둥을 선택하세요...',
+              zh: '詢問流年或天賦密碼，或切換生日與四柱圖層...',
+              vi: 'Hỏi về con số chủ đạo hoặc chọn ngày sinh / 4 trụ...',
+              hi: 'अपना जीवन प्रश्न पूछें या जन्म तिथि व 4 स्तंभ चुनें...',
+              es: 'Pregunta por tu ciclo natal o edita fecha y pilares...',
+              en: 'Ask about your Personal Year, strengths, or switch DOB & Layers...',
+            })}
+            submitLabel={t(lang, {
+              th: 'ถอดรหัส',
+              ja: '解読する',
+              ko: '해독하기',
+              zh: '解碼指引',
+              vi: 'Giải mã',
+              hi: 'डिकोड',
+              es: 'Decodificar',
+              en: 'Decode',
+            })}
+            submitIcon={<Sparkles className="w-3.5 h-3.5" />}
             presets={[
               {
+                id: 'edit_dob',
+                group: 'mode',
+                selected: dobDrawerOpen,
+                label: t(lang, {
+                  th: `แก้ไขอายุ/วันเกิด (${dobInput} · ${activeGenderLabel})`,
+                  ja: `生年月日・性別を変更 (${dobInput} · ${activeGenderLabel})`,
+                  ko: `생년월일·성별 수정 (${dobInput} · ${activeGenderLabel})`,
+                  zh: `編輯生辰資料 (${dobInput} · ${activeGenderLabel})`,
+                  vi: `Đổi ngày sinh (${dobInput} · ${activeGenderLabel})`,
+                  hi: `जन्मतिथि बदलें (${dobInput} · ${activeGenderLabel})`,
+                  es: `Editar fecha (${dobInput} · ${activeGenderLabel})`,
+                  en: `Edit Birth Date & Gender (${dobInput} · ${activeGenderLabel})`,
+                }),
+                badge: t(lang, { th: 'วันเกิด', ja: '設定', ko: '설정', zh: '資料', vi: 'DOB', hi: 'तिथि', es: 'Fecha', en: 'DOB' }),
+                icon: <SlidersHorizontal className="w-3.5 h-3.5 text-[#C9A25E]" />,
+              },
+              {
                 id: 'all',
+                group: 'mode',
+                selected: activeChartPanel === 'all' && !dobDrawerOpen,
                 label: t(lang, { th: 'ภาพรวมวันเกิดทั้งหมด', ja: '誕生チャート全体', ko: '전체 생일 차트', zh: '完整生辰星盤', vi: 'Toàn bộ bản đồ ngày sinh', hi: 'संपूर्ण जन्म मानचित्र', es: 'Mapa natal completo', en: 'Full Birth Blueprint' }),
+                badge: t(lang, { th: 'มุมมอง', ja: '表示', ko: '보기', zh: '圖層', vi: 'Xem', hi: 'दृश्य', es: 'Vista', en: 'View' }),
                 dotHex: '#C9A25E',
               },
               {
                 id: 'pillars',
+                group: 'mode',
+                selected: activeChartPanel === 'pillars',
                 label: t(lang, { th: '4 เสาหลักและธาตุประจำตัว', ja: '四柱と守護エレメント', ko: '4기둥과 수호 원소', zh: '四柱命盤與本命元素', vi: '4 Trụ & Nguyên Tố', hi: '4 स्तंभ और तत्व', es: 'Cuatro Pilares y Elemento', en: 'Four Pillars & Element' }),
+                badge: t(lang, { th: 'มุมมอง', ja: '表示', ko: '보기', zh: '圖層', vi: 'Xem', hi: 'दृश्य', es: 'Vista', en: 'View' }),
                 dotHex: '#818CF8',
               },
               {
                 id: 'allies',
+                group: 'mode',
+                selected: activeChartPanel === 'allies',
                 label: t(lang, { th: 'สัญลักษณ์และผู้พิทักษ์ประจำวันเกิด', ja: '守護シンボルとカード', ko: '수호 상징과 아르카나', zh: '守護象徵與本命牌', vi: 'Biểu tượng & Lá bài hộ mệnh', hi: 'रक्षक प्रतीक और अर्काना', es: 'Aliados y Carta Guardiana', en: 'Guardian Allies & Arcana' }),
+                badge: t(lang, { th: 'มุมมอง', ja: '表示', ko: '보기', zh: '圖層', vi: 'Xem', hi: 'दृश्य', es: 'Vista', en: 'View' }),
                 dotHex: '#5AC4A8',
               },
               {
-                id: 'edit_dob',
-                label: t(lang, { th: 'เปลี่ยนวันเดือนปีเกิด', ja: '生年月日を変更する', ko: '생년월일 변경하기', zh: '更改出生日期', vi: 'Đổi ngày tháng năm sinh', hi: 'जन्मतिथि बदलें', es: 'Cambiar fecha de nacimiento', en: 'Edit Date of Birth' }),
-                dotHex: '#E08A4B',
-              },
-              {
                 id: 'share_card',
-                label: t(lang, { th: 'สร้างการ์ดวันเกิดสำหรับแชร์', ja: 'バースデーカードを作成', ko: '생일 공유 카드 만들기', zh: '生成生辰分享卡', vi: 'Tạo thẻ ngày sinh', hi: 'बर्थडे शेयर कार्ड बनाएँ', es: 'Crear tarjeta natal', en: 'Open Birth Share Card' }),
-                dotHex: '#E0687E',
+                group: 'mode',
+                label: t(lang, { th: 'สร้างการ์ดวันเกิดสำหรับแชร์ (9:16)', ja: 'バースデーカードを作成 (9:16)', ko: '생일 공유 카드 만들기 (9:16)', zh: '生成生辰分享卡 (9:16)', vi: 'Tạo thẻ ngày sinh (9:16)', hi: 'बर्थडे शेयर कार्ड बनाएँ', es: 'Crear tarjeta natal', en: 'Open 9:16 Share Card' }),
+                icon: <Share2 className="w-3.5 h-3.5 text-[#E0687E]" />,
               },
+              ...(blueprint
+                ? [
+                    {
+                      id: 'ai_personal_year',
+                      group: 'preset' as const,
+                      label: t(lang, {
+                        th: `ปีส่วนตัวเลข #${blueprint.personalYear} ของฉันควรโฟกัสอะไรในปีนี้?`,
+                        ja: `パーソナルイヤー #${blueprint.personalYear} で今年大切にすべき流れは？`,
+                        ko: `올해 개인 연도 수비 #${blueprint.personalYear}에서 집중할 핵심은?`,
+                        zh: `我的個人流年數 #${blueprint.personalYear} 今年最適合聚焦什麼方向？`,
+                        vi: `Năm cá nhân #${blueprint.personalYear} năm nay nên tập trung điều gì?`,
+                        hi: `मेरा व्यक्तिगत वर्ष #${blueprint.personalYear} इस वर्ष किस दिशा पर केंद्रित है?`,
+                        es: `¿Qué debo priorizar en mi Año Personal #${blueprint.personalYear}?`,
+                        en: `What should I focus on during Personal Year #${blueprint.personalYear}?`,
+                      }),
+                      description: `${blueprint.astro.westernSign.symbol} ${blueprint.astro.westernSign.name[lang]} · #${blueprint.astro.lifePathNumber}`,
+                      dotHex: '#C9A25E',
+                    },
+                    {
+                      id: 'ai_guardian_synergy',
+                      group: 'preset' as const,
+                      label: t(lang, {
+                        th: `ไพ่ ${blueprint.guardianCard.name.th} กับหิน ${blueprint.alignedCrystal.name.th} ช่วยเสริมจุดแข็งฉันอย่างไร?`,
+                        ja: `守護カード「${blueprint.guardianCard.name.ja}」と誕生石「${blueprint.alignedCrystal.name.ja}」の活かし方は？`,
+                        ko: `수호 타로 ‘${blueprint.guardianCard.name.ko}’와 원석 ‘${blueprint.alignedCrystal.name.ko}’의 조화 조언은?`,
+                        zh: `守護牌「${blueprint.guardianCard.name.zh}」與本命石「${blueprint.alignedCrystal.name.zh}」如何放大我的優勢？`,
+                        vi: `Lá bài ${blueprint.guardianCard.name.vi} và đá ${blueprint.alignedCrystal.name.vi} nâng đỡ tôi thế nào?`,
+                        hi: `${blueprint.guardianCard.name.hi} और ${blueprint.alignedCrystal.name.hi} मेरी शक्ति को कैसे बढ़ाते हैं?`,
+                        es: `¿Cómo me ayudan ${blueprint.guardianCard.name.es} y ${blueprint.alignedCrystal.name.es} hoy?`,
+                        en: `How do ${blueprint.guardianCard.name.en} and ${blueprint.alignedCrystal.name.en} amplify my gifts?`,
+                      }),
+                      description: blueprint.guardianCard.numeral,
+                      dotHex: blueprint.alignedCrystal.colorHex,
+                    },
+                    {
+                      id: 'ai_life_path',
+                      group: 'preset' as const,
+                      label: t(lang, {
+                        th: `จุดแข็งที่ซ่อนอยู่ของเลขชีวิต #${blueprint.astro.lifePathNumber} และ${blueprint.astro.weekday.name.th}`,
+                        ja: `ライフパス #${blueprint.astro.lifePathNumber} と${blueprint.astro.weekday.name.ja}の隠れた才能とは？`,
+                        ko: `라이프 패스 #${blueprint.astro.lifePathNumber}와 ${blueprint.astro.weekday.name.ko}의 숨은 강점은?`,
+                        zh: `生命靈數 #${blueprint.astro.lifePathNumber} 與${blueprint.astro.weekday.name.zh}隱藏的優勢與盲點`,
+                        vi: `Thế mạnh tiềm ẩn của Số chủ đạo #${blueprint.astro.lifePathNumber} & ${blueprint.astro.weekday.name.vi}`,
+                        hi: `भाग्यांक #${blueprint.astro.lifePathNumber} और ${blueprint.astro.weekday.name.hi} की छिपी शक्तियाँ`,
+                        es: `Fortalezas ocultas de mi Sendero #${blueprint.astro.lifePathNumber} y ${blueprint.astro.weekday.name.es}`,
+                        en: `Hidden strengths & blind spots of Life Path #${blueprint.astro.lifePathNumber} (${blueprint.astro.weekday.name.en})`,
+                      }),
+                      description: blueprint.astro.element[lang],
+                      dotHex: blueprint.astro.weekday.colorHex,
+                    },
+                  ]
+                : []),
             ] as ChamberPromptPreset[]}
             activePresetId={dobDrawerOpen ? 'edit_dob' : activeChartPanel}
             onSelectPreset={(preset) => {
               if (preset.id === 'all' || preset.id === 'pillars' || preset.id === 'allies') {
                 setActiveChartPanel(preset.id);
+                setDobDrawerOpen(false);
+                if (preset.id !== 'all') setIsStageFocused(false);
               } else if (preset.id === 'edit_dob') {
-                setDobDrawerOpen(true);
+                setDobDrawerOpen((v) => !v);
               } else if (preset.id === 'share_card' && blueprint) {
                 handleOpenBirthdayCard();
+              } else if (preset.id.startsWith('ai_')) {
+                setCipherPrompt(preset.label);
+                void runCustomCipherAi(preset.label);
               }
             }}
             onSubmitText={(text) => {
-              const iso = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+              const trimmed = text.trim();
+              if (!trimmed) return;
+              const iso = trimmed.match(/\b(\d{4}-\d{2}-\d{2})\b/);
               if (iso) {
                 setDobInput(iso[1]);
                 onUpdateDob(iso[1], genderInput);
                 setJustSavedChronicle(true);
+                setDobDrawerOpen(false);
+                setIsStageFocused(true);
+                setRevealNonce((n) => n + 1);
                 return;
               }
-              const lower = text.toLowerCase();
-              if (lower.includes('pillar') || lower.includes('4')) {
-                setActiveChartPanel('pillars');
-              } else if (lower.includes('all') || lower.includes('full')) {
-                setActiveChartPanel('all');
-              } else if (lower.includes('guard') || lower.includes('ally') || lower.includes('symbol')) {
-                setActiveChartPanel('allies');
-              } else if (lower.includes('card') || lower.includes('share')) {
-                if (blueprint) handleOpenBirthdayCard();
-              } else {
-                setDobDrawerOpen(true);
-              }
+              void runCustomCipherAi(trimmed);
             }}
-            presetButtonLabel={t(lang, {
-              th: 'มุมมอง',
-              ja: 'セクション',
-              ko: '섹션',
-              zh: '章節',
-              vi: 'Mục xem',
-              hi: 'अनुभाग',
-              es: 'Capas',
-              en: 'Layers',
-            })}
-            className="mb-3"
+            presetButtonLabel={`${dobInput} · ${activeGenderLabel}`}
           />
 
-      {/* Unified Quiet Inline DOB + Panel Control Bar */}
-      <div className="rounded-xl bg-[#16120F]/86 backdrop-blur-xl border border-[#C9A25E]/22 overflow-hidden">
-        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#4E5366] dark:text-[#C5BEB2] min-w-0">
-            <span className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold text-[#181A22] dark:text-[#F5EFE6]">
-              <Calendar className="w-3.5 h-3.5 text-[#8A6D3B] dark:text-[#D4AF6A] shrink-0" />
-              {dobInput}
-            </span>
-            <span aria-hidden="true" className="opacity-35">·</span>
-            <span className="whitespace-normal leading-snug">{activeGenderLabel}</span>
-            {justSavedChronicle && (
-              <Check className="w-3.5 h-3.5 text-[#14532D] dark:text-[#86B8A8] shrink-0" />
-            )}
-            <button
-              type="button"
-              onClick={() => setDobDrawerOpen((prev) => !prev)}
-              aria-expanded={dobDrawerOpen}
-              aria-label={t(lang, { th: 'แก้ไขวันเกิด', ja: '生年月日を変更', ko: '생일 수정', zh: '編輯生日', vi: 'Sửa Ngày Sinh', hi: 'जन्मतिथि बदलें', es: 'Editar Fecha', en: 'Edit DOB' })}
-              className="inline-flex items-center gap-1 px-2 h-7 rounded-lg text-[11px] font-semibold text-[#8A6D3B] dark:text-[#D4AF6A] hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0"
-            >
-              <SlidersHorizontal className="w-3 h-3" />
-              {dobDrawerOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
-          </div>
+          <AnimatePresence initial={false}>
+            {dobDrawerOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className={`overflow-hidden rounded-xl border ${
+                  isLight
+                    ? 'bg-[#FAF8F6]/94 border-[#6F8B5F]/30 text-[#231F20]'
+                    : 'bg-[#0C0F1A]/90 border-[#C9A25E]/28 text-[#FAF6EE]'
+                }`}
+              >
+                <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2.5 w-full min-w-0">
+                    <div className="w-full sm:w-[270px] max-w-full min-w-0">
+                      <DobThreeColumnPicker
+                        idPrefix="birthday-hub-dob"
+                        value={dobInput}
+                        lang={lang}
+                        onChange={(nextDob) => {
+                          setDobInput(nextDob);
+                          setIsSaved(false);
+                          setIsDeepUnlocked(false);
+                          setJustSavedChronicle(false);
+                        }}
+                      />
+                    </div>
 
-          {blueprint && (
-            <div
-              role="tablist"
-              aria-label="Birth chart panels"
-              className="inline-flex flex-nowrap items-center p-0.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.05] border border-black/8 dark:border-white/10 overflow-x-auto no-scrollbar max-w-full"
-            >
-              {(
-                [
-                  {
-                    id: 'all',
-                    label: t(lang, { th: 'ทั้งหมด', ja: '全体', ko: '전체', zh: '完整', vi: 'Tất cả', hi: 'पूर्ण', es: 'Todo', en: 'All' }),
-                  },
-                  {
-                    id: 'pillars',
-                    label: t(lang, { th: '4 เสาหลัก', ja: '4柱', ko: '4기둥', zh: '四柱', vi: '4 Trụ', hi: '4 स्तंभ', es: 'Pilares', en: 'Pillars' }),
-                  },
-                  {
-                    id: 'allies',
-                    label: t(lang, { th: 'สัญลักษณ์', ja: '守護', ko: '수호', zh: '守護', vi: 'Biểu tượng', hi: 'प्रतीक', es: 'Aliados', en: 'Allies' }),
-                  },
-                ] as const
-              ).map((tab) => {
-                const selected = activeChartPanel === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setActiveChartPanel(tab.id)}
-                    className={`relative px-2.5 h-7 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
-                      selected
-                        ? 'bg-[#181A22] text-[#FAF6EE] dark:bg-[#D4AF6A] dark:text-[#0E111D]'
-                        : 'text-[#52576B] dark:text-[#A39D90] hover:text-[#141210] dark:hover:text-[#FAF6EE]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <AnimatePresence initial={false}>
-          {dobDrawerOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="overflow-hidden border-t border-black/8 dark:border-white/10"
-            >
-              <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3 bg-[#FAF7F2]/60 dark:bg-[#0C0F1A]/80">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2.5 w-full min-w-0">
-                  <div className="w-full sm:w-[270px] max-w-full min-w-0">
-                    <DobThreeColumnPicker
-                      idPrefix="birthday-hub-dob"
-                      value={dobInput}
-                      lang={lang}
-                      onChange={(nextDob) => {
-                        setDobInput(nextDob);
-                        setIsSaved(false);
-                        setIsDeepUnlocked(false);
-                        setJustSavedChronicle(false);
-                      }}
-                    />
+                    <div className="flex flex-wrap items-center gap-1">
+                      {GENDER_CHOICES.map((opt) => {
+                        const active = genderInput === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setGenderInput(opt.id);
+                              setJustSavedChronicle(false);
+                            }}
+                            className={`px-2.5 h-9 text-xs font-semibold rounded-lg border transition-colors ${
+                              active
+                                ? isLight
+                                  ? 'bg-[#5E794E]/15 text-[#231F20] border-[#5E794E]/55'
+                                  : 'bg-[#D4AF6A]/20 text-[#F5DFA9] border-[#D4AF6A]/60'
+                                : isLight
+                                  ? 'border-[#6F8B5F]/25 bg-transparent text-[#61565A] hover:border-[#5E794E]/45'
+                                  : 'border-white/12 bg-transparent text-[#B8A99A] hover:border-[#D4AF6A]/45'
+                            }`}
+                          >
+                            {opt.label[lang]}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1">
-                    {GENDER_CHOICES.map((opt) => {
-                      const active = genderInput === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setGenderInput(opt.id);
-                            setJustSavedChronicle(false);
-                          }}
-                          className={`px-2.5 h-9 text-xs font-semibold rounded-lg border transition-colors ${
-                            active
-                              ? 'bg-[#D4AF6A]/20 text-[#7A5413] dark:text-[#F5DFA9] border-[#D4AF6A]/60'
-                              : 'border-black/10 dark:border-white/10 bg-transparent text-[#4E5366] dark:text-[#A39D90] hover:border-[#D4AF6A]/45'
-                          }`}
-                        >
-                          {opt.label[lang]}
-                        </button>
-                      );
-                    })}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleSaveBirthProfile}
+                      className={`inline-flex items-center justify-center gap-1.5 px-4 h-9 text-xs font-semibold rounded-lg transition-colors whitespace-normal leading-snug shrink-0 ${
+                        isLight
+                          ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]'
+                          : 'bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282]'
+                      }`}
+                    >
+                      {justSavedChronicle ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>{copy.save}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDobDrawerOpen(false)}
+                      aria-label="Close DOB editor"
+                      className={`p-2 rounded-lg transition-colors ${
+                        isLight ? 'text-[#61565A] hover:bg-black/5' : 'text-[#B8A99A] hover:bg-white/10'
+                      }`}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleSaveBirthProfile}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 h-9 text-xs font-semibold rounded-lg bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug shrink-0"
-                >
-                  {justSavedChronicle ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>{copy.save}</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-        </>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       }
       stageContent={
         isStageFocused && blueprint ? (
           <ChamberRevealStage
-            revealKey={`birthday-${dobInput}-${revealNonce}`}
+            revealKey={`birthday-${dobInput}-${aiStatus}-${revealNonce}`}
             variant="birthday"
             accentHex="#6366F1"
             lang={lang}
@@ -528,31 +682,140 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
               </div>
             }
             dockedVisual={
-              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border border-[#6366F1]/40 bg-[#6366F1]/10 dark:bg-[#14172E]">
+              <div
+                className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border ${
+                  isLight
+                    ? 'border-[#6F8B5F]/35 bg-[#EFECE8]'
+                    : 'border-[#6366F1]/40 bg-[#14172E]'
+                }`}
+              >
                 <span className="w-9 h-9 rounded-full flex items-center justify-center text-lg bg-[#0D1024] text-[#F2D590] border border-[#818CF8]/50 shrink-0">
                   {blueprint.astro.westernSign.symbol}
                 </span>
                 <div className="min-w-0 text-left">
-                  <div className="text-xs font-semibold text-[#181A22] dark:text-[#F8F5EE] leading-snug">
+                  <div className={`text-xs font-semibold leading-snug ${isLight ? 'text-[#231F20]' : 'text-[#F8F5EE]'}`}>
                     {blueprint.astro.westernSign.name[lang]} · {blueprint.astro.asianZodiac.name[lang]}
                   </div>
-                  <div className="text-[11px] font-mono-tabular text-[#4F46E5] dark:text-[#A5B4FC]">
+                  <div className={`text-[11px] font-mono-tabular ${isLight ? 'text-[#5E794E]' : 'text-[#A5B4FC]'}`}>
                     LP #{blueprint.astro.lifePathNumber} · PY #{blueprint.personalYear}
                   </div>
                 </div>
               </div>
             }
             eyebrow={`${dobInput} · ${blueprint.astro.weekday.name[lang]} · ${blueprint.astro.element[lang]}`}
-            title={`${blueprint.astro.westernSign.symbol} ${blueprint.astro.westernSign.name[lang]} · ${blueprint.astro.asianZodiac.name[lang]}`}
-            subtitle={`${blueprint.astro.weekday.planet[lang]} · ${blueprint.guardianCard.name[lang]} · ${blueprint.alignedCrystal.name[lang]}`}
-            narrativeText={`${blueprint.supportiveSummary[lang]} ${blueprint.astro.weekday.templeHint[lang]} ${blueprint.astro.asianZodiac.harmony[lang]}`}
+            title={
+              aiStatus === 'ready' && aiReading
+                ? aiReading.headline
+                : `${blueprint.astro.westernSign.symbol} ${blueprint.astro.westernSign.name[lang]} · ${blueprint.astro.asianZodiac.name[lang]}`
+            }
+            subtitle={
+              customQuestion
+                ? `“${customQuestion}”`
+                : `${blueprint.astro.weekday.planet[lang]} · ${blueprint.guardianCard.name[lang]} · ${blueprint.alignedCrystal.name[lang]}`
+            }
+            narrativeText={
+              aiStatus === 'ready' && aiReading
+                ? `${aiReading.narrative} ${aiReading.guidance}`
+                : `${blueprint.supportiveSummary[lang]} ${blueprint.astro.weekday.templeHint[lang]} ${blueprint.astro.asianZodiac.harmony[lang]}`
+            }
+            stageControls={
+              aiStatus !== 'idle' ? (
+                <div className="w-full space-y-2 pt-1">
+                  {aiStatus === 'loading' && (
+                    <div
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        isLight
+                          ? 'border-[#6F8B5F]/35 bg-[#EFECE8] text-[#231F20]'
+                          : 'border-[#C9A25E]/30 bg-white/[0.04] text-[#EADBC0]'
+                      }`}
+                    >
+                      <Loader2 className={`w-3.5 h-3.5 animate-spin ${isLight ? 'text-[#5E794E]' : 'text-[#C9A25E]'}`} />
+                      <span>
+                        {t(lang, {
+                          th: 'กำลังถอดรหัสวันเกิดเฉพาะตัวของคุณ...',
+                          ja: '誕生設計図から個別の答えを解読中...',
+                          ko: '생일 설계도에서 맞춤 답을 해독하고 있어요...',
+                          zh: '正在依生辰命盤為您深度解碼...',
+                          vi: 'Đang giải mã lá số ngày sinh cho câu hỏi của bạn...',
+                          hi: 'आपकी जन्म कुंडली से व्यक्तिगत उत्तर डिकोड हो रहा है...',
+                          es: 'Decodificando tu consulta natal...',
+                          en: 'Decoding your personal cipher response...',
+                        })}
+                      </span>
+                    </div>
+                  )}
+                  {aiStatus === 'error' && aiError && (
+                    <div
+                      role="alert"
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        isLight
+                          ? 'border-red-500/40 bg-red-500/10 text-red-900'
+                          : 'border-red-400/40 bg-red-950/50 text-red-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                        <span className="truncate sm:whitespace-normal">{aiError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void runCustomCipherAi(customQuestion)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          isLight
+                            ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]'
+                            : 'bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282]'
+                        }`}
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>{t(lang, { th: 'ลองใหม่', ja: '再試行', ko: '다시 시도', zh: '重試', vi: 'Thử lại', hi: 'पुनः प्रयास', es: 'Reintentar', en: 'Retry' })}</span>
+                      </button>
+                    </div>
+                  )}
+                  {aiStatus === 'ready' && aiReading && (
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAiStatus('idle');
+                          setAiReading(null);
+                          setCustomQuestion('');
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          isLight
+                            ? 'border-[#6F8B5F]/35 bg-[#EFECE8] text-[#231F20] hover:border-[#5E794E]'
+                            : 'border-white/15 bg-white/[0.05] text-[#C8C0B4] hover:border-[#C9A25E]/40'
+                        }`}
+                      >
+                        <Layers className="w-3 h-3" />
+                        <span>
+                          {t(lang, {
+                            th: 'กลับสู่ภาพรวมวันเกิด',
+                            ja: '誕生チャート全体に戻る',
+                            ko: '기본 생일 설계도로 돌아가기',
+                            zh: '返回完整生辰總覽',
+                            vi: 'Về tổng quan ngày sinh',
+                            hi: 'जन्म मानचित्र पर लौटें',
+                            es: 'Volver al mapa natal',
+                            en: 'Show Base Birth Cipher',
+                          })}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : undefined
+            }
             onSpeechChange={setIsSpeaking}
             footerActions={
               <>
                 <button
                   type="button"
                   onClick={handleOpenBirthdayCard}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border border-[#D4AF6A]/45 bg-[#D4AF6A]/10 text-[#6F511A] dark:text-[#F2D590] hover:bg-[#D4AF6A]/20 min-h-[38px] transition-colors"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border min-h-[38px] transition-colors ${
+                    isLight
+                      ? 'border-[#6F8B5F]/40 bg-[#5E794E]/10 text-[#231F20] hover:bg-[#5E794E]/18'
+                      : 'border-[#D4AF6A]/45 bg-[#D4AF6A]/10 text-[#F2D590] hover:bg-[#D4AF6A]/20'
+                  }`}
                 >
                   <Share2 className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -569,9 +832,18 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   onClick={() => {
                     onSaveReading({
                       portal: 'birthday',
-                      title: `${dobInput} · ${blueprint.astro.weekday.name[lang]} · ${blueprint.guardianCard.name[lang]}`,
-                      summary: blueprint.supportiveSummary[lang],
-                      hint: blueprint.astro.weekday.templeHint[lang],
+                      title:
+                        aiStatus === 'ready' && aiReading
+                          ? `${dobInput} · ${aiReading.headline}`
+                          : `${dobInput} · ${blueprint.astro.weekday.name[lang]} · ${blueprint.guardianCard.name[lang]}`,
+                      summary:
+                        aiStatus === 'ready' && aiReading
+                          ? aiReading.narrative
+                          : blueprint.supportiveSummary[lang],
+                      hint:
+                        aiStatus === 'ready' && aiReading
+                          ? aiReading.guidance
+                          : blueprint.astro.weekday.templeHint[lang],
                       numbers: blueprint.birthLuckyNumbers,
                       isDeep: isDeepUnlocked,
                     });
@@ -580,8 +852,12 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   disabled={isSaved}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border min-h-[38px] transition-colors ${
                     isSaved
-                      ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : 'border-black/12 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] text-[#1D1B18] dark:text-[#F3ECE0] hover:border-[#6366F1]/55'
+                      ? isLight
+                        ? 'border-emerald-600/40 bg-emerald-600/12 text-emerald-800'
+                        : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+                      : isLight
+                        ? 'border-[#6F8B5F]/30 bg-[#EFECE8] text-[#231F20] hover:border-[#5E794E]'
+                        : 'border-white/15 bg-white/[0.04] text-[#F3ECE0] hover:border-[#6366F1]/55'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5 shrink-0" />
@@ -590,7 +866,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => onSeedLottery(blueprint.birthLuckyNumbers)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border border-[#6366F1]/35 bg-[#6366F1]/10 text-[#3730A3] dark:text-[#C7D2FE] hover:bg-[#6366F1]/20 min-h-[38px] transition-colors"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border min-h-[38px] transition-colors ${
+                    isLight
+                      ? 'border-[#6F8B5F]/35 bg-[#5E794E]/10 text-[#231F20] hover:bg-[#5E794E]/20'
+                      : 'border-[#6366F1]/35 bg-[#6366F1]/10 text-[#C7D2FE] hover:bg-[#6366F1]/20'
+                  }`}
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span className="font-mono-tabular">{blueprint.birthLuckyNumbers.slice(0, 3).join('·')}</span>
@@ -774,19 +1054,109 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
             }
           />
         ) : (
-        <div className="space-y-4 sm:space-y-5">
+        <div className="space-y-4">
           {/* ILLUMINATED GOLDEN-STROKE LIFE CHRONICLE BANNER & EMOTIONAL STORY */}
           {blueprint && (
-        <GoldenLifeChronicle
-          dob={dobInput}
-          gender={genderInput}
-          name={profile.nickname || profile.name}
-          lang={lang}
-          variant="hero"
-          autoSpeak={false}
-          celebrate={justSavedChronicle}
-        />
-      )}
+            <GoldenLifeChronicle
+              dob={dobInput}
+              gender={genderInput}
+              name={profile.nickname || profile.name}
+              lang={lang}
+              variant="hero"
+              autoSpeak={false}
+              celebrate={justSavedChronicle}
+            />
+          )}
+
+          {blueprint && aiStatus !== 'idle' && (
+            <div
+              className={`rounded-xl border p-4 sm:p-5 space-y-2.5 ${
+                isLight
+                  ? 'bg-[#FAF8F6] border-[#6F8B5F]/35 text-[#231F20]'
+                  : 'bg-[#191816] border-[#C9A25E]/35 text-[#F6EFE2]'
+              }`}
+            >
+              {aiStatus === 'loading' && (
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                  <Loader2 className={`w-4 h-4 animate-spin shrink-0 ${isLight ? 'text-[#5E794E]' : 'text-[#C9A25E]'}`} />
+                  <span>
+                    {t(lang, {
+                      th: 'กำลังถอดรหัสวันเกิดเฉพาะตัวของคุณ...',
+                      ja: '誕生設計図から個別の答えを解読中...',
+                      ko: '생일 설계도에서 맞춤 답을 해독하고 있어요...',
+                      zh: '正在依生辰命盤為您深度解碼...',
+                      vi: 'Đang giải mã lá số ngày sinh cho câu hỏi của bạn...',
+                      hi: 'आपकी जन्म कुंडली से व्यक्तिगत उत्तर डिकोड हो रहा है...',
+                      es: 'Decodificando tu consulta natal...',
+                      en: 'Decoding your personal cipher response...',
+                    })}
+                  </span>
+                </div>
+              )}
+
+              {aiStatus === 'error' && aiError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                    <span className="whitespace-normal">{aiError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void runCustomCipherAi(customQuestion)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      isLight
+                        ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]'
+                        : 'bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282]'
+                    }`}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{t(lang, { th: 'ลองใหม่', ja: '再試行', ko: '다시 시도', zh: '重試', vi: 'Thử lại', hi: 'पुनः प्रयास', es: 'Reintentar', en: 'Retry' })}</span>
+                  </button>
+                </div>
+              )}
+
+              {aiStatus === 'ready' && aiReading && (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      {customQuestion && (
+                        <div className={`text-[11px] font-medium ${isLight ? 'text-[#61565A]' : 'text-[#B8A99A]'}`}>
+                          “{customQuestion}”
+                        </div>
+                      )}
+                      <h3 className={`text-lg font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-[#F6EFE2]'}`}>
+                        {aiReading.headline}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiStatus('idle');
+                        setAiReading(null);
+                        setCustomQuestion('');
+                      }}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors ${
+                        isLight
+                          ? 'border-[#6F8B5F]/30 text-[#61565A] hover:text-[#231F20]'
+                          : 'border-white/15 text-[#B8A99A] hover:text-white'
+                      }`}
+                    >
+                      {t(lang, { th: 'ล้างคำตอบ', ja: 'クリア', ko: '닫기', zh: '清除', vi: 'Xóa', hi: 'साफ करें', es: 'Cerrar', en: 'Clear' })}
+                    </button>
+                  </div>
+                  <p className={`text-sm leading-relaxed ${isLight ? 'text-[#231F20]' : 'text-[#EAE2D3]'}`}>
+                    {aiReading.narrative}
+                  </p>
+                  <p className={`text-xs font-medium leading-relaxed ${isLight ? 'text-[#5E794E]' : 'text-[#D4AF6A]'}`}>
+                    {aiReading.guidance}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
 
       <AnimatePresence initial={false}>
         {blueprint && (
@@ -796,17 +1166,21 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.99 }}
             transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-8"
+            className="space-y-6"
           >
             {/* Empowering All-Sources Supportive Overview & 4 Natal Pillars Card */}
             {(activeChartPanel === 'all' || activeChartPanel === 'pillars') && (
               <div
                 data-reading-anchor="true"
-                className="p-5 sm:p-8 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-6"
+                className={`p-5 sm:p-6 rounded-xl border space-y-5 ${
+                  isLight
+                    ? 'bg-[#FAF8F6] border-[#6F8B5F]/28 text-[#231F20]'
+                    : 'bg-[#191816] border-stone-800 text-[#F6EFE2]'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14532D] dark:text-[#86B8A8]">
+                  <div className="space-y-1">
+                    <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${isLight ? 'text-[#5E794E]' : 'text-[#86B8A8]'}`}>
                       <HeartHandshake className="w-4 h-4 shrink-0" />
                       <span>
                         {t(lang, {
@@ -821,13 +1195,13 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                         })}
                       </span>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-display font-semibold text-stone-900 dark:text-stone-50">
+                    <h2 className={`text-2xl sm:text-3xl font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                       {blueprint.astro.weekday.name[lang]} · {blueprint.astro.asianZodiac.name[lang]} ·{' '}
                       {blueprint.astro.westernSign.symbol} {blueprint.astro.westernSign.name[lang]}
                     </h2>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs font-mono-tabular font-semibold text-stone-700 dark:text-stone-200">
+                  <div className={`flex items-center gap-2 text-xs font-mono-tabular font-semibold ${isLight ? 'text-[#61565A]' : 'text-stone-200'}`}>
                     <MysticTerm termId="life_path" lang={lang}>
                       {t(lang, {
                         th: `เลขเส้นทางชีวิต #${blueprint.astro.lifePathNumber}`,
@@ -856,7 +1230,7 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   </div>
                 </div>
 
-                <div className="text-base leading-relaxed text-slate-800 dark:text-slate-100 max-w-prose">
+                <div className={`text-base leading-relaxed max-w-prose ${isLight ? 'text-[#231F20]' : 'text-slate-100'}`}>
                   <TypewriterText
                     key={`${dobInput}-${lang}`}
                     text={blueprint.supportiveSummary[lang]}
@@ -869,7 +1243,7 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                 </div>
 
                 {/* Four Core Astrological Pillars: Step-by-Step Cards on Mobile, 4-Column Grid on Desktop */}
-                <div className="pt-5 border-t border-stone-200 dark:border-stone-800">
+                <div className={`pt-4 border-t ${isLight ? 'border-[#6F8B5F]/22' : 'border-stone-800'}`}>
                   <ProgressiveReadingDeck
                     lang={lang}
                     resetKey={dobInput}
@@ -888,8 +1262,8 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           en: '1. Thai Weekday',
                         }),
                         content: (
-                          <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] space-y-1.5 h-full">
-                            <div className="text-xs text-stone-600 dark:text-stone-300">
+                          <div className={`p-4 rounded-xl space-y-1.5 h-full border ${isLight ? 'bg-[#EFECE8] border-[#6F8B5F]/20' : 'bg-[#141311] border-white/5'}`}>
+                            <div className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               <MysticTerm termId="birth_weekday" lang={lang}>
                                 {t(lang, {
                                   th: '1. โหราศาสตร์วันเกิดไทย',
@@ -903,18 +1277,18 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                                 })}
                               </MysticTerm>
                             </div>
-                            <div className="font-display text-lg font-bold text-stone-900 dark:text-stone-50">
+                            <div className={`font-display text-lg font-bold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                               {blueprint.astro.weekday.planet[lang]}
                             </div>
-                            <div className="flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-stone-200">
+                            <div className={`flex items-center gap-2 text-xs font-medium ${isLight ? 'text-[#231F20]' : 'text-stone-200'}`}>
                               <span
-                                className="w-3.5 h-3.5 rounded-full border border-stone-300 dark:border-stone-600 shrink-0"
+                                className={`w-3.5 h-3.5 rounded-full border shrink-0 ${isLight ? 'border-[#6F8B5F]/40' : 'border-stone-600'}`}
                                 style={{ backgroundColor: blueprint.astro.weekday.colorHex }}
                                 aria-hidden="true"
                               />
                               <span className="whitespace-normal leading-snug">{blueprint.astro.weekday.luckyColor[lang]}</span>
                             </div>
-                            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
+                            <p className={`text-xs leading-relaxed pt-1 ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               {blueprint.astro.weekday.luckyDirection[lang]} · {blueprint.astro.weekday.templeHint[lang]}
                             </p>
                           </div>
@@ -933,8 +1307,8 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           en: '2. Asian Zodiac & Elements',
                         }),
                         content: (
-                          <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] space-y-1.5 h-full">
-                            <div className="text-xs text-stone-600 dark:text-stone-300">
+                          <div className={`p-4 rounded-xl space-y-1.5 h-full border ${isLight ? 'bg-[#EFECE8] border-[#6F8B5F]/20' : 'bg-[#141311] border-white/5'}`}>
+                            <div className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               <MysticTerm
                                 termId={blueprint.astro.asianZodiac.index === 11 ? 'year_of_boar' : 'five_elements'}
                                 lang={lang}
@@ -951,13 +1325,13 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                                 })}
                               </MysticTerm>
                             </div>
-                            <div className="font-display text-lg font-bold text-stone-900 dark:text-stone-50">
+                            <div className={`font-display text-lg font-bold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                               {blueprint.astro.asianZodiac.name[lang]}
                             </div>
-                            <div className="text-xs font-semibold text-[#1E3A8A] dark:text-[#F0CF85]">
+                            <div className={`text-xs font-semibold ${isLight ? 'text-[#5E794E]' : 'text-[#F0CF85]'}`}>
                               {blueprint.astro.element[lang]}
                             </div>
-                            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
+                            <p className={`text-xs leading-relaxed pt-1 ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               {blueprint.astro.asianZodiac.harmony[lang]}
                             </p>
                           </div>
@@ -976,8 +1350,8 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           en: '3. Sun Sign',
                         }),
                         content: (
-                          <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] space-y-1.5 h-full">
-                            <div className="text-xs text-stone-600 dark:text-stone-300">
+                          <div className={`p-4 rounded-xl space-y-1.5 h-full border ${isLight ? 'bg-[#EFECE8] border-[#6F8B5F]/20' : 'bg-[#141311] border-white/5'}`}>
+                            <div className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               <MysticTerm termId="sun_sign" lang={lang}>
                                 {t(lang, {
                                   th: '3. ราศีสุริยคติ',
@@ -991,13 +1365,13 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                                 })}
                               </MysticTerm>
                             </div>
-                            <div className="font-display text-lg font-bold text-stone-900 dark:text-stone-50">
+                            <div className={`font-display text-lg font-bold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                               {blueprint.astro.westernSign.symbol} {blueprint.astro.westernSign.name[lang]}
                             </div>
-                            <div className="text-xs font-medium text-stone-600 dark:text-stone-300">
+                            <div className={`text-xs font-medium ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               {blueprint.astro.westernSign.dateRange} · {blueprint.astro.westernSign.element[lang]}
                             </div>
-                            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
+                            <p className={`text-xs leading-relaxed pt-1 ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               {blueprint.astro.westernSign.advice[lang]}
                             </p>
                           </div>
@@ -1016,8 +1390,8 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           en: '4. Life Path & Hours',
                         }),
                         content: (
-                          <div className="p-4 rounded-xl bg-[#F7F4EE] dark:bg-[#141311] space-y-1.5 h-full">
-                            <div className="text-xs text-stone-600 dark:text-stone-300">
+                          <div className={`p-4 rounded-xl space-y-1.5 h-full border ${isLight ? 'bg-[#EFECE8] border-[#6F8B5F]/20' : 'bg-[#141311] border-white/5'}`}>
+                            <div className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               <MysticTerm termId="life_path" lang={lang}>
                                 {t(lang, {
                                   th: '4. รหัสชีวิตและเวลาทอง',
@@ -1031,10 +1405,10 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                                 })}
                               </MysticTerm>
                             </div>
-                            <div className="font-mono-tabular text-lg font-bold text-[#1E3A8A] dark:text-[#F0CF85]">
+                            <div className={`font-mono-tabular text-lg font-bold ${isLight ? 'text-[#5E794E]' : 'text-[#F0CF85]'}`}>
                               #{blueprint.astro.lifePathNumber} · {blueprint.astro.luckyHours}
                             </div>
-                            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed pt-1">
+                            <p className={`text-xs leading-relaxed pt-1 ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                               {blueprint.astro.weekday.dailyGuidance[lang]}
                             </p>
                           </div>
@@ -1054,11 +1428,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="p-5 rounded-lg bg-[#F7F4EE] dark:bg-[#141311] border border-stone-200 dark:border-stone-800 space-y-2">
-                        <div className="text-xs font-medium text-[#1E3A8A] dark:text-[#E5C878]">
+                      <div className={`p-5 rounded-lg border space-y-2 ${isLight ? 'bg-[#EFECE8] border-[#6F8B5F]/28' : 'bg-[#141311] border-stone-800'}`}>
+                        <div className={`text-xs font-medium ${isLight ? 'text-[#5E794E]' : 'text-[#E5C878]'}`}>
                           {copy.deepInsightUnlocked}
                         </div>
-                        <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                        <p className={`text-sm leading-relaxed ${isLight ? 'text-[#231F20]' : 'text-stone-300'}`}>
                           {buildDeepDobSynthesis(dobInput, lang, blueprint.guardianCard.name[lang])}
                         </p>
                       </div>
@@ -1070,7 +1444,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenBirthdayCard}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-[#D4AF6A]/45 bg-[#D4AF6A]/10 text-[#6F511A] dark:text-[#F2D590] hover:bg-[#D4AF6A]/18 transition-colors min-h-[42px]"
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border transition-colors min-h-[42px] ${
+                      isLight
+                        ? 'border-[#6F8B5F]/40 bg-[#5E794E]/10 text-[#231F20] hover:bg-[#5E794E]/18'
+                        : 'border-[#D4AF6A]/45 bg-[#D4AF6A]/10 text-[#F2D590] hover:bg-[#D4AF6A]/18'
+                    }`}
                   >
                     <Share2 className="w-4 h-4 shrink-0" />
                     <span>
@@ -1136,17 +1514,21 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
 
             {/* Centralized Cross-Portal Supportive Cards (Tarot · Crystal · Lucky Numbers) */}
             {(activeChartPanel === 'all' || activeChartPanel === 'allies') && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
                 {/* Guardian Tarot Card */}
                 <motion.div
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.36, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-                  className="p-6 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 flex flex-col justify-between gap-5"
+                  className={`p-5 rounded-xl border flex flex-col justify-between gap-4 ${
+                    isLight
+                      ? 'bg-[#FAF8F6] border-[#6F8B5F]/28 text-[#231F20]'
+                      : 'bg-[#191816] border-stone-800 text-[#F6EFE2]'
+                  }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-xs font-mono-tabular text-stone-600 dark:text-stone-300">
+                      <div className={`text-xs font-mono-tabular ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                         <MysticTerm termId="major_arcana" lang={lang}>
                           {t(lang, {
                             th: 'ไพ่ประจำใจ',
@@ -1163,20 +1545,22 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                       </div>
                       <SacredGeometryFigure
                         variant={blueprint.guardianCard.element}
-                        className="w-9 h-9 text-[#1E3A8A] dark:text-[#C6A052] shrink-0"
+                        className={`w-9 h-9 shrink-0 ${isLight ? 'text-[#5E794E]' : 'text-[#C6A052]'}`}
                       />
                     </div>
-                    <h3 className="text-xl font-display font-semibold text-stone-900 dark:text-stone-50">
+                    <h3 className={`text-xl font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                       {blueprint.guardianCard.name[lang]}
                     </h3>
-                    <p className="text-sm leading-relaxed text-stone-600 dark:text-stone-300">
+                    <p className={`text-sm leading-relaxed ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                       {blueprint.guardianCard.actionHint[lang]}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigatePortal('tarot')}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E3A8A] dark:text-[#E5C878] hover:underline underline-offset-4 self-start min-h-[36px]"
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium hover:underline underline-offset-4 self-start min-h-[36px] ${
+                      isLight ? 'text-[#5E794E]' : 'text-[#E5C878]'
+                    }`}
                   >
                     <span>
                       {t(lang, {
@@ -1199,11 +1583,15 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.36, delay: 0.13, ease: [0.22, 1, 0.36, 1] }}
-                  className="p-6 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 flex flex-col justify-between gap-5"
+                  className={`p-5 rounded-xl border flex flex-col justify-between gap-4 ${
+                    isLight
+                      ? 'bg-[#FAF8F6] border-[#6F8B5F]/28 text-[#231F20]'
+                      : 'bg-[#191816] border-stone-800 text-[#F6EFE2]'
+                  }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-xs font-mono-tabular text-stone-500 dark:text-stone-400">
+                      <div className={`text-xs font-mono-tabular ${isLight ? 'text-[#61565A]' : 'text-stone-400'}`}>
                         {t(lang, {
                           th: 'หินพลังประจำวันเกิด',
                           ja: '共鳴クリスタル',
@@ -1216,24 +1604,26 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                         })}
                       </div>
                       <span
-                        className="w-8 h-8 rounded-full border border-stone-300 dark:border-stone-700 shrink-0"
+                        className={`w-8 h-8 rounded-full border shrink-0 ${isLight ? 'border-[#6F8B5F]/35' : 'border-stone-700'}`}
                         style={{
                           background: `radial-gradient(circle at 30% 30%, ${blueprint.alignedCrystal.accentHex}, ${blueprint.alignedCrystal.colorHex})`,
                         }}
                         aria-hidden="true"
                       />
                     </div>
-                    <h3 className="text-xl font-display font-semibold text-stone-900 dark:text-stone-50">
+                    <h3 className={`text-xl font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                       {blueprint.alignedCrystal.name[lang]}
                     </h3>
-                    <p className="text-sm leading-relaxed text-stone-600 dark:text-stone-300">
+                    <p className={`text-sm leading-relaxed ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                       {blueprint.alignedCrystal.coreMessage[lang]}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigatePortal('crystal')}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E3A8A] dark:text-[#E5C878] hover:underline underline-offset-4 self-start min-h-[36px]"
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium hover:underline underline-offset-4 self-start min-h-[36px] ${
+                      isLight ? 'text-[#5E794E]' : 'text-[#E5C878]'
+                    }`}
                   >
                     <span>
                       {t(lang, {
@@ -1256,11 +1646,15 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.36, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                  className="p-6 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 flex flex-col justify-between gap-5"
+                  className={`p-5 rounded-xl border flex flex-col justify-between gap-4 ${
+                    isLight
+                      ? 'bg-[#FAF8F6] border-[#6F8B5F]/28 text-[#231F20]'
+                      : 'bg-[#191816] border-stone-800 text-[#F6EFE2]'
+                  }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-xs font-mono-tabular text-stone-500 dark:text-stone-400">
+                      <div className={`text-xs font-mono-tabular ${isLight ? 'text-[#61565A]' : 'text-stone-400'}`}>
                         {t(lang, {
                           th: 'เลขสมดุลประจำตัว',
                           ja: '調和ナンバー',
@@ -1272,9 +1666,9 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           en: 'Harmony Numbers',
                         })}
                       </div>
-                      <Sparkles className="w-5 h-5 text-[#1E3A8A] dark:text-[#C6A052] shrink-0" />
+                      <Sparkles className={`w-5 h-5 shrink-0 ${isLight ? 'text-[#5E794E]' : 'text-[#C6A052]'}`} />
                     </div>
-                    <h3 className="text-xl font-display font-semibold text-stone-900 dark:text-stone-50">
+                    <h3 className={`text-xl font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
                       {copy.luckyNumbers}
                     </h3>
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -1284,7 +1678,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                           initial={{ opacity: 0, scale: 0.8 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ duration: 0.28, delay: 0.22 + idx * 0.05 }}
-                          className="w-10 h-10 rounded-full font-mono-tabular text-sm font-semibold flex items-center justify-center bg-[#F7F4EE] dark:bg-[#141311] border border-stone-300 dark:border-stone-700 text-[#1E3A8A] dark:text-[#E5C878]"
+                          className={`w-10 h-10 rounded-full font-mono-tabular text-sm font-semibold flex items-center justify-center border ${
+                            isLight
+                              ? 'bg-[#EFECE8] border-[#6F8B5F]/35 text-[#5E794E]'
+                              : 'bg-[#141311] border-stone-700 text-[#E5C878]'
+                          }`}
                         >
                           {num}
                         </motion.span>
@@ -1294,7 +1692,9 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
                   <button
                     type="button"
                     onClick={() => onSeedLottery(blueprint.birthLuckyNumbers)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E3A8A] dark:text-[#E5C878] hover:underline underline-offset-4 self-start min-h-[36px]"
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium hover:underline underline-offset-4 self-start min-h-[36px] ${
+                      isLight ? 'text-[#5E794E]' : 'text-[#E5C878]'
+                    }`}
                   >
                     <span>{copy.tryInLottery}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1320,10 +1720,14 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-sm rounded-2xl bg-[#121522] border border-[#D4AF6A]/45 p-4 shadow-2xl space-y-3"
+          className={`relative w-full max-w-sm rounded-2xl border p-4 shadow-2xl space-y-3 ${
+            isLight
+              ? 'bg-[#FAF8F6] border-[#6F8B5F]/45 text-[#231F20]'
+              : 'bg-[#121522] border-[#D4AF6A]/45 text-[#F6EFE2]'
+          }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[#F6EFE2]">
+            <span className={`text-sm font-semibold ${isLight ? 'text-[#231F20]' : 'text-[#F6EFE2]'}`}>
               {t(lang, {
                 th: 'การ์ดดาวประจำวันเกิด (9:16)',
                 ja: '誕生星座カード（9:16）',
@@ -1339,12 +1743,18 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
               type="button"
               onClick={() => setBirthdayCardUrl(null)}
               aria-label="Close birthday card"
-              className="p-1.5 rounded-lg text-[#B5AEA1] hover:bg-white/10 min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
+              className={`p-1.5 rounded-lg min-h-[36px] min-w-[36px] inline-flex items-center justify-center ${
+                isLight ? 'text-[#61565A] hover:bg-black/5' : 'text-[#B5AEA1] hover:bg-white/10'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="rounded-xl overflow-hidden border border-[#D4AF6A]/30 bg-[#090B12] max-h-[65dvh] flex items-center justify-center">
+          <div
+            className={`rounded-xl overflow-hidden border max-h-[65dvh] flex items-center justify-center ${
+              isLight ? 'border-[#6F8B5F]/30 bg-[#EFECE8]' : 'border-[#D4AF6A]/30 bg-[#090B12]'
+            }`}
+          >
             <img
               src={birthdayCardUrl}
               alt={`${blueprint.astro.westernSign.name[lang]} constellation card`}
@@ -1355,7 +1765,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
             <button
               type="button"
               onClick={handleDownloadBirthdayCard}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border border-[#D4AF6A]/45 bg-white/5 text-[#F6EFE2] hover:bg-white/10 min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border min-h-[42px] ${
+                isLight
+                  ? 'border-[#6F8B5F]/40 bg-[#EFECE8] text-[#231F20] hover:bg-[#E5E0DA]'
+                  : 'border-[#D4AF6A]/45 bg-white/5 text-[#F6EFE2] hover:bg-white/10'
+              }`}
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>
@@ -1365,7 +1779,11 @@ export const BirthdayPortal: React.FC<BirthdayPortalProps> = ({
             <button
               type="button"
               onClick={() => void handleShareBirthdayCard()}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl min-h-[42px] ${
+                isLight
+                  ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]'
+                  : 'bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282]'
+              }`}
             >
               <Share2 className="w-4 h-4 shrink-0" />
               <span>

@@ -226,7 +226,7 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
 
       {/* Editorial Serif Title + Short Poetic Whisper */}
       <div
-        className={`relative z-30 w-full flex items-center justify-between gap-3 ${
+        className={`relative z-30 sanctuary-photo-scrim w-full flex items-center justify-between gap-3 ${
           compact ? 'px-4 py-2.5 sm:px-5 sm:py-3' : 'px-5 py-4 sm:px-7 sm:py-5'
         }`}
       >

@@ -1,14 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Sun, Compass, AlertTriangle, HeartHandshake, Sparkles, X, Share2, Download } from 'lucide-react';
-import { DreamCategory, DreamEntry, ElementAffinity, Language, LifeTopic, SavedReading, UserProfile } from '../types';
-import { createGentleCustomDream, DREAM_BOOK } from '../data/dreamBook';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ArrowRight, Sun, Compass, AlertTriangle, HeartHandshake, Loader2, Moon, RefreshCw, Sparkles, X, Share2, Download } from 'lucide-react';
+import { DreamCategory, DreamEntry, ElementAffinity, Language, LifeTopic, LocalizedText, SavedReading, UserProfile } from '../types';
+import { DREAM_BOOK } from '../data/dreamBook';
 import { t, UI_COPY } from '../lib/i18n';
 import { buildDeepDobSynthesis } from '../lib/astrology';
 import { playSanctuaryTone, speakText, stopSpeaking, subscribeSpeechSync } from '../lib/soundAndVoice';
-import {
-  findBestSpokenDreamMatch,
-  rankDreamMatches,
-} from '../lib/dreamVoiceSearch';
+import { rankDreamMatches } from '../lib/dreamVoiceSearch';
 import { TypewriterText } from '../components/TypewriterText';
 import { ReadingActionsBar } from '../components/ReadingActionsBar';
 import { PortalHeroBanner } from '../components/PortalHeroBanner';
@@ -18,6 +15,12 @@ import { ChamberRevealStage } from '../components/ChamberRevealStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { renderDreamShareCard } from '../lib/dreamCardCanvas';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
+import {
+  AiRequestError,
+  CustomDreamReading,
+  requestCustomDreamReading,
+} from '../lib/karmakuraAiClient';
 import type { JourneyDreamData } from '../lib/journeyEngine';
 import dreamMoonlightSeaImg from '../assets/images/dream-interpretation-moonlight-sea.jpg';
 
@@ -42,6 +45,46 @@ const CATEGORIES: { id: DreamCategory; label: Record<Language, string> }[] = [
   { id: 'love_life', label: { th: 'ความรักและเดินทาง', ja: '恋愛・旅', ko: '사랑 · 여행', zh: '感情・旅程', vi: 'Tình Yêu · Hành Trình', hi: 'प्रेम व यात्रा', es: 'Amor y Viajes', en: 'Love & Travel' } },
 ];
 
+function toLocalizedDreamField(text: string): LocalizedText {
+  return {
+    th: text,
+    ja: text,
+    ko: text,
+    zh: text,
+    vi: text,
+    hi: text,
+    es: text,
+    en: text,
+  };
+}
+
+function buildDreamEntryFromAi(dream: CustomDreamReading, prompt: string): DreamEntry {
+  const mappedOmen: DreamEntry['omen'] =
+    dream.omen === 'auspicious'
+      ? 'auspicious'
+      : dream.omen === 'transformative'
+        ? 'transformative'
+        : 'caution';
+  const normalizedNumbers =
+    dream.luckyNumbers && dream.luckyNumbers.length > 0
+      ? dream.luckyNumbers.slice(0, 4)
+      : ['09', '18', '27'];
+  return {
+    id: `custom-ai-${Date.now()}`,
+    category: 'spirit_temple',
+    omen: mappedOmen,
+    title: toLocalizedDreamField(dream.title || prompt),
+    keywords: prompt.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6),
+    meaning: toLocalizedDreamField(dream.meaning),
+    gentleSubconscious: toLocalizedDreamField(dream.gentleSubconscious),
+    hopeReinforcement: toLocalizedDreamField(dream.hopeReinforcement),
+    practicalAdvice: toLocalizedDreamField(dream.practicalAdvice),
+    deepReflection: toLocalizedDreamField(dream.hopeReinforcement),
+    luckyNumbers: normalizedNumbers,
+    symbolType: 'moon',
+  };
+}
+
 export const DreamPortal: React.FC<DreamPortalProps> = ({
   lang,
   profile,
@@ -53,6 +96,9 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
   onJourneyCapture,
 }) => {
   const copy = UI_COPY[lang];
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
+
   const [category, setCategory] = useState<DreamCategory>('all');
   const [query, setQuery] = useState('');
   const [explainStyle, setExplainStyle] = useState<'gentle' | 'classic'>('gentle');
@@ -63,11 +109,79 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [dreamCardUrl, setDreamCardUrl] = useState<string | null>(null);
+  const [customDreamStatus, setCustomDreamStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [customDreamPrompt, setCustomDreamPrompt] = useState('');
+  const [customDreamError, setCustomDreamError] = useState<string | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   const dreamPresets = useMemo<ChamberPromptPreset[]>(
-    () =>
-      DREAM_BOOK.slice(0, 12).map((entry) => ({
+    () => [
+      {
+        id: 'mode_style_gentle',
+        group: 'mode',
+        selected: explainStyle === 'gentle',
+        label: t(lang, {
+          th: 'เข้าใจง่าย · จิตใต้สำนึก',
+          ja: 'やさしい深層心理',
+          ko: '쉬운 무의식 · 위로',
+          zh: '白話暖心・潛意識',
+          vi: 'Dễ Hiểu · Tiềm Thức',
+          hi: 'सरल व अवचेतन अर्थ',
+          es: 'Simple y Reconfortante',
+          en: 'Simple & Supportive',
+        }),
+        description: t(lang, {
+          th: 'คำอธิบายอบอุ่น เข้าใจง่ายเหมือนเพื่อนปลอบใจ',
+          ja: '心を守るやさしい心理メッセージで読み解く',
+          ko: '마음을 다독이는 따뜻한 심리 해석',
+          zh: '用溫柔白話解析潛意識想傳達的支持',
+          vi: 'Giải mã tiềm thức bằng lời khuyên ấm áp',
+          hi: 'मन को शांत करने वाली सरल व्याख्या',
+          es: 'Explicación psicológica cálida y clara',
+          en: 'Gentle, supportive subconscious interpretation',
+        }),
+        badge: t(lang, { th: 'สไตล์', ja: '解釈', ko: '스타일', zh: '視角', vi: 'Kiểu', hi: 'शैली', es: 'Estilo', en: 'Style' }),
+        dotHex: '#64A99A',
+      },
+      {
+        id: 'mode_style_classic',
+        group: 'mode',
+        selected: explainStyle === 'classic',
+        label: t(lang, {
+          th: 'ตำราโบราณ',
+          ja: '伝統夢辞典',
+          ko: '전통 해몽서',
+          zh: '周公解夢典籍',
+          vi: 'Sổ Mơ Truyền Thống',
+          hi: 'पारंपरिक स्वप्न शास्त्र',
+          es: 'Libro Tradicional',
+          en: 'Classic Book',
+        }),
+        description: t(lang, {
+          th: 'อ้างอิงความหมายลางสังหรณ์และเลขศาสตร์โบราณ',
+          ja: '東洋の伝統夢占いに基づく象徴解釈',
+          ko: '동양 전통 해몽서의 상징 풀이',
+          zh: '依傳統象徵與古籍徵兆解讀',
+          vi: 'Luận giải theo sổ mơ cổ truyền',
+          hi: 'पारंपरिक प्रतीक व स्वप्न शास्त्र दृष्टिकोण',
+          es: 'Interpretación clásica de símbolos oníricos',
+          en: 'Traditional symbolic dream lore view',
+        }),
+        badge: t(lang, { th: 'สไตล์', ja: '解釈', ko: '스타일', zh: '視角', vi: 'Kiểu', hi: 'शैली', es: 'Estilo', en: 'Style' }),
+        dotHex: '#D4AF6A',
+      },
+      ...CATEGORIES.map((cat) => ({
+        id: `mode_cat_${cat.id}`,
+        group: 'mode' as const,
+        selected: category === cat.id,
+        label: cat.label[lang],
+        badge: t(lang, { th: 'หมวดหมู่', ja: '分類', ko: '분류', zh: '分類', vi: 'Nhóm', hi: 'श्रेणी', es: 'Filtro', en: 'Category' }),
+        dotHex: '#7DD3FC',
+      })),
+      ...DREAM_BOOK.slice(0, 12).map((entry) => ({
         id: entry.id,
+        group: 'preset' as const,
+        selected: customDreamStatus !== 'loading' && customDreamStatus !== 'error' && selected.id === entry.id,
         label: entry.title[lang],
         hint: entry.luckyNumbers.slice(0, 2).join(' · '),
         dotHex:
@@ -77,7 +191,8 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
               ? '#7DD3FC'
               : '#D4AF6A',
       })),
-    [lang]
+    ],
+    [category, customDreamStatus, explainStyle, lang, selected.id]
   );
 
   const filtered = useMemo(() => {
@@ -87,8 +202,20 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
     return rankDreamMatches(query, lang, baseEntries).map((m) => m.entry);
   }, [category, query, lang]);
 
+  const cancelCustomDreamAi = useCallback(() => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+  }, []);
+
   const handleSelect = useCallback(
-    (entry: DreamEntry) => {
+    (entry: DreamEntry, fromAi = false) => {
+      if (!fromAi) {
+        cancelCustomDreamAi();
+        setCustomDreamStatus('idle');
+        setCustomDreamError(null);
+      }
       stopSpeaking();
       setIsSpeaking(false);
       playSanctuaryTone('chime', profile.soundFx);
@@ -135,7 +262,51 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
         luckyNumbers: entry.luckyNumbers.slice(0, 4),
       });
     },
-    [lang, onJourneyCapture, onResonanceSignal, profile.soundFx]
+    [cancelCustomDreamAi, lang, onJourneyCapture, onResonanceSignal, profile.soundFx]
+  );
+
+  const runCustomDreamAi = useCallback(
+    async (dreamText: string, style: 'gentle' | 'classic') => {
+      const cleaned = dreamText.trim();
+      if (!cleaned) return;
+
+      cancelCustomDreamAi();
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+
+      setCustomDreamPrompt(cleaned);
+      setCustomDreamStatus('loading');
+      setCustomDreamError(null);
+      setIsStageFocused(true);
+
+      try {
+        const res = await requestCustomDreamReading(
+          {
+            prompt: cleaned,
+            explainStyle: style,
+            dob: profile.dob,
+            lang,
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        const entry = buildDreamEntryFromAi(res.dream, cleaned);
+        setCustomDreamStatus('ready');
+        handleSelect(entry, true);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        const message =
+          err instanceof AiRequestError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : 'Unable to interpret this dream right now. Please retry.';
+        setCustomDreamError(message);
+        setCustomDreamStatus('error');
+        setIsStageFocused(true);
+      }
+    },
+    [cancelCustomDreamAi, handleSelect, lang, profile.dob]
   );
 
   const handleSubmitDreamPrompt = useCallback(
@@ -143,19 +314,16 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
       const cleaned = raw.trim();
       if (!cleaned) return;
       setQuery(cleaned);
-      const { bestMatch } = findBestSpokenDreamMatch([cleaned], lang, DREAM_BOOK);
-      if (bestMatch) {
-        if (category !== 'all' && bestMatch.entry.category !== category) {
-          setCategory('all');
-        }
-        handleSelect(bestMatch.entry);
-      } else {
-        const customEntry = createGentleCustomDream(cleaned, lang);
-        setExplainStyle('gentle');
-        handleSelect(customEntry);
+      const exactBookMatch = DREAM_BOOK.find(
+        (entry) => entry.title[lang].trim().toLowerCase() === cleaned.toLowerCase()
+      );
+      if (exactBookMatch) {
+        handleSelect(exactBookMatch);
+        return;
       }
+      void runCustomDreamAi(cleaned, explainStyle);
     },
-    [category, handleSelect, lang]
+    [explainStyle, handleSelect, lang, runCustomDreamAi]
   );
 
   // Keep Listen / Stop Voice state accurately synced with active TTS playback
@@ -169,9 +337,7 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
 
   const handleExplainCustomDream = () => {
     if (!query.trim()) return;
-    const customEntry = createGentleCustomDream(query.trim(), lang);
-    setExplainStyle('gentle');
-    handleSelect(customEntry);
+    void runCustomDreamAi(query.trim(), explainStyle);
   };
 
   const primaryNarrative =
@@ -185,9 +351,10 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
 
   useEffect(() => {
     return () => {
+      cancelCustomDreamAi();
       stopSpeaking();
     };
-  }, []);
+  }, [cancelCustomDreamAi]);
 
   const omenLabel = (omen: DreamEntry['omen']) => {
     if (omen === 'auspicious') {
@@ -297,150 +464,187 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
         <button
           type="button"
           onClick={handleOpenDreamCard}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#B88A3B]/42 bg-[#FBF8F1]/96 dark:bg-[#151826]/95 text-xs font-semibold text-[#1C1917] dark:text-[#F6EFE2] hover:border-[#B88A3B] min-h-[38px] whitespace-nowrap transition-colors"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold min-h-[38px] whitespace-nowrap transition-colors ${
+            isLight
+              ? 'border-[#6F8B5F]/35 bg-[#FAF8F6]/96 text-[#231F20] hover:border-[#5E794E]'
+              : 'border-[#B88A3B]/42 bg-[#151826]/95 text-[#F6EFE2] hover:border-[#B88A3B]'
+          }`}
         >
-          <Share2 className="w-3.5 h-3.5 text-[#8C621B] dark:text-[#E8C574]" />
+          <Share2 className={`w-3.5 h-3.5 ${isLight ? 'text-[#5E794E]' : 'text-[#E8C574]'}`} />
           <span className="hidden sm:inline">
             {t(lang, { th: 'การ์ดแชร์', ja: 'シェア', ko: '카드 공유', zh: '分享夢卡', vi: 'Chia sẻ', hi: 'शेयर कार्ड', es: 'Tarjeta', en: 'Share Card' })}
           </span>
         </button>
       }
       setupContent={
-        <div>
-          {/* Unified Dark Moonlit Dream Lagoon Header Banner */}
+        <div className="space-y-2.5">
           <PortalHeroBanner
             portal="dream"
             lang={lang}
             profile={profile}
             imageSrc={dreamMoonlightSeaImg}
+            compact
           />
 
-          <div className="space-y-3 pb-4 border-b border-white/[0.08]">
-            <ChamberPromptBar
-              lang={lang}
-              heading={t(lang, {
-                th: 'เมื่อคืนคุณฝันเห็นอะไร?',
-                ja: '昨夜、どんな夢を見ましたか？',
-                ko: '어젯밤 어떤 꿈을 꾸셨나요?',
-                zh: '昨晚你夢見了什麼景象？',
-                vi: 'Đêm qua bạn đã mơ thấy điều gì?',
-                hi: 'आपने अपने सपने में क्या देखा?',
-                es: '¿Qué soñaste anoche?',
-                en: 'What appeared in your dream?',
-              })}
-              presets={dreamPresets}
-              activePresetId={selected.id}
-              value={query}
-              onValueChange={setQuery}
-              placeholder={t(lang, {
-                th: 'พิมพ์หรือพูดสิ่งที่ฝัน เช่น งู ทอง น้ำ ฟันหลุด...',
-                ja: '夢を入力または話す（例：蛇、金、海、歯）...',
-                ko: '꿈을 입력하거나 말해보세요 (예: 뱀, 황금, 바다)...',
-                zh: '輸入或說出夢境（如：蛇、黃金、大海、掉牙）...',
-                vi: 'Nhập hoặc kể giấc mơ (vd: rắn, vàng, nước)...',
-                hi: 'सपना लिखें या बोलें (जैसे: साँप, सोना, पानी)...',
-                es: 'Escribe o dicta tu sueño (ej.: serpiente, oro, agua)...',
-                en: 'Type or speak a dream (e.g., snake, teeth, flying)...',
-              })}
-              onSelectPreset={(preset) => {
+          <ChamberPromptBar
+            lang={lang}
+            hideHeader
+            showInlineTypewriter
+            openOnFocus
+            busy={customDreamStatus === 'loading'}
+            heading={t(lang, {
+              th: 'เมื่อคืนคุณฝันเห็นอะไร?',
+              ja: '昨夜、どんな夢を見ましたか？',
+              ko: '어젯밤 어떤 꿈을 꾸셨나요?',
+              zh: '昨晚你夢見了什麼景象？',
+              vi: 'Đêm qua bạn đã mơ thấy điều gì?',
+              hi: 'आपने अपने सपने में क्या देखा?',
+              es: '¿Qué soñaste anoche?',
+              en: 'What appeared in your dream?',
+            })}
+            presets={dreamPresets}
+            activePresetId={selected.id}
+            presetButtonLabel={
+              CATEGORIES.find((cat) => cat.id === category)?.label[lang] || 'Symbols'
+            }
+            submitLabel={t(lang, {
+              th: 'ทำนายฝัน',
+              ja: '夢を解読',
+              ko: '꿈 해몽',
+              zh: '解夢',
+              vi: 'Giải Mơ',
+              hi: 'व्याख्या',
+              es: 'Interpretar',
+              en: 'Interpret',
+            })}
+            submitIcon={<Moon className="w-3.5 h-3.5" />}
+            value={query}
+            onValueChange={setQuery}
+            placeholder={t(lang, {
+              th: 'เล่าความฝันของคุณ หรือเลือกสไตล์และหมวดหมู่...',
+              ja: '夢の内容を入力、または解釈スタイルや分類を選択...',
+              ko: '꿈 내용을 입력하거나 해석 스타일 · 분류를 선택하세요...',
+              zh: '輸入你的夢境內容，或選擇解夢視角與分類...',
+              vi: 'Kể giấc mơ của bạn hoặc chọn phong cách giải mã...',
+              hi: 'अपना सपना लिखें या शैली व श्रेणी चुनें...',
+              es: 'Describe tu sueño o elige estilo y categoría...',
+              en: 'Describe your dream or choose Style, Category & Symbol...',
+            })}
+            onSelectPreset={(preset) => {
+              if (preset.id === 'mode_style_gentle') {
+                setExplainStyle('gentle');
+              } else if (preset.id === 'mode_style_classic') {
+                setExplainStyle('classic');
+              } else if (preset.id.startsWith('mode_cat_')) {
+                const nextCat = preset.id.replace('mode_cat_', '') as DreamCategory;
+                setCategory(nextCat);
+                setIsStageFocused(false);
+              } else {
                 const entry = DREAM_BOOK.find((d) => d.id === preset.id);
                 if (entry) {
                   setQuery(entry.title[lang]);
                   handleSelect(entry);
                 }
-              }}
-              onSubmitText={handleSubmitDreamPrompt}
-            />
-
-            {/* Mode Toggle + Custom Gentle Explainer + Category Row */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setExplainStyle('gentle')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap min-h-[36px] ${
-                    explainStyle === 'gentle'
-                      ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
-                      : 'text-[#B8A99A] hover:text-[#F3ECE0]'
-                  }`}
-                >
-                  {t(lang, {
-                    th: 'เข้าใจง่าย · จิตใต้สำนึก',
-                    ja: 'やさしい深層心理',
-                    ko: '쉬운 무의식 · 위로',
-                    zh: '白話暖心・潛意識',
-                    vi: 'Dễ Hiểu · Tiềm Thức',
-                    hi: 'सरल व अवचेतन अर्थ',
-                    es: 'Simple y Reconfortante',
-                    en: 'Simple & Supportive',
-                  })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExplainStyle('classic')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap min-h-[36px] ${
-                    explainStyle === 'classic'
-                      ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
-                      : 'text-[#B8A99A] hover:text-[#F3ECE0]'
-                  }`}
-                >
-                  {t(lang, {
-                    th: 'ตำราโบราณ',
-                    ja: '伝統夢辞典',
-                    ko: '전통 해몽서',
-                    zh: '周公解夢典籍',
-                    vi: 'Sổ Mơ Truyền Thống',
-                    hi: 'पारंपरिक स्वप्न शास्त्र',
-                    es: 'Libro Tradicional',
-                    en: 'Classic Book',
-                  })}
-                </button>
-              </div>
-
-              {query.trim() && (
-                <button
-                  type="button"
-                  onClick={handleExplainCustomDream}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
-                >
-                  <HeartHandshake className="w-4 h-4" />
-                  <span>
-                    {t(lang, {
-                      th: 'อธิบายฝันนี้แบบเข้าใจง่าย',
-                      ja: 'この夢を優しく読み解く',
-                      ko: '이 꿈을 따뜻하게 풀어보기',
-                      zh: '溫柔白話解讀此夢',
-                      vi: 'Giải Mơ Nhẹ Nhàng',
-                      hi: 'सरल व स्नेहपूर्ण व्याख्या',
-                      es: 'Explicar con Calma',
-                      en: 'Explain Gently',
-                    })}
-                  </span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap shrink-0 min-h-[36px] ${
-                    category === cat.id
-                      ? 'border-[#C9A25E]/60 bg-[#C9A25E]/20 text-[#F3DFB6]'
-                      : 'border-white/[0.10] bg-[#16120F]/75 text-[#B8A99A] hover:border-[#C9A25E]/40 hover:text-[#F3ECE0]'
-                  }`}
-                >
-                  {cat.label[lang]}
-                </button>
-              ))}
-            </div>
-          </div>
+              }
+            }}
+            onSubmitText={handleSubmitDreamPrompt}
+          />
         </div>
       }
       stageContent={
-        isStageFocused ? (
+        isStageFocused && customDreamStatus === 'loading' ? (
+          <div
+            className={`p-8 rounded-3xl border text-center space-y-3 ${
+              isLight
+                ? 'bg-[#FAF8F6]/94 border-[#6F8B5F]/28 text-[#231F20]'
+                : 'bg-[#12070A]/60 border-[#38BDF8]/30 text-[#F5ECE6]'
+            }`}
+          >
+            <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#38BDF8]" />
+            <div className="font-display text-lg font-semibold">
+              {t(lang, {
+                th: 'กำลังถอดรหัสความหมายจากความฝันของคุณ...',
+                ja: 'あなたの夢に込められた象徴を読み解いています...',
+                ko: '꿈속에 담긴 상징을 정성껏 해석하고 있습니다...',
+                zh: '正在為你的夢境編織溫柔解讀...',
+                vi: 'Đang giải mã thông điệp từ giấc mơ của bạn...',
+                hi: 'आपके स्वप्न के संकेत पढ़े जा रहे हैं...',
+                es: 'Interpretando las imágenes de tu sueño...',
+                en: 'Interpreting the symbols in your dream...',
+              })}
+            </div>
+            <p className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-[#C5BEB2]'}`}>
+              “{customDreamPrompt}”
+            </p>
+          </div>
+        ) : isStageFocused && customDreamStatus === 'error' ? (
+          <div
+            className={`p-6 rounded-3xl border space-y-4 ${
+              isLight
+                ? 'bg-[#FAF8F6]/96 border-rose-400/50 text-[#231F20]'
+                : 'bg-[#190B0E]/85 border-rose-500/40 text-[#F5ECE6]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <div className="text-sm font-semibold">
+                  {t(lang, {
+                    th: 'ไม่สามารถตีความความฝันได้ในขณะนี้',
+                    ja: '現在この夢を解読できませんでした',
+                    ko: '지금 이 꿈을 해석하지 못했습니다',
+                    zh: '暫時無法連線解析此夢境',
+                    vi: 'Hiện chưa thể giải mã giấc mơ này',
+                    hi: 'अभी इस स्वप्न की व्याख्या नहीं हो सकी',
+                    es: 'No pudimos interpretar este sueño ahora',
+                    en: 'Could not interpret this dream right now',
+                  })}
+                </div>
+                <p className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-[#D6C9BA]'}`}>
+                  {customDreamError}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void runCustomDreamAi(customDreamPrompt, explainStyle)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  isLight ? 'bg-[#5E794E] text-[#FAF8F6]' : 'bg-[#C9A25E] text-[#12100E]'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomDreamStatus('idle');
+                  setCustomDreamError(null);
+                  setIsStageFocused(false);
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                  isLight
+                    ? 'border-black/15 text-[#231F20] hover:bg-black/5'
+                    : 'border-white/15 text-[#EAE1D5] hover:bg-white/10'
+                }`}
+              >
+                <span>
+                  {t(lang, {
+                    th: 'ดูคลังสัญลักษณ์ความฝัน',
+                    ja: '夢辞典に戻る',
+                    ko: '꿈 사전 보기',
+                    zh: '瀏覽夢境詞典',
+                    vi: 'Xem từ điển giấc mơ',
+                    hi: 'स्वप्न सूची देखें',
+                    es: 'Ver diccionario',
+                    en: 'Browse Symbols',
+                  })}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : isStageFocused ? (
           <ChamberRevealStage
             revealKey={`dream-${revealNonce}-${selected.id}-${explainStyle}`}
             variant="dream"
@@ -641,38 +845,46 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
           />
         ) : (
       /* Responsive Split: Symbol List + Heartfelt Subconscious & Traditional Explainer */
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start min-w-0 min-h-0">
-        <div className="lg:col-span-4 min-w-0 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[280px] sm:max-h-[340px] lg:max-h-[540px] overflow-y-auto chamber-scrollbar pr-1">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start min-w-0 min-h-0">
+        <div className="lg:col-span-4 min-w-0 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 max-h-[260px] sm:max-h-[320px] lg:max-h-[480px] overflow-y-auto chamber-scrollbar pr-1">
           {filtered.length === 0 ? (
-            <div className="sm:col-span-2 lg:col-span-1 p-5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-[#191816] space-y-3">
-              <p className="text-sm text-stone-600 dark:text-stone-300">
+            <div
+              className={`sm:col-span-2 lg:col-span-1 p-5 rounded-xl border space-y-3 ${
+                isLight
+                  ? 'border-[#6F8B5F]/28 bg-[#FAF8F6]/90 text-[#231F20]'
+                  : 'border-stone-800 bg-[#191816] text-stone-200'
+              }`}
+            >
+              <p className={`text-sm ${isLight ? 'text-[#61565A]' : 'text-stone-300'}`}>
                 {t(lang, {
-                  th: `ยังไม่มี "${query}" ในตำราพื้นฐาน แต่คุณสามารถให้ระบบช่วยถอดรหัสความหมายเชิงจิตใต้สำนึกแบบอบอุ่นได้ทันที`,
-                  ja: `「${query}」は基本辞典にありませんが、今の気持ちに寄り添うやさしい深層解釈をすぐにお届けできます。`,
-                  ko: `“${query}”은 기본 사전에 없지만, 마음을 따뜻하게 다독이는 무의식 해석을 바로 받아보실 수 있어요.`,
-                  zh: `基礎夢典暫無「${query}」，但我們能立即為你解析背後的潛意識暖心訊息。`,
-                  vi: `"${query}" chưa có trong danh mục nhanh, nhưng chúng tôi có thể giải mã ý nghĩa tiềm thức đầy khích lệ ngay cho bạn.`,
-                  hi: `"${query}" त्वरित सूची में नहीं है, पर हम तुरंत इसके गहरे अवचेतन व संबल भरे अर्थ बता सकते हैं।`,
-                  es: `"${query}" no está en la lista rápida, pero podemos interpretar su mensaje subconsciente con calidez al instante.`,
-                  en: `"${query}" isn't in the quick list, but we can gently reflect on its subconscious meaning right away.`,
+                  th: `ยังไม่มี "${query}" ในตำราพื้นฐาน แต่ให้ผู้ช่วย AI ถอดรหัสความหมายความฝันของคุณได้ทันที`,
+                  ja: `「${query}」は基本辞典にありませんが、今の夢に合わせた深い解釈をすぐにお届けできます。`,
+                  ko: `“${query}”은 기본 사전에 없지만, AI가 이 꿈의 상징과 메시지를 바로 해석해 드릴 수 있어요.`,
+                  zh: `基礎夢典暫無「${query}」，但能立即為你的真實夢境生成專屬解析。`,
+                  vi: `"${query}" chưa có trong danh mục nhanh, nhưng có thể giải mã giấc mơ riêng của bạn ngay lập tức.`,
+                  hi: `"${query}" त्वरित सूची में नहीं है, पर हम आपके सपने की व्यक्तिगत व्याख्या अभी दे सकते हैं।`,
+                  es: `"${query}" no está en la lista rápida, pero podemos interpretar tu sueño personalizado al instante.`,
+                  en: `"${query}" isn't in the quick list, but we can interpret your custom dream right away.`,
                 })}
               </p>
               <button
                 type="button"
                 onClick={handleExplainCustomDream}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg bg-[#1E3A8A] text-white dark:bg-[#C6A052] dark:text-[#121110] min-h-[42px]"
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg min-h-[42px] transition-colors ${
+                  isLight ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]' : 'bg-[#C6A052] text-[#121110]'
+                }`}
               >
                 <Sparkles className="w-4 h-4" />
                 <span>
                   {t(lang, {
-                    th: 'รับคำอธิบายเสริมพลังใจ',
-                    ja: 'やさしい解釈を見る',
-                    ko: '따뜻한 해석 보기',
-                    zh: '查看暖心夢境解析',
-                    vi: 'Nhận Lời Giải Khích Lệ',
-                    hi: 'उत्साहवर्धक व्याख्या देखें',
-                    es: 'Ver Mensaje Alentador',
-                    en: 'Get Encouraging Insight',
+                    th: 'ตีความความฝันนี้ทันที',
+                    ja: 'この夢を解釈する',
+                    ko: '이 꿈 해석하기',
+                    zh: '立即解讀此夢',
+                    vi: 'Giải mã giấc mơ này',
+                    hi: 'इस स्वप्न की व्याख्या देखें',
+                    es: 'Interpretar este sueño',
+                    en: 'Interpret This Dream',
                   })}
                 </span>
               </button>
@@ -685,17 +897,21 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleSelect(item)}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors min-h-[60px] ${
-                    isSelected
-                      ? 'bg-white dark:bg-[#1E1C1A] border-[#1E3A8A] dark:border-[#C6A052]'
-                      : 'bg-transparent border-stone-200 dark:border-stone-800 hover:bg-white/70 dark:hover:bg-[#191816]'
+                  className={`w-full text-left p-3.5 rounded-xl border transition-colors min-h-[54px] ${
+                    isLight
+                      ? isSelected
+                        ? 'bg-[#FAF8F6] border-[#5E794E] shadow-xs'
+                        : 'bg-[#FAF8F6]/55 border-[#6F8B5F]/20 hover:bg-[#FAF8F6]'
+                      : isSelected
+                        ? 'bg-[#1E1C1A] border-[#C6A052]'
+                        : 'bg-transparent border-stone-800 hover:bg-[#191816]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-medium text-sm sm:text-base text-stone-900 dark:text-stone-100">
+                    <span className={`font-medium text-sm sm:text-base ${isLight ? 'text-[#231F20]' : 'text-stone-100'}`}>
                       {item.title[lang]}
                     </span>
-                    <span className="font-mono-tabular text-xs text-stone-500 dark:text-stone-400 shrink-0">
+                    <span className={`font-mono-tabular text-xs shrink-0 ${isLight ? 'text-[#61565A]' : 'text-stone-400'}`}>
                       {item.luckyNumbers.slice(0, 2).join(' · ')}
                     </span>
                   </div>
@@ -706,14 +922,18 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
         </div>
 
         <div
-          className="lg:col-span-8 p-5 sm:p-8 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 space-y-6 min-w-0 min-h-0"
+          className={`lg:col-span-8 p-5 sm:p-7 rounded-2xl border space-y-5 min-w-0 min-h-0 ${
+            isLight
+              ? 'bg-[#FAF8F6]/94 border-[#6F8B5F]/26 text-[#231F20]'
+              : 'bg-[#191816] border-stone-800 text-stone-100'
+          }`}
         >
           <div className="space-y-2">
             <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${activeOmen.colorClass}`}>
               <OmenIcon className="w-4 h-4 shrink-0" />
               <span>{activeOmen.text}</span>
-              <span className="text-stone-400" aria-hidden="true">·</span>
-              <span className="text-stone-500 dark:text-stone-400 font-normal">
+              <span className="opacity-45" aria-hidden="true">·</span>
+              <span className={`font-normal ${isLight ? 'text-[#61565A]' : 'text-stone-400'}`}>
                 {explainStyle === 'gentle'
                   ? t(lang, {
                       th: 'ภาษาเข้าใจง่าย อบอุ่นใจ',
@@ -737,13 +957,13 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
                     })}
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-display font-semibold text-stone-900 dark:text-stone-50">
+            <h2 className={`text-2xl sm:text-3xl font-display font-semibold ${isLight ? 'text-[#231F20]' : 'text-stone-50'}`}>
               {selected.title[lang]}
             </h2>
           </div>
 
           {/* Primary Gentle Subconscious or Classic Explanation with Typewriter Animation */}
-          <div className="text-base leading-relaxed text-slate-800 dark:text-slate-100 max-w-prose">
+          <div className={`text-base leading-relaxed max-w-prose ${isLight ? 'text-[#231F20]' : 'text-slate-100'}`}>
             <TypewriterText
               key={`${selected.id}-${explainStyle}-${lang}`}
               text={primaryNarrative}
@@ -1002,10 +1222,14 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-sm rounded-2xl bg-[#121522] border border-[#D4AF6A]/45 p-4 shadow-2xl space-y-3"
+          className={`relative w-full max-w-sm rounded-2xl border p-4 shadow-2xl space-y-3 ${
+            isLight
+              ? 'bg-[#FAF8F6] border-[#6F8B5F]/35 text-[#231F20]'
+              : 'bg-[#121522] border-[#D4AF6A]/45 text-[#F6EFE2]'
+          }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[#F6EFE2]">
+            <span className="text-sm font-semibold">
               {t(lang, {
                 th: 'การ์ดความฝัน (9:16)',
                 ja: '夢占いカード（9:16）',
@@ -1021,7 +1245,9 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
               type="button"
               onClick={() => setDreamCardUrl(null)}
               aria-label="Close dream card"
-              className="p-1.5 rounded-lg text-[#B5AEA1] hover:bg-white/10 min-h-[36px] min-w-[36px] inline-flex items-center justify-center"
+              className={`p-1.5 rounded-lg min-h-[36px] min-w-[36px] inline-flex items-center justify-center ${
+                isLight ? 'text-[#61565A] hover:bg-black/5' : 'text-[#B5AEA1] hover:bg-white/10'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1037,7 +1263,11 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
             <button
               type="button"
               onClick={handleDownloadDreamCard}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border border-[#D4AF6A]/45 bg-white/5 text-[#F6EFE2] hover:bg-white/10 min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl border min-h-[42px] ${
+                isLight
+                  ? 'border-[#6F8B5F]/35 bg-[#EFECE8] text-[#231F20] hover:bg-[#E7E2DC]'
+                  : 'border-[#D4AF6A]/45 bg-white/5 text-[#F6EFE2] hover:bg-white/10'
+              }`}
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>
@@ -1047,7 +1277,11 @@ export const DreamPortal: React.FC<DreamPortalProps> = ({
             <button
               type="button"
               onClick={() => void handleShareDreamCard()}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-xl min-h-[42px] ${
+                isLight
+                  ? 'bg-[#5E794E] text-[#FAF8F6] hover:bg-[#4E6740]'
+                  : 'bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282]'
+              }`}
             >
               <Share2 className="w-4 h-4 shrink-0" />
               <span>

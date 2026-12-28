@@ -1547,61 +1547,222 @@ html[data-sanctuary-theme='olive_dove'] .gothic-velvet-canvas {
 }
 
 html[data-sanctuary-theme='olive_dove'] .liquid-glass-island,
-html[data-sanctuary-theme='olive_dove'] .liquid-glass {
+html[data-sanctuary-theme='olive_dove'] .liquid-glass,
+html[data-sanctuary-theme='olive_dove'] .glass-ios {
   background: linear-gradient(
     165deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(250, 246, 245, 0.78) 100%
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(250, 246, 245, 0.82) 100%
+  );
+  border-color: rgba(242, 167, 195, 0.76);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 12px 30px rgba(82, 54, 64, 0.09);
+  color: #231F20;
+}
+
+html[data-sanctuary-theme='olive_dove'] .glass-ios-elevated,
+html[data-sanctuary-theme='olive_dove'] .glass-ios-card {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 254, 253, 0.92) 0%,
+    rgba(249, 241, 244, 0.88) 100%
   );
   border-color: rgba(242, 167, 195, 0.78);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
-    0 12px 30px rgba(82, 54, 64, 0.09);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 14px 34px rgba(82, 54, 64, 0.11);
   color: #231F20;
+}
+
+html[data-sanctuary-theme='olive_dove'] .glass-ios-card:hover,
+html[data-sanctuary-theme='olive_dove'] .glass-ios-card:focus-visible {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(250, 236, 241, 0.94) 100%
+  );
+  border-color: rgba(111, 139, 95, 0.62);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 1),
+    0 18px 38px rgba(82, 54, 64, 0.14);
 }
 
 html[data-sanctuary-theme='olive_dove'] .liquid-glass-sheet {
   background: linear-gradient(
     165deg,
-    rgba(255, 253, 252, 0.95) 0%,
-    rgba(250, 244, 246, 0.93) 100%
+    rgba(255, 253, 252, 0.97) 0%,
+    rgba(250, 244, 246, 0.95) 100%
   );
   border-color: rgba(242, 167, 195, 0.85);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
-    0 18px 44px rgba(82, 54, 64, 0.14);
+    0 18px 44px rgba(82, 54, 64, 0.16);
   color: #231F20;
 }
 
-/* High-contrast charcoal ink polarity overrides inside Olive Dove light theme */
-html[data-sanctuary-theme='olive_dove'] .text-white,
-html[data-sanctuary-theme='olive_dove'] .text-\[\#F5ECE6\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#F3ECE0\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#EFE6D5\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#E6D9DC\] {
+html[data-sanctuary-theme='olive_dove'] .gold-chronicle-card {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 253, 251, 0.96) 0%,
+    rgba(249, 241, 244, 0.94) 55%,
+    rgba(244, 248, 240, 0.94) 100%
+  );
+  border-color: rgba(111, 139, 95, 0.45);
+  box-shadow:
+    0 14px 34px -14px rgba(82, 54, 64, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #231F20;
+}
+
+html[data-sanctuary-theme='olive_dove'] .gold-stroke-display {
+  background-image: linear-gradient(108deg, #231F20 0%, #5E794E 48%, #8F3E5D 100%);
+  -webkit-text-stroke: 0.25px rgba(94, 121, 78, 0.28);
+  filter: none;
+}
+
+html[data-sanctuary-theme='olive_dove'] .gold-stroke-line {
+  background-image: linear-gradient(90deg, #2D2628 0%, #5E794E 55%, #8F3E5D 100%);
+  -webkit-text-stroke: 0;
+  filter: none;
+}
+
+html[data-sanctuary-theme='olive_dove'] .neon-rainbow-text {
+  background-image: linear-gradient(120deg, #231F20 0%, #4C643E 58%, #8E3D5D 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-sanctuary-theme='olive_dove'] .cue-chip {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(249, 238, 242, 0.86) 100%);
+  border-color: rgba(242, 167, 195, 0.72);
+  color: #2D2628;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
+}
+html[data-sanctuary-theme='olive_dove'] .cue-chip:hover,
+html[data-sanctuary-theme='olive_dove'] .cue-chip:focus-visible {
+  color: #231F20;
+  border-color: rgba(111, 139, 95, 0.72);
+}
+html[data-sanctuary-theme='olive_dove'] .cue-chip-gold[data-active='true'],
+html[data-sanctuary-theme='olive_dove'] .cue-chip-gold:hover {
+  background: rgba(111, 139, 95, 0.16);
+  border-color: rgba(111, 139, 95, 0.75);
+  color: #231F20;
+  box-shadow: 0 6px 18px rgba(111, 139, 95, 0.18);
+}
+html[data-sanctuary-theme='olive_dove'] .cue-chip-crimson[data-active='true'],
+html[data-sanctuary-theme='olive_dove'] .cue-chip-crimson:hover {
+  background: rgba(242, 167, 195, 0.34);
+  border-color: rgba(188, 72, 114, 0.65);
+  color: #54162D;
+  box-shadow: 0 6px 18px rgba(188, 72, 114, 0.16);
+}
+html[data-sanctuary-theme='olive_dove'] .cue-chip-moonlight[data-active='true'],
+html[data-sanctuary-theme='olive_dove'] .cue-chip-moonlight:hover {
+  background: rgba(111, 139, 95, 0.14);
+  border-color: rgba(94, 121, 78, 0.65);
+  color: #231F20;
+  box-shadow: 0 6px 18px rgba(94, 121, 78, 0.16);
+}
+
+html[data-sanctuary-theme='olive_dove'] .oracle-chip-shimmer {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 240, 244, 0.88) 100%);
+  border-color: rgba(242, 167, 195, 0.78);
+  color: #231F20;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 16px rgba(82, 54, 64, 0.08);
+}
+html[data-sanctuary-theme='olive_dove'] .oracle-chip-shimmer:hover {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 1) 0%, rgba(245, 248, 242, 0.96) 100%);
+  border-color: rgba(111, 139, 95, 0.7);
+}
+
+html[data-sanctuary-theme='olive_dove'] .lang-glow-pill {
+  background: linear-gradient(
+    110deg,
+    rgba(242, 167, 195, 0.28) 0%,
+    rgba(111, 139, 95, 0.16) 50%,
+    rgba(242, 167, 195, 0.24) 100%
+  );
+  border-color: rgba(111, 139, 95, 0.55) !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .lang-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    #231F20 0%,
+    #5E794E 30%,
+    #9C365E 60%,
+    #231F20 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Protect light text inside dark photo banners/artworks & saturated primary CTAs */
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-white,
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#F5ECE6\],
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#F3ECE0\],
+html[data-sanctuary-theme='olive_dove'] .wax-seal-btn,
+html[data-sanctuary-theme='olive_dove'] .wax-seal-btn *,
+html[data-sanctuary-theme='olive_dove'] .cue-primary-gold,
+html[data-sanctuary-theme='olive_dove'] .cue-primary-gold *,
+html[data-sanctuary-theme='olive_dove'] .cue-reveal-crimson,
+html[data-sanctuary-theme='olive_dove'] .cue-reveal-crimson * {
+  color: #FFFDFB !important;
+}
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-white\/68,
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-white\/75,
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-white\/85 {
+  color: rgba(255, 250, 244, 0.86) !important;
+}
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#F3DFB6\],
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#F3DFB6\]\/90,
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#E8C987\],
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#EAD5A7\],
+html[data-sanctuary-theme='olive_dove'] .sanctuary-photo-scrim .text-\[\#EAD5A7\]\/72 {
+  color: #F3DFB6 !important;
+}
+
+/* High-contrast charcoal ink polarity overrides inside Olive Dove light theme (outside dark photo scrims) */
+html[data-sanctuary-theme='olive_dove'] .text-white:not(.sanctuary-photo-scrim):not(.sanctuary-photo-scrim *):not(.wax-seal-btn):not(.wax-seal-btn *):not(.cue-primary-gold):not(.cue-primary-gold *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F5ECE6\]:not(.sanctuary-photo-scrim):not(.sanctuary-photo-scrim *):not(.wax-seal-btn):not(.wax-seal-btn *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F3ECE0\]:not(.sanctuary-photo-scrim):not(.sanctuary-photo-scrim *):not(.wax-seal-btn):not(.wax-seal-btn *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#EFE6D5\]:not(.sanctuary-photo-scrim):not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#E6D9DC\]:not(.sanctuary-photo-scrim):not(.sanctuary-photo-scrim *) {
   color: #231F20 !important;
 }
 
-html[data-sanctuary-theme='olive_dove'] .text-white\/90,
-html[data-sanctuary-theme='olive_dove'] .text-white\/85,
-html[data-sanctuary-theme='olive_dove'] .text-white\/80,
-html[data-sanctuary-theme='olive_dove'] .text-white\/75,
-html[data-sanctuary-theme='olive_dove'] .text-white\/70 {
+html[data-sanctuary-theme='olive_dove'] .text-white\/95:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/90:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/85:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/80:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/75:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/70:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#E8DFD2\]:not(.sanctuary-photo-scrim *) {
   color: #342D2F !important;
 }
 
-html[data-sanctuary-theme='olive_dove'] .text-white\/65,
-html[data-sanctuary-theme='olive_dove'] .text-white\/60,
-html[data-sanctuary-theme='olive_dove'] .text-white\/55,
-html[data-sanctuary-theme='olive_dove'] .text-white\/50,
-html[data-sanctuary-theme='olive_dove'] .text-\[\#B8A3A8\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#C8B5B8\] {
+html[data-sanctuary-theme='olive_dove'] .text-white\/65:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/60:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/55:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/50:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-white\/45:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#B8A3A8\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#C8B5B8\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#C8B4BA\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#D4C2C7\]:not(.sanctuary-photo-scrim *) {
   color: #61565A !important;
 }
 
-html[data-sanctuary-theme='olive_dove'] .text-\[\#F3DFB6\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#D4AF6A\],
-html[data-sanctuary-theme='olive_dove'] .text-\[\#EAD5A7\] {
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F3DFB6\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#D4AF6A\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#EAD5A7\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#E8C987\]:not(.sanctuary-photo-scrim *),
+html[data-sanctuary-theme='olive_dove'] .text-\[\#C9A25E\]:not(.sanctuary-photo-scrim *) {
   color: #5E794E !important;
 }
 
@@ -1609,15 +1770,18 @@ html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.03\],
 html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.04\],
 html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.05\],
 html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.06\],
-html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.07\] {
-  background-color: rgba(242, 167, 195, 0.14) !important;
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.07\],
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.08\] {
+  background-color: rgba(242, 167, 195, 0.16) !important;
 }
 
+html[data-sanctuary-theme='olive_dove'] .border-white\/\[0\.06\],
 html[data-sanctuary-theme='olive_dove'] .border-white\/\[0\.08\],
 html[data-sanctuary-theme='olive_dove'] .border-white\/\[0\.09\],
 html[data-sanctuary-theme='olive_dove'] .border-white\/10,
+html[data-sanctuary-theme='olive_dove'] .border-white\/12,
 html[data-sanctuary-theme='olive_dove'] .border-white\/15 {
-  border-color: rgba(242, 167, 195, 0.56) !important;
+  border-color: rgba(242, 167, 195, 0.58) !important;
 }
 
 html[data-sanctuary-theme='olive_dove'] .font-wordmark {

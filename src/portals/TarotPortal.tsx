@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Shuffle, ChevronLeft, ChevronRight, ArrowRight, Sparkles, BookOpen, Skull, Download, Share2, X } from 'lucide-react';
+import { RotateCcw, ChevronLeft, ChevronRight, ArrowRight, Sparkles, BookOpen, Skull, Download, Share2, X, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ElementAffinity, Language, LifeTopic, SavedReading, TarotCardData, UserProfile } from '../types';
 import { TAROT_DECK } from '../data/tarotDeck';
@@ -23,6 +23,12 @@ import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { KeepsakeGiftModal, KeepsakeTriggerButton } from '../components/KeepsakeGiftModal';
 import { recordAnonymousTrendSignal } from '../lib/anonymousTrends';
 import { renderTarotShareCard } from '../lib/tarotCardCanvas';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
+import {
+  AiRequestError,
+  CustomTarotReadingResponse,
+  requestCustomTarotReading,
+} from '../lib/karmakuraAiClient';
 import tarotBannerDarkImg from '../assets/images/tarot-reading-sanctuary-banner.jpg';
 import type { JourneyTarotData } from '../lib/journeyEngine';
 
@@ -92,6 +98,9 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
   onJourneyCapture,
 }) => {
   const copy = UI_COPY[lang];
+  const { theme } = useSanctuaryTheme();
+  const isLight = theme.isLight;
+
   const [spreadSize, setSpreadSize] = useState<1 | 3>(1);
   const [deckTheme, setDeckTheme] = useState<TarotDeckTheme>(() => readSavedTarotDeckTheme());
   const [topic, setTopic] = useState<(typeof TOPICS)[number]['id']>('general');
@@ -108,14 +117,97 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
   const [dealNonce, setDealNonce] = useState(0);
   const [setupOverrideOpen, setSetupOverrideOpen] = useState(false);
   const [tarotPrompt, setTarotPrompt] = useState('');
+  const [customQuestion, setCustomQuestion] = useState('');
+  const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [aiReading, setAiReading] = useState<CustomTarotReadingResponse | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [keepsakeOpen, setKeepsakeOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   const tarotPresets = useMemo<ChamberPromptPreset[]>(
-    () =>
-      TOPICS.map((item) => ({
+    () => [
+      {
+        id: 'mode_spread_1',
+        group: 'mode',
+        selected: spreadSize === 1,
+        label: t(lang, {
+          th: 'เปิด 1 ใบ (ด่วน)',
+          ja: '1枚引き（クイック）',
+          ko: '1장 원카드',
+          zh: '單張快速占卜',
+          vi: 'Rút 1 Lá (Nhanh)',
+          hi: '1-कार्ड त्वरित',
+          es: '1 Carta Rápida',
+          en: '1-Card Quick',
+        }),
+        description: t(lang, {
+          th: 'คำตอบตรงประเด็นในไพ่ใบเดียว',
+          ja: '今必要な核心を1枚で映す',
+          ko: '오늘의 핵심 메시지를 한 장으로',
+          zh: '一張牌直指今日核心啟示',
+          vi: 'Một lá bài phản chiếu điều cốt lõi',
+          hi: 'एक कार्ड में त्वरित स्पष्टता',
+          es: 'Espejo directo de una carta',
+          en: 'Single focal mirror for right now',
+        }),
+        badge: t(lang, { th: 'รูปแบบ', ja: '枚数', ko: '배열', zh: '牌陣', vi: 'Kiểu', hi: 'स्प्रेड', es: 'Modo', en: 'Spread' }),
+        dotHex: '#C9A25E',
+      },
+      {
+        id: 'mode_spread_3',
+        group: 'mode',
+        selected: spreadSize === 3,
+        label: t(lang, {
+          th: 'เปิด 3 ใบ (อดีต·ปัจจุบัน·อนาคต)',
+          ja: '3枚引き（過去・現在・未来）',
+          ko: '3장 (과거·현재·미래)',
+          zh: '三張牌陣（過去・現在・未來）',
+          vi: 'Trải 3 Lá (Quá Khứ · Hiện Tại · Tương Lai)',
+          hi: '3-कार्ड पठन (अतीत·वर्तमान·भविष्य)',
+          es: 'Tirada de 3 Cartas',
+          en: '3-Card Spread',
+        }),
+        description: t(lang, {
+          th: 'เส้นทางรากฐาน ปัจจุบัน และแนวโน้ม',
+          ja: '過去・現在・未来の流れを読む',
+          ko: '과거 · 현재 · 다가올 흐름',
+          zh: '展開過去、現在與未來趨勢',
+          vi: 'Dòng chảy Quá khứ · Hiện tại · Tương lai',
+          hi: 'अतीत, वर्तमान और आगामी दिशा',
+          es: 'Pasado, Presente y Camino emergente',
+          en: 'Past, Present Core & Emerging Path',
+        }),
+        badge: t(lang, { th: 'รูปแบบ', ja: '枚数', ko: '배열', zh: '牌陣', vi: 'Kiểu', hi: 'स्प्रेड', es: 'Modo', en: 'Spread' }),
+        dotHex: '#A855F7',
+      },
+      ...TAROT_DECK_ORDER.map((deckId) => {
+        const DeckIcon = deckId === 'cute' ? Sparkles : deckId === 'gothic' ? Skull : BookOpen;
+        return {
+          id: `mode_deck_${deckId}`,
+          group: 'mode' as const,
+          selected: deckTheme === deckId,
+          label: TAROT_DECK_THEMES[deckId].label[lang],
+          description: TAROT_DECK_THEMES[deckId].artDirectionSummary,
+          badge: t(lang, { th: 'สำรับ', ja: 'デッキ', ko: '덱', zh: '牌組', vi: 'Bộ bài', hi: 'डेक', es: 'Mazo', en: 'Deck' }),
+          icon: <DeckIcon className="w-3.5 h-3.5 text-[#C9A25E]" />,
+        };
+      }),
+      ...TOPICS.map((item) => ({
         id: item.id,
+        group: 'preset' as const,
+        selected: topic === item.id,
         label: item.label[lang],
+        description: t(lang, {
+          th: 'แตะเพื่อเปิดไพ่หัวข้อนี้ทันที',
+          ja: 'タップしてこのテーマでカードを引く',
+          ko: '탭하여 이 주제로 바로 카드 뽑기',
+          zh: '點擊立即依此主題抽牌',
+          vi: 'Chạm để rút bài ngay theo chủ đề này',
+          hi: 'इस विषय पर तुरंत कार्ड निकालने हेतु टैप करें',
+          es: 'Toca para sacar carta sobre este tema',
+          en: 'Auto-draw spread tuned to this focus',
+        }),
         dotHex:
           item.id === 'love'
             ? '#E39BB9'
@@ -125,7 +217,8 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                 ? '#D4AF6A'
                 : '#C9A25E',
       })),
-    [lang]
+    ],
+    [deckTheme, lang, spreadSize, topic]
   );
 
   const inferTarotTopicFromText = (raw: string): (typeof TOPICS)[number]['id'] => {
@@ -172,7 +265,71 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
     });
   }, [activeDrawn, deckTheme, lang, onJourneyCapture]);
 
+  const cancelTarotAi = () => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+  };
+
+  const runCustomTarotAi = async (
+    questionText: string,
+    cards: DrawnCard[],
+    targetTopic: (typeof TOPICS)[number]['id']
+  ) => {
+    const cleanQ = questionText.trim();
+    if (!cleanQ || cards.length === 0) return;
+
+    cancelTarotAi();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
+    setCustomQuestion(cleanQ);
+    setAiStatus('loading');
+    setAiError(null);
+    setAiReading(null);
+
+    try {
+      const topicMeta = TOPICS.find((item) => item.id === targetTopic);
+      const res = await requestCustomTarotReading(
+        {
+          question: cleanQ,
+          topic: topicMeta?.label.en || targetTopic,
+          cards: cards.map((item) => ({
+            name: item.card.name[lang],
+            reversed: item.reversed,
+            positionLabel:
+              cards.length > 1
+                ? SPREAD_POSITIONS[item.positionIndex]?.[lang] || `Card ${item.positionIndex + 1}`
+                : 'Single Focus',
+            baseMeaning: item.reversed
+              ? item.card.reversedMeaning[lang]
+              : item.card.uprightMeaning[lang],
+          })),
+          dob: profile.dob,
+          lang,
+        },
+        controller.signal
+      );
+
+      if (controller.signal.aborted) return;
+      setAiReading(res);
+      setAiStatus('ready');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      const msg =
+        err instanceof AiRequestError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Unable to reach Gemini Tarot interpreter right now.';
+      setAiError(msg);
+      setAiStatus('error');
+    }
+  };
+
   const reshuffle = (newSpread?: 1 | 3) => {
+    cancelTarotAi();
     stopSpeaking();
     setIsSpeaking(false);
     playSanctuaryTone('card', profile.soundFx);
@@ -182,6 +339,10 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
     setActiveCardIdx(0);
     setIsSaved(false);
     setIsDeepUnlocked(false);
+    setAiStatus('idle');
+    setAiReading(null);
+    setAiError(null);
+    setCustomQuestion('');
     setFocusedIdx(5);
     setShuffleNonce((n) => n + 1);
   };
@@ -221,16 +382,76 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
         });
         recordAnonymousTrendSignal({ chamber: 'tarot', moodTopic: mappedTopic });
       }
+      if (tarotPrompt.trim()) {
+        void runCustomTarotAi(tarotPrompt.trim(), nextDrawn, topic);
+      }
     }
   };
 
+  const dealFreshSpread = (
+    overrideTopic?: (typeof TOPICS)[number]['id'],
+    overrideQuestion?: string
+  ): DrawnCard[] => {
+    const activeTopic = overrideTopic ?? topic;
+    const freshOrder = TAROT_DECK.map((c) => c.id).sort(() => Math.random() - 0.5);
+    const picked: DrawnCard[] = [];
+    for (let i = 0; i < spreadSize; i++) {
+      const cardId = freshOrder[i];
+      const found = TAROT_DECK.find((c) => c.id === cardId);
+      if (found) {
+        picked.push({
+          card: found,
+          reversed: Math.random() < 0.28,
+          positionIndex: i,
+        });
+      }
+    }
+    setDeckOrder(freshOrder);
+    setDrawn(picked);
+    setActiveCardIdx(0);
+    setSetupOverrideOpen(false);
+    setDealNonce((n) => n + 1);
+    setIsSaved(false);
+    setIsDeepUnlocked(false);
+    playSanctuaryTone('chime', profile.soundFx);
+
+    const leadCard = picked[0]?.card;
+    if (leadCard) {
+      const mappedTopic: LifeTopic | undefined =
+        activeTopic === 'love'
+          ? 'relationship'
+          : activeTopic === 'career'
+          ? 'work'
+          : activeTopic === 'wealth'
+          ? 'financial'
+          : 'peace';
+      onResonanceSignal?.({
+        symbol: leadCard.name[lang],
+        element: leadCard.element,
+        topic: mappedTopic,
+      });
+      recordAnonymousTrendSignal({ chamber: 'tarot', moodTopic: mappedTopic });
+    }
+
+    if (overrideQuestion && overrideQuestion.trim()) {
+      void runCustomTarotAi(overrideQuestion.trim(), picked, activeTopic);
+    } else {
+      cancelTarotAi();
+      setAiStatus('idle');
+      setAiReading(null);
+      setAiError(null);
+      setCustomQuestion('');
+    }
+    return picked;
+  };
+
   const quickAutoDraw = () => {
-    const remainingCount = spreadSize - drawn.length;
-    if (remainingCount <= 0) {
-      reshuffle();
+    if (drawn.length === spreadSize) {
+      dealFreshSpread(topic, tarotPrompt.trim() || undefined);
       return;
     }
     const available = deckOrder.filter((id) => !drawn.some((d) => d.card.id === id));
+    const remainingCount = spreadSize - drawn.length;
     const additions: DrawnCard[] = [];
     for (let i = 0; i < remainingCount; i++) {
       const randIndex = Math.floor(Math.random() * available.length);
@@ -268,23 +489,34 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
       });
       recordAnonymousTrendSignal({ chamber: 'tarot', moodTopic: mappedTopic });
     }
+    if (tarotPrompt.trim()) {
+      void runCustomTarotAi(tarotPrompt.trim(), nextDrawn, topic);
+    }
   };
+
+  const activeNarrativeText = useMemo(() => {
+    if (!activeDrawn) return '';
+    if (aiStatus === 'ready' && aiReading) {
+      return `${aiReading.headline}. ${aiReading.narrative} ${aiReading.actionHint}`;
+    }
+    const baseMeaning = activeDrawn.reversed
+      ? activeDrawn.card.reversedMeaning[lang]
+      : activeDrawn.card.uprightMeaning[lang];
+    return `${baseMeaning} ${activeDrawn.card.actionHint[lang]}`;
+  }, [activeDrawn, aiReading, aiStatus, lang]);
 
   const spokenSummary = useMemo(() => {
     if (!activeDrawn) return '';
     const orientLabel = activeDrawn.reversed
       ? t(lang, { th: 'หัวกลับ', ja: '逆位置', ko: '역방향', zh: '逆位', vi: 'Ngược', hi: 'उल्टा', es: 'Invertida', en: 'Reversed' })
       : t(lang, { th: 'หัวตั้ง', ja: '正位置', ko: '정방향', zh: '正位', vi: 'Xuôi', hi: 'सीधा', es: 'Al Derecho', en: 'Upright' });
-    const meaning = activeDrawn.reversed
-      ? activeDrawn.card.reversedMeaning[lang]
-      : activeDrawn.card.uprightMeaning[lang];
-    const hint = activeDrawn.card.actionHint[lang];
-    return `${activeDrawn.card.name[lang]} (${orientLabel}). ${meaning} ${copy.yourHint}: ${hint}`;
-  }, [activeDrawn, lang, copy.yourHint]);
+    return `${activeDrawn.card.name[lang]} (${orientLabel}). ${activeNarrativeText}`;
+  }, [activeDrawn, activeNarrativeText, lang]);
 
-  // Stop any active narration on unmount; never auto-play TTS without an explicit user tap
+  // Stop any active narration & pending AI requests on unmount
   useEffect(() => {
     return () => {
+      cancelTarotAi();
       stopSpeaking();
     };
   }, []);
@@ -451,195 +683,103 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
         <button
           type="button"
           onClick={() => reshuffle()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-stone-300 dark:border-stone-700 bg-white/80 dark:bg-[#1B1917] text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors min-h-[38px]"
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-semibold transition-colors min-h-[38px] ${
+            isLight
+              ? 'border-[#6F8B5F]/35 bg-[#FAF8F6]/95 text-[#231F20] hover:bg-[#EFECE8]'
+              : 'border-stone-700 bg-[#1B1917] text-stone-200 hover:bg-stone-800'
+          }`}
         >
           <RotateCcw className="w-3.5 h-3.5 shrink-0" />
           <span>{copy.reset}</span>
         </button>
       }
       setupContent={
-        <div>
+        <div className="space-y-2.5">
           <PortalHeroBanner
             portal="tarot"
             lang={lang}
             profile={profile}
             imageSrc={tarotBannerDarkImg}
+            compact
           />
-          <div className="space-y-3 pb-4 border-b border-white/[0.08]">
-            <ChamberPromptBar
-              lang={lang}
-              heading={t(lang, {
-                th: 'วันนี้คุณอยากเปิดไพ่ถามเรื่องใด?',
-                ja: '今日のタロットで何を知りたいですか？',
-                ko: '오늘 타로에게 어떤 질문을 묻고 싶나요?',
-                zh: '今天想請塔羅為哪件事指引方向？',
-                vi: 'Hôm nay bạn muốn trải bài Tarot về điều gì?',
-                hi: 'आज आप टैरो से किस विषय पर मार्गदर्शन चाहते हैं?',
-                es: '¿Sobre qué tema deseas consultar el Tarot hoy?',
-                en: 'What question brings you to the Tarot today?',
-              })}
-              presets={tarotPresets}
-              activePresetId={topic}
-              value={tarotPrompt}
-              onValueChange={setTarotPrompt}
-              onSelectPreset={(preset) => {
-                setTopic(preset.id as (typeof TOPICS)[number]['id']);
-              }}
-              onSubmitText={(text) => {
-                setTarotPrompt(text);
-                setTopic(inferTarotTopicFromText(text));
+          <ChamberPromptBar
+            lang={lang}
+            hideHeader
+            showInlineTypewriter
+            openOnFocus
+            busy={aiStatus === 'loading'}
+            heading={t(lang, {
+              th: 'วันนี้คุณอยากเปิดไพ่ถามเรื่องใด?',
+              ja: '今日のタロットで何を知りたいですか？',
+              ko: '오늘 타로에게 어떤 질문을 묻고 싶나요?',
+              zh: '今天想請塔羅為哪件事指引方向？',
+              vi: 'Hôm nay bạn muốn trải bài Tarot về điều gì?',
+              hi: 'आज आप टैरो से किस विषय पर मार्गदर्शन चाहते हैं?',
+              es: '¿Sobre qué tema deseas consultar el Tarot hoy?',
+              en: 'What question brings you to the Tarot today?',
+            })}
+            placeholder={t(lang, {
+              th: 'พิมพ์คำถามหรือเลือก 1 ใบ / 3 ใบ / สำรับ...',
+              ja: '質問を入力、または1枚・3枚・デッキを選択...',
+              ko: '질문을 입력하거나 1장 · 3장 · 덱을 선택하세요...',
+              zh: '輸入問題，或切換單張 / 三張牌陣與牌組...',
+              vi: 'Nhập câu hỏi hoặc chọn 1 lá / 3 lá / bộ bài...',
+              hi: 'प्रश्न लिखें या 1/3 कार्ड व डेक चुनें...',
+              es: 'Escribe tu pregunta o elige tirada y mazo...',
+              en: 'Ask the cards or choose Spread, Deck & Focus...',
+            })}
+            presets={tarotPresets}
+            activePresetId={topic}
+            presetButtonLabel={`${spreadSize === 1 ? '1-Card' : '3-Card'} · ${TAROT_DECK_THEMES[deckTheme].label[lang]}`}
+            submitLabel={t(lang, {
+              th: 'เปิดไพ่',
+              ja: 'カードを引く',
+              ko: '카드 뽑기',
+              zh: '抽牌',
+              vi: 'Rút Bài',
+              hi: 'कार्ड चुनें',
+              es: 'Sacar',
+              en: 'Draw',
+            })}
+            submitIcon={<Sparkles className="w-3.5 h-3.5" />}
+            value={tarotPrompt}
+            onValueChange={setTarotPrompt}
+            onSelectPreset={(preset) => {
+              if (preset.id === 'mode_spread_1') {
+                reshuffle(1);
+              } else if (preset.id === 'mode_spread_3') {
+                reshuffle(3);
+              } else if (preset.id.startsWith('mode_deck_')) {
+                const nextDeck = preset.id.replace('mode_deck_', '') as TarotDeckTheme;
+                handleSelectDeckTheme(nextDeck);
+              } else {
+                const nextTopic = preset.id as (typeof TOPICS)[number]['id'];
+                setTopic(nextTopic);
+                dealFreshSpread(nextTopic);
+              }
+            }}
+            onSubmitText={(text) => {
+              const trimmed = text.trim();
+              setTarotPrompt(trimmed);
+              if (!trimmed) {
                 quickAutoDraw();
-              }}
-            />
-
-            {/* Control Bar: Spread + Deck + Instant Draw */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10]" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={spreadSize === 1}
-                    onClick={() => reshuffle(1)}
-                    className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
-                      spreadSize === 1
-                        ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
-                        : 'text-[#B8A99A] hover:text-[#F3ECE0]'
-                    }`}
-                  >
-                    {t(lang, {
-                      th: 'เปิด 1 ใบ (ด่วน)',
-                      ja: '1枚引き（クイック）',
-                      ko: '1장 원카드',
-                      zh: '單張快速占卜',
-                      vi: 'Rút 1 Lá (Nhanh)',
-                      hi: '1-कार्ड त्वरित',
-                      es: '1 Carta Rápida',
-                      en: '1-Card Quick',
-                    })}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={spreadSize === 3}
-                    onClick={() => reshuffle(3)}
-                    className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
-                      spreadSize === 3
-                        ? 'bg-[#C9A25E]/20 border border-[#C9A25E]/40 text-[#F3DFB6]'
-                        : 'text-[#B8A99A] hover:text-[#F3ECE0]'
-                    }`}
-                  >
-                    {t(lang, {
-                      th: 'เปิด 3 ใบ (อดีต·ปัจจุบัน·อนาคต)',
-                      ja: '3枚引き（過去・現在・未来）',
-                      ko: '3장 (과거·현재·미래)',
-                      zh: '三張牌陣（過去・現在・未來）',
-                      vi: 'Trải 3 Lá (Quá Khứ · Hiện Tại · Tương Lai)',
-                      hi: '3-कार्ड पठन (अतीत·वर्तमान·भविष्य)',
-                      es: 'Tirada de 3 Cartas',
-                      en: '3-Card Spread',
-                    })}
-                  </button>
-                </div>
-
-                {/* Compact 3-Option Deck Switcher right beside Spread Controls */}
-                <div
-                  className="inline-flex items-center p-1 rounded-xl bg-[#16120F]/90 border border-white/[0.10]"
-                  role="radiogroup"
-                  aria-label={t(lang, {
-                    th: 'เลือกสไตล์สำรับไพ่ทาโรต์',
-                    ja: 'タロットデッキスタイル',
-                    ko: '타로 덱 스타일',
-                    zh: '塔羅牌組風格',
-                    vi: 'Phong cách bộ bài Tarot',
-                    hi: 'टैरो डेक शैली',
-                    es: 'Estilo de mazo de Tarot',
-                    en: 'Tarot Deck Style',
-                  })}
-                >
-                  {TAROT_DECK_ORDER.map((deckId) => {
-                    const active = deckTheme === deckId;
-                    const DeckIcon =
-                      deckId === 'cute' ? Sparkles : deckId === 'gothic' ? Skull : BookOpen;
-                    return (
-                      <button
-                        key={deckId}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => handleSelectDeckTheme(deckId)}
-                        title={TAROT_DECK_THEMES[deckId].artDirectionSummary}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
-                          active
-                            ? deckId === 'gothic'
-                              ? 'bg-[#26151D] text-[#F2E6D8] border border-[#962D40]/60'
-                              : deckId === 'cute'
-                                ? 'bg-[#2A1D2B] text-[#F5D6E4] border border-[#E7B5CA]/45'
-                                : 'bg-[#C9A25E]/20 text-[#F3DFB6] border border-[#C9A25E]/40'
-                            : 'text-[#B8A99A] hover:text-[#F3ECE0]'
-                        }`}
-                      >
-                        <DeckIcon
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            active && deckId === 'gothic'
-                              ? 'text-[#D65A6D]'
-                              : active && deckId === 'cute'
-                                ? 'text-[#E59AB8]'
-                                : ''
-                          }`}
-                        />
-                        <span>{TAROT_DECK_THEMES[deckId].label[lang]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={quickAutoDraw}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-[#C9A25E] text-[#12100E] hover:bg-[#D5B16E] transition-colors whitespace-nowrap shrink-0 min-h-[42px]"
-                >
-                  <Shuffle className="w-4 h-4" />
-                  <span>
-                    {isComplete
-                      ? copy.reset
-                      : t(lang, {
-                          th: 'เลือกไพ่อัตโนมัติ',
-                          ja: '直感で引く',
-                          ko: '자동으로 뽑기',
-                          zh: '直覺抽牌',
-                          vi: 'Rút Bài Tự Động',
-                          hi: 'कार्ड चुनें',
-                          es: 'Sacar Carta',
-                          en: 'Draw Card',
-                        })}
-                  </span>
-                </button>
-                {drawn.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => reshuffle()}
-                    aria-label={copy.reset}
-                    className="inline-flex items-center justify-center p-2.5 rounded-xl border border-white/[0.12] bg-[#16120F]/85 text-[#EAE1D5] hover:border-[#C9A25E]/50 transition-colors min-h-[42px] min-w-[42px]"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+                return;
+              }
+              const inferred = inferTarotTopicFromText(trimmed);
+              setTopic(inferred);
+              dealFreshSpread(inferred, trimmed);
+            }}
+          />
         </div>
       }
       stageContent={
         isStageFocused && activeDrawn ? (
           <ChamberRevealStage
-            revealKey={`tarot-${dealNonce}-${activeDrawn.card.id}-${activeCardIdx}`}
+            revealKey={`tarot-${dealNonce}-${activeDrawn.card.id}-${activeCardIdx}-${aiStatus}`}
             variant="tarot"
             accentHex={deckTheme === 'gothic' ? '#C73A4E' : '#A855F7'}
             lang={lang}
-            darkSurface={isGothicStage}
+            darkSurface={isGothicStage ? true : undefined}
             eyebrow={
               <>
                 <span>Arcana {activeDrawn.card.numeral}</span>
@@ -653,17 +793,59 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                 <span>{activeDrawn.card.planet}</span>
               </>
             }
-            title={activeDrawn.card.name[lang]}
-            subtitle={
-              activeDrawn.reversed
-                ? activeDrawn.card.reversedKeywords[lang]
-                : activeDrawn.card.uprightKeywords[lang]
+            title={
+              aiStatus === 'ready' && aiReading
+                ? `${activeDrawn.card.name[lang]} — ${aiReading.headline}`
+                : activeDrawn.card.name[lang]
             }
-            narrativeText={`${
-              activeDrawn.reversed
-                ? activeDrawn.card.reversedMeaning[lang]
-                : activeDrawn.card.uprightMeaning[lang]
-            } ${activeDrawn.card.actionHint[lang]}`}
+            subtitle={
+              customQuestion
+                ? `“${customQuestion}”`
+                : activeDrawn.reversed
+                  ? activeDrawn.card.reversedKeywords[lang]
+                  : activeDrawn.card.uprightKeywords[lang]
+            }
+            narrativeText={activeNarrativeText}
+            stageControls={
+              aiStatus === 'loading' ? (
+                <div
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium ${
+                    isLight && !isGothicStage
+                      ? 'bg-[#EFECE8] border-[#6F8B5F]/30 text-[#231F20]'
+                      : 'bg-white/[0.05] border-[#C9A25E]/35 text-[#F3DFB6]'
+                  }`}
+                >
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#C9A25E]" />
+                  <span>
+                    {t(lang, {
+                      th: 'กำลังตีความไพ่ตามคำถามของคุณ...',
+                      ja: 'あなたの問いに合わせてタロットを読み解いています...',
+                      ko: '질문에 맞춰 타로의 흐름을 해석하고 있습니다...',
+                      zh: '正在為你的問題解讀牌陣訊息...',
+                      vi: 'Đang luận giải trải bài theo câu hỏi của bạn...',
+                      hi: 'आपके प्रश्न के अनुसार टैरो संदेश पढ़ा जा रहा है...',
+                      es: 'Interpretando tu tirada según tu pregunta...',
+                      en: 'Interpreting your spread for your question...',
+                    })}
+                  </span>
+                </div>
+              ) : aiStatus === 'error' && aiError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-500/12 border border-rose-500/35 text-xs text-rose-700 dark:text-rose-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                    <span className="truncate">{aiError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void runCustomTarotAi(customQuestion, drawn, topic)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 font-semibold transition-colors shrink-0"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Retry</span>
+                  </button>
+                </div>
+              ) : undefined
+            }
             onSpeechChange={setIsSpeaking}
             heroVisual={
               <div className="w-[200px] sm:w-[235px] lg:w-[255px] rounded-2xl overflow-hidden border border-[#D4AF6A]/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
@@ -705,8 +887,12 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                         }}
                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors min-h-[34px] ${
                           selected
-                            ? 'bg-[#A855F7]/22 border-[#A855F7] text-[#581C87] dark:text-[#E9D5FF]'
-                            : 'border-black/12 dark:border-white/15 opacity-75 hover:opacity-100'
+                            ? isLight && !isGothicStage
+                              ? 'bg-[#6F8B5F]/20 border-[#5E794E] text-[#231F20]'
+                              : 'bg-[#A855F7]/22 border-[#A855F7] text-[#E9D5FF]'
+                            : isLight && !isGothicStage
+                              ? 'border-black/12 text-[#463F42] hover:bg-black/5'
+                              : 'border-white/15 opacity-75 hover:opacity-100'
                         }`}
                       >
                         {idx + 1}. {SPREAD_POSITIONS[idx][lang].split('·')[0].trim()}
@@ -837,7 +1023,9 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                 className={`space-y-4 transition-colors duration-300 ${
                   isGothicStage
                     ? 'rounded-2xl p-4 sm:p-6 bg-gradient-to-b from-[#140E18] via-[#0D0911] to-[#120C15] border border-[#8A293B]/40 shadow-xl text-[#EAE0D2]'
-                    : ''
+                    : isLight
+                      ? 'rounded-2xl p-3 sm:p-4 bg-[#FAF8F6]/85 border border-[#6F8B5F]/22 text-[#231F20]'
+                      : ''
                 }`}
                 onTouchStart={(e) => {
                   touchStartX.current = e.touches[0].clientX;
@@ -855,7 +1043,11 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
               >
                 <div
                   className={`flex items-center justify-between text-sm ${
-                    isGothicStage ? 'text-[#D6C9BA]' : 'text-stone-600 dark:text-stone-400'
+                    isGothicStage
+                      ? 'text-[#D6C9BA]'
+                      : isLight
+                        ? 'text-[#61565A]'
+                        : 'text-[#C5BEB2]'
                   }`}
                 >
                   <p className="text-xs font-semibold tracking-wide">
@@ -875,10 +1067,12 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                       type="button"
                       aria-label="Previous cards"
                       onClick={() => setFocusedIdx((p) => (p - 1 + deckOrder.length) % deckOrder.length)}
-                      className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
+                      className={`p-2 rounded-lg border min-h-[40px] min-w-[40px] inline-flex items-center justify-center transition-colors ${
                         isGothicStage
                           ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
-                          : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                          : isLight
+                            ? 'border-[#6F8B5F]/30 text-[#231F20] hover:bg-[#EFECE8]'
+                            : 'border-white/15 text-[#EAE1D5] hover:bg-white/[0.08]'
                       }`}
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -887,10 +1081,12 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
                       type="button"
                       aria-label="Next cards"
                       onClick={() => setFocusedIdx((p) => (p + 1) % deckOrder.length)}
-                      className={`p-2 rounded-lg border min-h-[44px] min-w-[44px] inline-flex items-center justify-center transition-colors ${
+                      className={`p-2 rounded-lg border min-h-[40px] min-w-[40px] inline-flex items-center justify-center transition-colors ${
                         isGothicStage
                           ? 'border-[#8A293B]/50 text-[#EDE3D5] hover:bg-[#241522]'
-                          : 'border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                          : isLight
+                            ? 'border-[#6F8B5F]/30 text-[#231F20] hover:bg-[#EFECE8]'
+                            : 'border-white/15 text-[#EAE1D5] hover:bg-white/[0.08]'
                       }`}
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -1003,13 +1199,19 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
         aria-label="Tarot 9:16 Share Card"
         className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
       >
-        <div className="w-full max-w-md rounded-3xl bg-[#FBF9F5] dark:bg-[#191715] border border-stone-200 dark:border-stone-800 shadow-2xl p-5 space-y-4">
+        <div
+          className={`w-full max-w-md rounded-3xl border shadow-2xl p-5 space-y-4 ${
+            isLight
+              ? 'bg-[#FAF8F6] border-[#6F8B5F]/30 text-[#231F20]'
+              : 'bg-[#191715] border-stone-800 text-stone-50'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-stone-900 dark:text-stone-50 whitespace-normal leading-snug">
+              <div className="text-sm font-semibold whitespace-normal leading-snug">
                 {activeDrawn.card.name[lang]}
               </div>
-              <div className="text-xs text-stone-500 dark:text-stone-400">
+              <div className={`text-xs ${isLight ? 'text-[#61565A]' : 'text-stone-400'}`}>
                 {TAROT_DECK_THEMES[deckTheme].label[lang]} · 9:16
               </div>
             </div>
@@ -1017,7 +1219,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
               type="button"
               onClick={() => setShareCardUrl(null)}
               aria-label="Close share card"
-              className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-200/70 dark:hover:bg-stone-800"
+              className={`p-1.5 rounded-lg ${isLight ? 'text-[#61565A] hover:bg-black/5' : 'text-stone-400 hover:bg-stone-800'}`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1027,7 +1229,7 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
             <img
               src={shareCardUrl}
               alt={`${activeDrawn.card.name[lang]} 9:16 share card`}
-              className="max-h-[58vh] w-auto rounded-2xl shadow-lg border border-stone-200 dark:border-stone-800"
+              className="max-h-[58vh] w-auto rounded-2xl shadow-lg border border-black/15"
             />
           </div>
 
@@ -1035,7 +1237,11 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
             <button
               type="button"
               onClick={handleDownloadTarotCard}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium border transition-colors min-h-[42px] ${
+                isLight
+                  ? 'border-[#6F8B5F]/35 text-[#231F20] hover:bg-[#EFECE8]'
+                  : 'border-stone-700 text-stone-100 hover:bg-stone-800'
+              }`}
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>
@@ -1045,7 +1251,9 @@ export const TarotPortal: React.FC<TarotPortalProps> = ({
             <button
               type="button"
               onClick={() => void handleNativeShareTarotCard()}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#1E3A8A] text-white dark:bg-[#C6A052] dark:text-[#121110] hover:opacity-95 transition-opacity min-h-[42px]"
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold hover:opacity-95 transition-opacity min-h-[42px] ${
+                isLight ? 'bg-[#5E794E] text-[#FAF8F6]' : 'bg-[#C6A052] text-[#121110]'
+              }`}
             >
               <Share2 className="w-4 h-4 shrink-0" />
               <span>

@@ -546,7 +546,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   onRequestDeleteAccount,
 }) => {
   const copy = UI_COPY[lang];
-  const { effectiveThemeId } = useSanctuaryTheme();
+  const { effectiveThemeId, effectiveTheme } = useSanctuaryTheme();
+  const isLight = effectiveTheme.isLight;
   const [oracleResultEl, setOracleResultEl] = useState<HTMLDivElement | null>(null);
   const [practiceTab, setPracticeTab] = useState<PracticeTabId>('checkin');
   const [editingChronicle, setEditingChronicle] = useState(false);
@@ -676,7 +677,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         {/* Midnight / Horror Hero Edge Atmosphere (Unclipped Perched Raven, Stone-Ledge Gecko & Corner Webs at z-[25]) */}
         <ThemeAtmosphereLayer slot="hero-banner" />
 
-        <div className="relative z-30 w-full p-[clamp(0.9rem,2vw,1.65rem)] flex flex-col lg:flex-row lg:items-end justify-between gap-[clamp(0.7rem,1.5vw,1.25rem)]">
+        <div className="relative z-30 sanctuary-photo-scrim w-full p-[clamp(0.9rem,2vw,1.65rem)] flex flex-col lg:flex-row lg:items-end justify-between gap-[clamp(0.7rem,1.5vw,1.25rem)]">
           <div className="space-y-[clamp(0.35rem,0.7vw,0.55rem)] max-w-2xl min-w-0">
             <div className="inline-flex flex-wrap items-center gap-2 text-[clamp(0.72rem,0.9vw,0.82rem)] font-medium text-[#F3DFB6]/90">
               <span className="w-1.5 h-1.5 rounded-full bg-[#C91834] shadow-[0_0_8px_rgba(201,24,52,0.95)] shrink-0" aria-hidden="true" />
@@ -890,7 +891,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 } group liquid-glass liquid-press h-full flex-col overflow-hidden rounded-[clamp(18px,1.8vw,24px)] ${cueStyle.cardHover} transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:scale-[1.015] text-left`}
               >
                 {/* Illustrated Gothic Artwork Header */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0A050C]">
+                <div className="relative sanctuary-photo-scrim aspect-[16/9] w-full overflow-hidden bg-[#0A050C]">
                   <ResilientMedia
                     src={art.banner}
                     alt={art.alt}
@@ -1075,7 +1076,11 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 value={quickDob}
                 onChange={(e) => setQuickDob(e.target.value)}
                 aria-label="Date of birth"
-                className="pl-9 pr-3 py-2.5 text-sm font-mono-tabular rounded-xl bg-[#0A0406]/75 border border-[#D4AF6A]/45 text-[#F5ECE6] min-h-[44px]"
+                className={`pl-9 pr-3 py-2.5 text-sm font-mono-tabular rounded-xl min-h-[44px] border ${
+                  isLight
+                    ? 'bg-white border-[#F2A7C3]/75 text-[#231F20]'
+                    : 'bg-[#0A0406]/75 border-[#D4AF6A]/45 text-[#F5ECE6]'
+                }`}
               />
             </div>
 
