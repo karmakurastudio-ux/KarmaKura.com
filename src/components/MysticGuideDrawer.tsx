@@ -258,7 +258,7 @@ export const MysticGuideDrawer: React.FC<MysticGuideDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      className="fixed inset-0 z-[90] flex justify-end bg-[#060203]/68 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Gentle Guide and Glossary"
@@ -266,13 +266,13 @@ export const MysticGuideDrawer: React.FC<MysticGuideDrawerProps> = ({
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md h-full bg-[#FBF9F5] dark:bg-[#151819] border-l border-teal-200/70 dark:border-teal-900/60 shadow-2xl flex flex-col"
+        className="w-full max-w-md h-full bg-[#12070A]/84 backdrop-blur-2xl backdrop-saturate-150 border-l border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_0_60px_rgba(0,0,0,0.88)] flex flex-col"
       >
-        {/* Header with calming blue-green tint */}
-        <div className="px-5 py-4 border-b border-stone-200 dark:border-stone-800 bg-gradient-to-r from-[#EEF6F5] to-[#EFF4FA] dark:from-[#122223] dark:to-[#131C26] flex items-start justify-between gap-3">
+        {/* Header with deep burgundy-gold wash */}
+        <div className="px-5 py-4 border-b border-white/10 bg-gradient-to-r from-[#24070F]/85 to-[#16080C]/85 flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-800 dark:text-teal-300">
-              <BookOpen className="w-4 h-4" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F3DFB6]">
+              <BookOpen className="w-4 h-4 text-[#D4AF6A]" />
               <span>
                 {t(lang, {
                   th: 'คู่มือคำศัพท์อ่านง่าย',
@@ -286,7 +286,7 @@ export const MysticGuideDrawer: React.FC<MysticGuideDrawerProps> = ({
                 })}
               </span>
             </div>
-            <h2 className="text-lg font-display font-semibold text-stone-900 dark:text-stone-50">
+            <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
               {t(lang, {
                 th: 'อธิบายคำศัพท์สายมูแบบเข้าใจง่ายทุกคน',
                 ja: 'むずかしい言葉をわかりやすく解説',
@@ -303,16 +303,16 @@ export const MysticGuideDrawer: React.FC<MysticGuideDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white/70 dark:hover:bg-stone-800 min-h-[40px] min-w-[40px] inline-flex items-center justify-center shrink-0"
+            className="p-2 rounded-lg text-[#B8A3A8] hover:text-[#F3DFB6] hover:bg-white/10 min-h-[40px] min-w-[40px] inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Search input */}
-        <div className="p-4 border-b border-stone-200/80 dark:border-stone-800 space-y-3">
+        <div className="p-4 border-b border-white/10 space-y-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#D4AF6A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={query}

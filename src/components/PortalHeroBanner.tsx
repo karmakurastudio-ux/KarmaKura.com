@@ -2,7 +2,9 @@ import React from 'react';
 import { Language, LocalizedText, UserProfile } from '../types';
 import { getLanguageDirection, PORTALS } from '../lib/i18n';
 import { PORTAL_THEMES } from '../lib/portalTheme';
+import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
 import { PortalVisualIcon } from './PortalVisualIcon';
+import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
 
 export type MergedBannerPortalId =
   | 'birthday'
@@ -20,7 +22,7 @@ interface PortalHeroBannerProps {
   portal: MergedBannerPortalId;
   lang: Language;
   profile: UserProfile;
-  imageSrc: string;
+  imageSrc?: string;
   /** Subtle focal styling override; Meridian uses crimson/obsidian framing */
   variant?: 'default' | 'meridian';
 }
@@ -145,84 +147,83 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   const theme = PORTAL_THEMES[portal];
   const isMeridian = variant === 'meridian' || portal === 'meridian';
   const displayName = (profile.nickname || profile.name || '').trim();
+  const atmosphere = CHAMBER_ATMOSPHERE[portal];
+  const resolvedBanner = atmosphere?.banner || imageSrc || '';
 
   return (
     <div
       dir={autoDir}
-      className={`relative overflow-hidden rounded-2xl border min-h-[82px] sm:min-h-[104px] lg:min-h-[112px] flex items-center ${
-        isMeridian
-          ? 'border-[#C83E4D]/30 bg-[#09060C]'
-          : 'border-[#D4AF6A]/24 bg-[#090B14]'
-      }`}
+      className="relative overflow-visible rounded-[28px] liquid-glass min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
     >
-      {/* Full-bleed atmospheric dark artwork */}
-      <img
-        src={imageSrc}
-        alt={`${meta.title[lang]} — Karmakura Sanctuary`}
-        width={portal === 'crystal' ? 1200 : 1376}
-        height={portal === 'crystal' ? 896 : 768}
-        loading="eager"
-        decoding="async"
-        fetchPriority="high"
-        referrerPolicy="no-referrer"
-        className={`absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-700 ${
-          isRtl ? 'object-[22%_45%]' : 'object-[78%_45%]'
-        }`}
-      />
+      {/* Clipped contextual atmospheric gothic artwork & scrims */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0">
+        <img
+          src={resolvedBanner}
+          alt={atmosphere?.alt || `${meta.title[lang]} — Karmakura Sanctuary`}
+          width={atmosphere?.width || 1376}
+          height={atmosphere?.height || 768}
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
+          referrerPolicy="no-referrer"
+          className={`absolute inset-0 w-full h-full object-cover opacity-78 transition-transform duration-700 ${
+            isRtl ? 'object-[22%_45%]' : 'object-[78%_45%]'
+          }`}
+        />
 
-      {/* Moody gradient veil preserving focal mysticism on the far side */}
-      <div
-        aria-hidden="true"
-        className={`absolute inset-0 ${
-          isRtl
-            ? isMeridian
-              ? 'bg-gradient-to-l from-[#070509]/95 via-[#0A060E]/74 via-[52%] to-[#070509]/15'
-              : 'bg-gradient-to-l from-[#080A12]/95 via-[#090B14]/72 via-[52%] to-[#080A12]/14'
-            : isMeridian
-              ? 'bg-gradient-to-r from-[#070509]/95 via-[#0A060E]/74 via-[52%] to-[#070509]/15'
-              : 'bg-gradient-to-r from-[#080A12]/95 via-[#090B14]/72 via-[52%] to-[#080A12]/14'
-        }`}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15"
-      />
+        {/* Soft translucent velvet vignette */}
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 ${
+            isRtl
+              ? 'bg-gradient-to-l from-[#0B050B]/92 via-[#220712]/66 via-[56%] to-[#0D050B]/20'
+              : 'bg-gradient-to-r from-[#0B050B]/92 via-[#220712]/66 via-[56%] to-[#0D050B]/20'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0B050B]/74 via-transparent to-[#0B050B]/20"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: atmosphere?.auraGradient }}
+        />
+      </div>
 
-      {/* Single Clean Visual Title + Short Poetic Whisper (Zero stacked duplicate headers) */}
-      <div className="relative z-10 w-full px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3">
-        <div className="max-w-[82%] sm:max-w-[68%] space-y-1 text-start">
-          <div className="flex items-center gap-2">
+      {/* Midnight / Horror Hero Edge Atmosphere (Unclipped Raven/Crow, Stone-Ledge Lizard, Moss, Fog & Corner Webs at z-[25]) */}
+      <ThemeAtmosphereLayer slot="hero-banner" />
+
+      {/* Single Clean Visual Title + Short Poetic Whisper */}
+      <div className="relative z-30 w-full px-5 py-4 sm:px-7 sm:py-5 flex items-center justify-between gap-3">
+        <div className="max-w-[84%] sm:max-w-[68%] space-y-1.5 text-start">
+          <div className="flex items-center gap-2.5">
             <span
-              className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/[0.08] border border-white/12 text-[#F5DFA9] shrink-0"
+              className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.10] backdrop-blur-xl ring-1 ring-inset ring-white/[0.22] text-[#F3DFB6] shrink-0"
               aria-hidden="true"
             >
               <PortalVisualIcon portal={portal} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
-            <h1 className="text-lg sm:text-2xl font-display font-semibold tracking-tight text-[#FFF7EA] leading-snug whitespace-normal">
+            <h1 className="text-xl sm:text-2xl lg:text-[1.75rem] font-bold tracking-[-0.025em] text-white leading-snug whitespace-normal drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
               {meta.shortTitle[lang]}
             </h1>
             <span
-              className="w-1.5 h-1.5 rounded-full shrink-0 opacity-85"
-              style={{ background: theme.swatchStyle }}
+              className="w-1.5 h-1.5 rounded-full shrink-0 opacity-90"
+              style={{ background: isMeridian ? '#C91834' : theme.swatchStyle }}
               aria-hidden="true"
             />
           </div>
 
-          <p
-            className={`text-xs sm:text-[13px] italic leading-snug whitespace-normal ${
-              isMeridian ? 'text-[#E9C9A2]/90' : 'text-[#DCD3C4]/88'
-            }`}
-          >
+          <p className="text-xs sm:text-[13.5px] font-normal leading-snug whitespace-normal text-white/68">
             {ATMOSPHERIC_WHISPER[portal][lang]}
           </p>
         </div>
 
-        {/* Quiet personalized aura signature dot on wider screens */}
+        {/* Quiet personalized aura signature pill on wider screens */}
         {displayName && (
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/35 border border-white/10 text-[11px] text-[#E6DAC7]/85 backdrop-blur-xs shrink-0">
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] text-xs font-medium text-white/90 backdrop-blur-xl shrink-0">
             <span
-              className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: theme.swatchStyle }}
+              className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#E8C987] shadow-[0_0_8px_rgba(212,175,106,0.9)]"
               aria-hidden="true"
             />
             <span className="whitespace-normal leading-snug">{displayName}</span>

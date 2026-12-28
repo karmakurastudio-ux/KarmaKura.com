@@ -12,17 +12,36 @@ import { loadUnifiedEcosystemProfile } from './ecosystemProfileStore';
  */
 
 export const AI_READING_ENDPOINT = '/api/ai';
+export const INNER_SANCTUM_ADDON_ENDPOINT = '/api/sanctum/addon';
+
+export type FreeAiTaskKind =
+  | 'daily_reading'
+  | 'oracle_qa'
+  | 'dream_category'
+  | 'quick_score'
+  | 'short_translate';
+
+export type InnerSanctumAddonKind =
+  | 'svg_poster'
+  | 'deep_research_pdf'
+  | 'live_translation'
+  | 'dream_world';
 
 const AI_ENDPOINT_TIMEOUT_MS = 4500;
 const CHROME_AI_TIMEOUT_MS = 5500;
 const MAX_CACHE_ENTRIES = 60;
+const DAILY_STORAGE_CACHE_KEY = 'karmakura_ai_daily_cache_v1';
+const DAILY_QUOTA_TRIPPED_KEY = 'karmakura_ai_free_quota_day_v1';
 
 export interface AnonymizedReadingContext {
+  task?: FreeAiTaskKind;
   name: string;
   dob: string;
+  sign?: string;
   archetype: string;
   tab: string;
   baseReading: string;
+  promptInput?: string;
   language: Language;
 }
 
@@ -106,12 +125,74 @@ function sanitizePolishedReading(candidate: unknown, fallback: string): string |
   return cleaned;
 }
 
+function currentUtcDay(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isFreeQuotaTrippedToday(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(DAILY_QUOTA_TRIPPED_KEY) === currentUtcDay();
+  } catch {
+    return false;
+  }
+}
+
+function markFreeQuotaTrippedToday(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DAILY_QUOTA_TRIPPED_KEY, currentUtcDay());
+  } catch {
+    // ignore
+  }
+}
+
+function readDailyLocalCache(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DAILY_STORAGE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { day?: string; entries?: Record<string, string> };
+    if (parsed.day !== currentUtcDay()) {
+      window.localStorage.removeItem(DAILY_STORAGE_CACHE_KEY);
+      return null;
+    }
+    return parsed.entries?.[key] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDailyLocalCache(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const today = currentUtcDay();
+    let entries: Record<string, string> = {};
+    const raw = window.localStorage.getItem(DAILY_STORAGE_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { day?: string; entries?: Record<string, string> };
+      if (parsed.day === today && parsed.entries) {
+        entries = parsed.entries;
+      }
+    }
+    const keys = Object.keys(entries);
+    if (keys.length >= 40) {
+      delete entries[keys[0]];
+    }
+    entries[key] = value;
+    window.localStorage.setItem(DAILY_STORAGE_CACHE_KEY, JSON.stringify({ day: today, entries }));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 function storeEnhancement(cacheKey: string, normalizedBase: string, polished: string): void {
   if (contextCache.size >= MAX_CACHE_ENTRIES) {
     const oldest = contextCache.keys().next().value;
     if (oldest) contextCache.delete(oldest);
   }
   contextCache.set(cacheKey, polished);
+  writeDailyLocalCache(cacheKey, polished);
 
   if (enhancedByNormalizedBase.size >= MAX_CACHE_ENTRIES) {
     const oldestBase = enhancedByNormalizedBase.keys().next().value;
@@ -121,12 +202,13 @@ function storeEnhancement(cacheKey: string, normalizedBase: string, polished: st
 }
 
 /**
- * Tier 1: Primary Endpoint — `/api/ai`
+ * Tier 1: Primary Endpoint — `/api/ai` (Cloudflare Workers AI Free Tier + shared daily cache)
  * POSTs anonymized reading context with a strict 4.5-second timeout.
+ * Never retries in a loop once the daily 10,000-Neuron free quota is reached (resets 00:00 UTC).
  */
 async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string | null> {
   const endpoint = resolveAiEndpoint();
-  if (!endpoint || typeof fetch === 'undefined') return null;
+  if (!endpoint || typeof fetch === 'undefined' || isFreeQuotaTrippedToday()) return null;
 
   const controller = new AbortController();
   const timeoutId =
@@ -142,16 +224,22 @@ async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string
         Accept: 'application/json, text/plain',
       },
       body: JSON.stringify({
+        task: ctx.task || 'daily_reading',
         name: ctx.name,
         dob: ctx.dob,
+        sign: ctx.sign || '',
         archetype: ctx.archetype,
         tab: ctx.tab,
         baseReading: ctx.baseReading,
+        text: ctx.promptInput || undefined,
         language: ctx.language,
       }),
       signal: controller.signal,
     });
 
+    if (response.status === 429) {
+      return null;
+    }
     if (!response.ok) return null;
 
     const contentType = response.headers.get('content-type') || '';
@@ -159,8 +247,11 @@ async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string
 
     if (contentType.includes('application/json')) {
       const data = (await response.json()) as Record<string, unknown>;
-      // Free-tier / guest responses are server-side formula readings (source: 'formula').
-      // The local engine already produces a richer, fully localized version, so keep that one.
+      if (data.notice === 'daily_free_quota_reached') {
+        markFreeQuotaTrippedToday();
+        return null;
+      }
+      // Formula-only responses defer to our richer localized client reading engine
       if (data.source === 'formula') return null;
       rawOutput =
         data.reading ??
@@ -186,6 +277,41 @@ async function tryTier1AiEndpoint(ctx: AnonymizedReadingContext): Promise<string
     } else {
       clearTimeout(timeoutId);
     }
+  }
+}
+
+/**
+ * Explicit Inner Sanctum credit gate check for paid external add-ons.
+ * Guarantees free traffic never fires paid external AI services.
+ */
+export async function requestInnerSanctumAddon(
+  addonId: InnerSanctumAddonKind
+): Promise<{
+  ok: boolean;
+  gated?: boolean;
+  reason?: string;
+  requiredCredits?: number;
+  creditsRemaining?: number;
+}> {
+  if (typeof fetch === 'undefined') {
+    return { ok: false, gated: true, reason: 'inner_sanctum_required' };
+  }
+  try {
+    const resp = await fetch(INNER_SANCTUM_ADDON_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ addonId }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+    return {
+      ok: Boolean(resp.ok && data.ok),
+      gated: Boolean(data.gated || !resp.ok),
+      reason: typeof data.reason === 'string' ? data.reason : undefined,
+      requiredCredits: typeof data.requiredCredits === 'number' ? data.requiredCredits : undefined,
+      creditsRemaining: typeof data.creditsRemaining === 'number' ? data.creditsRemaining : undefined,
+    };
+  } catch {
+    return { ok: false, gated: true, reason: 'inner_sanctum_unavailable' };
   }
 }
 
@@ -396,8 +522,11 @@ export async function generateSilentReading(
   const ctx = buildAnonymizedReadingContext(normalizedBase, language, tabOverride);
   const cacheKey = buildCacheKey(ctx);
 
-  const cached = contextCache.get(cacheKey);
-  if (cached) return cached;
+  const cached = contextCache.get(cacheKey) ?? readDailyLocalCache(cacheKey);
+  if (cached) {
+    contextCache.set(cacheKey, cached);
+    return cached;
+  }
 
   const existingPromise = inFlightRequests.get(cacheKey);
   if (existingPromise) return existingPromise;

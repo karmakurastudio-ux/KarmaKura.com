@@ -5,17 +5,21 @@ import {
   Check,
   Clock,
   Compass,
+  Download,
   EyeOff,
   Feather,
   Globe,
   LogIn,
   LogOut,
   Moon,
+  Palette,
   PlayCircle,
   RotateCcw,
+  Shield,
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   UserRound,
   Volume2,
   X,
@@ -51,6 +55,12 @@ import {
   LIVING_ANIMAL_ROSTER,
   mapCompanionIdToLivingAnimal,
 } from './LivingSanctuaryAnimals';
+import {
+  getSanctuaryThemesTitle,
+  SANCTUARY_THEME_ORDER,
+  SANCTUARY_THEMES,
+  useSanctuaryTheme,
+} from '../lib/sanctuaryThemes';
 
 export type SettingsSection = 'profile' | 'voice' | 'sanctuary';
 
@@ -94,6 +104,9 @@ interface SettingsDrawerProps {
   onGoogleSignOut: () => void;
   onResetOnboarding: () => void;
   onOpenAdminStudio: () => void;
+  onTogglePersonalization?: () => void;
+  onDownloadData?: () => void;
+  onDeleteAccount?: () => void;
 }
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -130,6 +143,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onGoogleSignOut,
   onResetOnboarding,
   onOpenAdminStudio,
+  onTogglePersonalization,
+  onDownloadData,
+  onDeleteAccount,
 }) => {
   const [section, setSection] = useState<SettingsSection>(initialSection || 'profile');
   const [googlePhotoFailed, setGooglePhotoFailed] = useState(false);
@@ -147,6 +163,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     profile.gender || 'unspecified'
   );
   const [savedNotice, setSavedNotice] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const { themeId: activeSanctuaryThemeId, setTheme: setSanctuaryTheme } = useSanctuaryTheme();
 
   useEffect(() => {
     setGooglePhotoFailed(false);
@@ -334,7 +352,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#060203]/72 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Sanctuary Settings"
@@ -342,11 +360,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#F6F2EA] dark:bg-[#101422] border border-black/10 dark:border-[#D4AF6A]/25 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#12070A]/82 backdrop-blur-2xl backdrop-saturate-150 border border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_24px_70px_rgba(0,0,0,0.88),0_0_30px_-10px_rgba(180,20,45,0.28)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-black/10 dark:border-white/10 flex items-center justify-between gap-3 shrink-0">
-          <h2 className="text-lg font-display font-semibold text-[#181A22] dark:text-[#F2EDE2]">
+        <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
             {t(lang, {
               th: 'ตั้งค่า',
               ja: '設定',
@@ -362,7 +380,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="p-2 rounded-xl text-[#64687B] dark:text-[#A39D90] hover:bg-black/5 dark:hover:bg-white/10 min-h-[38px] min-w-[38px] inline-flex items-center justify-center"
+            className="p-2 rounded-xl text-[#B8A3A8] hover:text-[#F3DFB6] hover:bg-white/10 min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -370,7 +388,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
         {/* Section Switcher */}
         <div className="px-5 pt-3 pb-1 shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/5 border border-black/8 dark:border-white/8">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
             {tabs.map((tab) => {
               const active = section === tab.id;
               return (
@@ -1192,6 +1210,53 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </button>
               </div>
 
+              {/* Sanctuary Themes (Obsidian Blood Default + 8 Midnight / Horror Themes) */}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A]">
+                    <Palette className="w-3.5 h-3.5" />
+                    <span>{getSanctuaryThemesTitle(lang)}</span>
+                  </div>
+                  <span className="text-[11px] text-[#B8A3A8]">
+                    {SANCTUARY_THEMES[activeSanctuaryThemeId].name}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {SANCTUARY_THEME_ORDER.map((id) => {
+                    const item = SANCTUARY_THEMES[id];
+                    const selected = activeSanctuaryThemeId === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSanctuaryTheme(id)}
+                        className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                          selected
+                            ? 'border-[#D4AF6A] bg-[#9E0B22]/24 ring-1 ring-inset ring-[#D4AF6A]/40'
+                            : 'border-white/10 bg-white/[0.03] hover:border-[#D4AF6A]/45 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-7 h-7 rounded-lg shrink-0 ring-1 ring-white/20 shadow-inner"
+                          style={{ background: item.swatch }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-[#F5ECE6] leading-tight flex items-center justify-between gap-1">
+                            <span className="truncate">{item.name}</span>
+                            {selected && <Check className="w-3.5 h-3.5 shrink-0 text-[#D4AF6A]" />}
+                          </div>
+                          <div className="text-[10.5px] text-[#B8A3A8] leading-snug line-clamp-1 mt-0.5">
+                            {item.tagline[lang] || item.tagline.en}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Language */}
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5F72] dark:text-[#B5AEA1]">
@@ -1293,6 +1358,188 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     </span>
                   </button>
                 </div>
+              </div>
+
+              {/* Privacy, Data Export & Account Deletion (GDPR) */}
+              <div className="pt-3 border-t border-white/10 space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A]">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>
+                    {t(lang, {
+                      th: 'ความเป็นส่วนตัวและข้อมูลของคุณ (GDPR)',
+                      ja: 'プライバシーとデータ管理 (GDPR)',
+                      ko: '개인정보 및 데이터 관리 (GDPR)',
+                      zh: '隱私設定與資料管理 (GDPR)',
+                      vi: 'Quyền riêng tư & Dữ liệu (GDPR)',
+                      hi: 'गोपनीयता व डेटा नियंत्रण (GDPR)',
+                      es: 'Privacidad y Datos (GDPR)',
+                      en: 'Privacy & Data Controls (GDPR)',
+                    })}
+                  </span>
+                </div>
+
+                {onTogglePersonalization && (
+                  <button
+                    type="button"
+                    aria-pressed={profile.personalizationConsent !== false}
+                    onClick={onTogglePersonalization}
+                    className={`w-full p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 text-left ${
+                      profile.personalizationConsent !== false
+                        ? 'border-[#D4AF6A]/65 bg-[#D4AF6A]/12'
+                        : 'border-white/10 bg-[#171C2E]/80'
+                    }`}
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[13px] font-semibold text-[#F5ECE6]">
+                        {t(lang, {
+                          th: 'ปรับคำทำนายให้เหมาะกับคุณ',
+                          ja: 'パーソナライズされた案内',
+                          ko: '맞춤형 안내 및 로컬 기억',
+                          zh: '個人化指引與本機記憶',
+                          vi: 'Gợi ý cá nhân hóa',
+                          hi: 'व्यक्तिगत मार्गदर्शन',
+                          es: 'Personalización local',
+                          en: 'Personalized Guidance & Local Memory',
+                        })}
+                      </div>
+                      <div className="text-[11px] text-[#B8A3A8] leading-snug">
+                        {t(lang, {
+                          th: 'จดจำสัญลักษณ์และหัวข้อที่คุณเลือกไว้ในเครื่องนี้เท่านั้น',
+                          ja: '選んだ象徴やテーマをこの端末内にのみ保存します。',
+                          ko: '선택한 상징과 주제를 이 기기 안에만 안전하게 기억합니다.',
+                          zh: '僅在此裝置記住您選擇的符號與主題。',
+                          vi: 'Chỉ lưu giữ biểu tượng và chủ đề trên thiết bị này.',
+                          hi: 'केवल इस डिवाइस पर आपकी चुनी हुई थीम सहेजता है।',
+                          es: 'Recuerda tus símbolos y temas solo en este dispositivo.',
+                          en: 'Remembers your chosen themes and symbols on this device.',
+                        })}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        profile.personalizationConsent !== false
+                          ? 'bg-[#D4AF6A]/25 text-[#F3DFB6]'
+                          : 'bg-white/10 text-[#B8A3A8]'
+                      }`}
+                    >
+                      {profile.personalizationConsent !== false ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {onDownloadData && (
+                    <button
+                      type="button"
+                      onClick={onDownloadData}
+                      className="p-2.5 rounded-xl border border-white/12 bg-white/[0.04] hover:border-[#D4AF6A]/60 hover:bg-[#D4AF6A]/12 text-[#F5ECE6] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors min-h-[42px]"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
+                      <span>
+                        {t(lang, {
+                          th: 'ดาวน์โหลดข้อมูลของฉัน',
+                          ja: 'データをダウンロード',
+                          ko: '내 데이터 다운로드',
+                          zh: '下載我的資料',
+                          vi: 'Tải xuống dữ liệu',
+                          hi: 'मेरा डेटा डाउनलोड करें',
+                          es: 'Descargar mis datos',
+                          en: 'Download My Data',
+                        })}
+                      </span>
+                    </button>
+                  )}
+
+                  {onDeleteAccount && !confirmDeleteOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                      className="p-2.5 rounded-xl border border-[#C91834]/45 bg-[#9E0B22]/16 hover:bg-[#9E0B22]/32 text-[#F5CBD2] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors min-h-[42px]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {t(lang, {
+                          th: 'ลบบัญชีและข้อมูลทั้งหมด',
+                          ja: 'アカウント・全データ削除',
+                          ko: '계정 및 데이터 삭제',
+                          zh: '刪除帳號與所有資料',
+                          vi: 'Xóa tài khoản & dữ liệu',
+                          hi: 'खाता व डेटा हटाएँ',
+                          es: 'Eliminar cuenta',
+                          en: 'Delete Account',
+                        })}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {onDeleteAccount && confirmDeleteOpen && (
+                  <div className="p-3 rounded-xl border border-[#C91834]/65 bg-[#3A0812]/65 space-y-2.5">
+                    <p className="text-xs text-[#F8DADF] leading-relaxed">
+                      {t(lang, {
+                        th: 'ยืนยันการลบข้อมูลทั้งหมดในเครื่องนี้และออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้',
+                        ja: 'この端末内のプロフィールと履歴をすべて削除し、ログアウトしますか？この操作は取り消せません。',
+                        ko: '이 기기의 모든 프로필과 기록을 삭제하고 로그아웃하시겠습니까? 되돌릴 수 없습니다.',
+                        zh: '確定要清除此裝置的所有資料並登出嗎？此操作無法復原。',
+                        vi: 'Bạn chắc chắn muốn xóa toàn bộ dữ liệu trên thiết bị này và đăng xuất? Không thể hoàn tác.',
+                        hi: 'क्या आप इस डिवाइस का सारा डेटा हटाकर साइन आउट करना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।',
+                        es: '¿Seguro que deseas borrar todos tus datos locales y cerrar sesión? Esta acción no se puede deshacer.',
+                        en: 'Are you sure you want to delete all local profile data, readings, and sign out? This cannot be undone.',
+                      })}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteOpen(false);
+                          onClose();
+                          onDeleteAccount();
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-[#9E0B22] hover:bg-[#C91834] text-white text-xs font-semibold transition-colors"
+                      >
+                        {t(lang, {
+                          th: 'ยืนยันลบข้อมูล',
+                          ja: '削除を確定',
+                          ko: '삭제 확인',
+                          zh: '確認刪除',
+                          vi: 'Xác nhận xóa',
+                          hi: 'हटाने की पुष्टि करें',
+                          es: 'Confirmar eliminación',
+                          en: 'Confirm Delete',
+                        })}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOpen(false)}
+                        className="py-2 px-3 rounded-xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[#E8D8DC] text-xs font-semibold transition-colors"
+                      >
+                        {t(lang, {
+                          th: 'ยกเลิก',
+                          ja: 'キャンセル',
+                          ko: '취소',
+                          zh: '取消',
+                          vi: 'Hủy',
+                          hi: 'रद्द करें',
+                          es: 'Cancelar',
+                          en: 'Cancel',
+                        })}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] leading-relaxed text-[#B8A3A8]/90">
+                  {t(lang, {
+                    th: 'ข้อสงวนสิทธิ์เพื่อความบันเทิง: คำพยากรณ์ ดวงชะตา และตัวเลขนำโชคใน Karmakura จัดทำขึ้นเพื่อความบันเทิงและการทบทวนใจอย่างมีสติเท่านั้น มิใช่คำแนะนำทางการแพทย์ กฎหมาย หรือการเงิน',
+                    ja: '免責事項（エンターテインメント目的）: Karmakuraの占い・ホロスコープ・ラッキーナンバーは、心の内省とエンターテインメントを目的としており、医療・法律・金融上の助言ではありません。',
+                    ko: '엔터테인먼트 안내: Karmakura의 운세, 별자리, 행운 숫자는 즐거움과 성찰을 위한 것이며 의료·법률·재무 조언이 아닙니다.',
+                    zh: '娛樂免責聲明：Karmakura 的占卜、星座與幸運數字僅供娛樂與正念自省之用，不構成醫療、法律或財務建議。',
+                    vi: 'Miễn trừ giải trí: Các bài đọc, tử vi và con số may mắn trên Karmakura chỉ mang tính giải trí và chiêm nghiệm, không phải lời khuyên y tế, pháp lý hay tài chính.',
+                    hi: 'मनोरंजन अस्वीकरण: Karmakura के रीडिंग, राशिफल और लकी नंबर केवल मनोरंजन व आत्म-चिंतन हेतु हैं, ये चिकित्सकीय, कानूनी या वित्तीय सलाह नहीं हैं।',
+                    es: 'Aviso de entretenimiento: Las lecturas, horóscopos y números de Karmakura son solo para entretenimiento y reflexión personal; no constituyen asesoramiento médico, legal ni financiero.',
+                    en: 'Entertainment Disclaimer: Karmakura readings, horoscopes, and lucky numbers are provided for entertainment and mindful reflection only, and do not constitute medical, legal, or financial advice.',
+                  })}
+                </p>
               </div>
 
               {isAdmin && (

@@ -4,7 +4,9 @@ import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Language } from '../types';
 import { t } from '../lib/i18n';
 import {
+  hasAudioCuePlayed,
   hasUserUnlockedAudio,
+  markAudioCuePlayed,
   markUserAudioUnlocked,
   speakText,
   stopSpeaking,
@@ -23,6 +25,8 @@ export interface PaginatedSlideReaderProps {
   speedMs?: number;
   /** Auto-trigger TTS narration on reveal once user audio is unlocked */
   autoSpeak?: boolean;
+  /** Persistent cookie key so automatic narration plays at most once per section */
+  audioSectionKey?: string;
   /** Play subtle singing bowl chime on first slide narration */
   playBowlChime?: boolean;
   /** Optional dark gothic surface override */
@@ -159,11 +163,13 @@ export const PaginatedSlideReader: React.FC<PaginatedSlideReaderProps> = ({
   accentHex = '#D4AF6A',
   speedMs = 40,
   autoSpeak = true,
+  audioSectionKey,
   playBowlChime = false,
   darkSurface = false,
   onSpeechChange,
   textClassName = '',
 }) => {
+  const cookieKey = audioSectionKey || String(readingKey);
   const slides = useMemo(() => paginateReadingText(text, lang), [text, lang]);
   const [slideIdx, setSlideIdx] = useState(0);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
@@ -263,17 +269,20 @@ export const PaginatedSlideReader: React.FC<PaginatedSlideReaderProps> = ({
     [slides, lang, playBowlChime, clearAdvanceTimer, onSpeechChange]
   );
 
-  // Trigger auto-narration whenever slideIdx changes (if autoSpeak & not paused & audio unlocked)
+  // Trigger auto-narration at most once per section (cookie-gated) when audio is unlocked.
+  // Manual Play clicks bypass the cookie so users can always replay anytime.
   useEffect(() => {
     if (!autoSpeak || isPaused || !activeSlideText) return;
     if (!hasUserUnlockedAudio()) return;
+    if (slideIdx === 0 && hasAudioCuePlayed(cookieKey)) return;
     const timer = window.setTimeout(() => {
       if (!isPausedRef.current) {
+        if (slideIdx === 0) markAudioCuePlayed(cookieKey);
         speakSlide(slideIdx, false);
       }
     }, 90);
     return () => window.clearTimeout(timer);
-  }, [readingKey, slideIdx, autoSpeak, isPaused, activeSlideText, speakSlide]);
+  }, [readingKey, cookieKey, slideIdx, autoSpeak, isPaused, activeSlideText, speakSlide]);
 
   // Calm typewriter reveal (35–45ms/char) for the active slide
   useEffect(() => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
 import { toPng } from 'html-to-image';
 import {
   ArrowRight,
@@ -325,16 +326,24 @@ export const HolisticReportPortal: React.FC<HolisticReportPortalProps> = ({
       <section className="space-y-4">
         <div
           ref={diplomaRef}
-          className="diploma-print-target relative overflow-hidden rounded-3xl border border-[#D4AF6A]/45 bg-[#0A0D19] text-[#FAF5EB] p-6 sm:p-10 shadow-2xl"
+          className="diploma-print-target relative overflow-hidden rounded-3xl ring-1 ring-inset ring-[#D4AF6A]/35 bg-[#0D0508] text-[#F5ECE6] p-6 sm:p-10 shadow-2xl"
         >
+          <img
+            src={CHAMBER_ATMOSPHERE.holistic.banner}
+            alt={CHAMBER_ATMOSPHERE.holistic.alt}
+            width={1376}
+            height={768}
+            loading="lazy"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-28"
+          />
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 80% 22%, rgba(166, 132, 240, 0.24), transparent 46%), radial-gradient(circle at 18% 18%, rgba(212, 175, 106, 0.2), transparent 45%)',
+                'linear-gradient(145deg, rgba(9,4,6,0.92) 0%, rgba(36,7,15,0.74) 55%, rgba(9,4,6,0.90) 100%)',
             }}
           />
-          <div className="pointer-events-none absolute inset-3 sm:inset-4 rounded-[20px] border border-[#D4AF6A]/30" />
+          <div className="pointer-events-none absolute inset-3 sm:inset-4 rounded-[20px] border border-[#D4AF6A]/25" />
 
           <div className="relative z-10 flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

@@ -154,34 +154,34 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#060203]/72 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={copy.profile}
     >
-      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#FBF9F5] dark:bg-[#161513] border border-stone-200 dark:border-stone-800 shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto chamber-scrollbar rounded-2xl bg-[#12070A]/82 backdrop-blur-2xl backdrop-saturate-150 border border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_24px_70px_rgba(0,0,0,0.88),0_0_30px_-10px_rgba(180,20,45,0.28)]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 dark:border-stone-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
             {isGoogleAuth && profile.photoURL ? (
               <img
                 src={profile.photoURL}
                 alt={profile.name || copy.profile}
                 referrerPolicy="no-referrer"
-                className="w-11 h-11 rounded-xl object-cover border border-slate-300 dark:border-white/20 shrink-0"
+                className="w-11 h-11 rounded-xl object-cover border border-[#D4AF6A]/60 shrink-0"
               />
             ) : (
               <AvatarBadge avatarId={avatarId} size="md" />
             )}
             <div className="min-w-0">
-              <h2 className="text-xl font-display font-bold text-stone-900 dark:text-stone-50 whitespace-normal leading-snug">
+              <h2 className="text-xl font-display font-bold text-[#F5ECE6] whitespace-normal leading-snug">
                 {profile.signedIn && (profile.nickname || profile.name)
                   ? profile.nickname
                     ? `${profile.nickname}${profile.name && profile.name !== profile.nickname ? ` (${profile.name})` : ''}`
                     : profile.name
                   : copy.signIn}
               </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-x-2">
+              <p className="text-xs text-[#B8A3A8] flex flex-wrap items-center gap-x-2">
                 <span>
                   {copy.deepPassLabel}: <span className="font-mono-tabular font-semibold">{profile.deepPasses}</span>
                 </span>

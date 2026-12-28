@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import express, { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
+import { buildFormulaReading } from './shared/formulaEngine';
 
 // Dedicated module-scope Gemini v1beta client for crystal-clear multilingual neural TTS
 const audioAi = process.env.GEMINI_API_KEY
@@ -649,9 +650,78 @@ async function startServer() {
     res.json({ ok: true, service: 'karmakura-companion-server' });
   });
 
-  // Clean placeholder AI reading endpoint (zero required secrets; client falls back gracefully)
-  app.post('/api/ai', (_req: Request, res: Response) => {
-    res.json({ ok: true, reading: null });
+  // Dev parity for Free-Tier Workers AI task router (falls back cleanly to deterministic formula without triggering paid external APIs)
+  const devAiDailyCache = new Map<string, { day: string; payload: Record<string, unknown> }>();
+  const DEV_SANCTUM_ADDONS: Record<string, { creditCost: number; label: string }> = {
+    svg_poster: { creditCost: 2, label: 'Editable Layered SVG Poster' },
+    deep_research_pdf: { creditCost: 3, label: 'Deep Research PDF Report' },
+    live_translation: { creditCost: 2, label: 'Real-Time Audio Live Translation' },
+    dream_world: { creditCost: 3, label: 'Playable Dream World' },
+  };
+
+  app.post('/api/ai', (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawTask = String(body.task || 'daily_reading').trim().toLowerCase();
+    const task = [
+      'daily_reading',
+      'oracle_qa',
+      'dream_category',
+      'quick_score',
+      'short_translate',
+    ].includes(rawTask)
+      ? rawTask
+      : 'daily_reading';
+    const name = String(body.name || '').trim().slice(0, 60);
+    const dob = String(body.dob || '').trim().slice(0, 10);
+    const sign = String(body.sign || '').trim().toLowerCase().slice(0, 24);
+    const chamber = String(body.chamber || body.tab || 'home').trim().slice(0, 40);
+    const archetype = String(body.archetype || '').trim().slice(0, 80);
+    const lang = String(body.targetLang || body.language || 'en').trim().toLowerCase().slice(0, 2);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const cacheKey = `${today}:${task}:${chamber}:${lang}:${dob || sign || 'anon'}:${archetype}`;
+    const hit = devAiDailyCache.get(cacheKey);
+    if (hit && hit.day === today) {
+      res.json({ ...hit.payload, cached: true });
+      return;
+    }
+
+    const formula = buildFormulaReading({ name, dob, chamber, archetype, today });
+    const payload: Record<string, unknown> = {
+      ok: true,
+      source: 'formula',
+      task,
+      tier: 'free',
+      reading: formula.text,
+      facts: formula.facts,
+      cached: false,
+    };
+
+    if (devAiDailyCache.size >= 120) {
+      const oldest = devAiDailyCache.keys().next().value;
+      if (oldest) devAiDailyCache.delete(oldest);
+    }
+    devAiDailyCache.set(cacheKey, { day: today, payload });
+    res.json(payload);
+  });
+
+  // Dev parity for Inner Sanctum credit-gated add-on route (never fires external paid APIs for free traffic)
+  app.post('/api/sanctum/addon', (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const addonId = String(body.addonId || '').trim().slice(0, 32);
+    const spec = DEV_SANCTUM_ADDONS[addonId];
+    if (!spec) {
+      res.status(400).json({ error: 'Unknown Inner Sanctum add-on.' });
+      return;
+    }
+    res.status(403).json({
+      ok: false,
+      gated: true,
+      reason: 'inner_sanctum_required',
+      addonId,
+      requiredCredits: spec.creditCost,
+      creditsRemaining: 0,
+    });
   });
 
   // Multilingual Neural Text-to-Speech (Eco: Gemini 3.8 Flash Lite TTS -> Pro: Gemini 3.8 Flash TTS failover)
@@ -1012,8 +1082,10 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: !hmrDisabled,
-        ws: { server: httpServer },
+        allowedHosts: true,
+        hmr: hmrDisabled ? false : { server: httpServer },
+        ws: hmrDisabled ? false : undefined,
+        watch: hmrDisabled ? null : {},
       },
       appType: 'spa',
     });
@@ -1031,4 +1103,7 @@ async function startServer() {
   });
 }
 
-void startServer();
+startServer().catch((err) => {
+  console.error('Failed to start Karmakura server:', err);
+  process.exit(1);
+});

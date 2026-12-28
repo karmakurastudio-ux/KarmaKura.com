@@ -3,7 +3,9 @@ import { Language } from '../types';
 import { t, UI_COPY } from '../lib/i18n';
 import {
   getSpeechLocaleForLang,
+  hasAudioCuePlayed,
   hasUserUnlockedAudio,
+  markAudioCuePlayed,
   speakText,
   SpeechSyncState,
   subscribeSpeechSync,
@@ -40,6 +42,8 @@ interface TypewriterTextProps {
   className?: string;
   /** Automatically triggers TTS narration once user audio is unlocked */
   autoSpeak?: boolean;
+  /** Optional cookie key so automatic narration plays at most once per section */
+  audioSectionKey?: string;
   /** Optional override string to speak aloud */
   spokenText?: string;
   /** Gentle steady voice cadence */
@@ -129,6 +133,7 @@ export const TypewriterText: React.FC<TypewriterTextProps> = ({
   speedMs = 40,
   className = '',
   autoSpeak = false,
+  audioSectionKey,
   spokenText,
   steadySlow = true,
   playBowlChime = false,
@@ -272,22 +277,26 @@ export const TypewriterText: React.FC<TypewriterTextProps> = ({
     return { isReadingThisBlock: true, activeWordIndex: found };
   }, [speechSync, normalized, tokens]);
 
-  // Trigger auto-TTS narration immediately once unlocked by a prior user gesture
+  // Trigger auto-TTS narration at most once per section (cookie-gated)
   useEffect(() => {
     if (!autoSpeak || disableAudio) return;
     const payload = (spokenText || displayText).trim();
     if (!payload) return;
     if (!hasUserUnlockedAudio()) return;
 
+    const sectionCookie = audioSectionKey || `${lang}_${payload.slice(0, 24)}`;
+    if (hasAudioCuePlayed(sectionCookie)) return;
+
     const dedupeKey = `${lang}::${payload.slice(0, 80)}`;
     if (autoSpokeKeyRef.current === dedupeKey) return;
     autoSpokeKeyRef.current = dedupeKey;
+    markAudioCuePlayed(sectionCookie);
 
     speakText(payload, lang, undefined, undefined, {
       steadySlow,
       playBowlChime,
     });
-  }, [autoSpeak, disableAudio, spokenText, displayText, lang, steadySlow, playBowlChime]);
+  }, [autoSpeak, disableAudio, audioSectionKey, spokenText, displayText, lang, steadySlow, playBowlChime]);
 
   // If live TTS advances past currently typed text, glide the reveal smoothly ahead of the spoken cursor
   useEffect(() => {

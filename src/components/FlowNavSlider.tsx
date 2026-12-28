@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Language, LocalizedText, PortalId } from '../types';
 import { PORTAL_ORDER, PORTALS, t } from '../lib/i18n';
 import { PORTAL_THEMES } from '../lib/portalTheme';
@@ -160,15 +159,21 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
   activePortal,
   isMeridianActive,
   onSelectPortal,
-  onStepPortal,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Partial<Record<PortalId, HTMLAnchorElement | null>>>({});
   const scrollIdleTimerRef = useRef<number | null>(null);
   const programmaticUntilRef = useRef<number>(0);
   const isInitialMountRef = useRef<boolean>(true);
+  const dragStateRef = useRef<{ active: boolean; startX: number; startScrollLeft: number; moved: boolean }>({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    moved: false,
+  });
 
   const [hoveredPortal, setHoveredPortal] = useState<PortalId | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const activeTheme = PORTAL_THEMES[activePortal];
   const displayPortal = hoveredPortal ?? activePortal;
@@ -278,76 +283,86 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
     }, 140);
   }, [activePortal, findCenteredTab, onSelectPortal]);
 
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    // Only handle mouse drag here; touch uses native momentum scroll-snap
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: container.scrollLeft,
+      moved: false,
+    };
+  }, []);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse' || !dragStateRef.current.active) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    if (Math.abs(dx) > 6 && !dragStateRef.current.moved) {
+      dragStateRef.current.moved = true;
+      setIsDragging(true);
+    }
+    if (dragStateRef.current.moved) {
+      e.preventDefault();
+      container.scrollLeft = dragStateRef.current.startScrollLeft - dx;
+    }
+  }, []);
+
+  const endMouseDrag = useCallback(() => {
+    if (!dragStateRef.current.active) return;
+    dragStateRef.current.active = false;
+    setIsDragging(false);
+    // Keep moved flag briefly so click event on dragged link is suppressed
+    if (dragStateRef.current.moved) {
+      window.setTimeout(() => {
+        dragStateRef.current.moved = false;
+      }, 60);
+    }
+  }, []);
+
   const activeIdx = PORTAL_ORDER.indexOf(activePortal);
-
-  const stepPrevLabel = t(lang, {
-    th: 'ห้องก่อนหน้า',
-    ja: '前のルーム',
-    ko: '이전 공간',
-    zh: '上一個空間',
-    vi: 'Cổng trước',
-    hi: 'पिछला पोर्टल',
-    es: 'Portal anterior',
-    en: 'Previous chamber',
-  });
-
-  const stepNextLabel = t(lang, {
-    th: 'ห้องถัดไป',
-    ja: '次のルーム',
-    ko: '다음 공간',
-    zh: '下一個空間',
-    vi: 'Cổng tiếp theo',
-    hi: 'अगला पोर्टल',
-    es: 'Siguiente portal',
-    en: 'Next chamber',
-  });
 
   return (
     <div
       data-flow-slider="true"
-      className={`relative border-t transition-colors duration-300 select-none ${
-        isMeridianActive
-          ? 'border-[#C83E4D]/22 bg-[#0B0710]/90'
-          : 'border-black/6 dark:border-[#D4AF6A]/14 bg-[#F6F2EA]/90 dark:bg-[#090B12]/90'
-      }`}
+      className="relative border-t border-white/8 bg-[#12070A]/32 transition-colors duration-300 select-none"
     >
       {/* Fixed Center Spotlight Radial Aura behind the locked active tab */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[210px] sm:w-[320px] transition-all duration-500"
+        className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[260px] sm:w-[380px] transition-all duration-500"
         style={{
-          background: `radial-gradient(ellipse 68% 85% at 50% 50%, ${activeTheme.hex}3D 0%, ${activeTheme.hex}14 48%, transparent 78%)`,
+          background: isMeridianActive
+            ? 'radial-gradient(ellipse 68% 85% at 50% 50%, rgba(180,20,45,0.34) 0%, rgba(212,175,106,0.12) 48%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 85% at 50% 50%, rgba(158,11,34,0.30) 0%, rgba(212,175,106,0.10) 48%, transparent 78%)',
         }}
       />
 
-      <div className="relative max-w-[1440px] mx-auto px-1 sm:px-4 flex items-center gap-1 h-[46px] sm:h-[48px]">
-        {/* Left Step Button */}
-        <button
-          type="button"
-          onClick={() => onStepPortal(-1)}
-          aria-label={stepPrevLabel}
-          title={stepPrevLabel}
-          className={`relative z-20 inline-flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors ${
-            isMeridianActive
-              ? 'text-[#D5C6BA] hover:text-[#FFF8EE] hover:bg-white/10'
-              : 'text-[#5A5F72] dark:text-[#A39D90] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/5 dark:hover:bg-white/8'
-          }`}
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-
-        {/* Center-Snapping Luminous Spotlight Carousel Track */}
+      <div className="relative w-full max-w-[1600px] mx-auto px-4 lg:px-8 flex items-center h-[48px] sm:h-[52px]">
+        {/* Center-Snapping Luminous Spotlight Carousel Track (Swipe / Drag to Scroll) */}
         <div className="relative flex-1 min-w-0 h-full overflow-hidden">
           <nav
             ref={scrollContainerRef}
             aria-label={PORTALS.home.title[lang]}
             onScroll={handleCarouselScroll}
-            onMouseLeave={() => setHoveredPortal(null)}
-            style={{
-              paddingInline: 'calc(50% - 72px)',
-              scrollSnapType: 'x mandatory',
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endMouseDrag}
+            onPointerCancel={endMouseDrag}
+            onPointerLeave={() => {
+              endMouseDrag();
+              setHoveredPortal(null);
             }}
-            className="carousel-edge-mask h-full flex flex-nowrap items-center gap-3 sm:gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth"
+            style={{
+              paddingInline: 'calc(50% - 76px)',
+              scrollSnapType: isDragging ? 'none' : 'x mandatory',
+            }}
+            className={`carousel-edge-mask h-full flex flex-nowrap items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar ${
+              isDragging ? 'cursor-grabbing' : 'cursor-grab scroll-smooth snap-x snap-mandatory'
+            }`}
           >
             {PORTAL_ORDER.map((id, idx) => {
               const isActive = activePortal === id;
@@ -363,6 +378,7 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
                     tabRefs.current[id] = el;
                   }}
                   href={getPortalHref(id, lang)}
+                  draggable={false}
                   data-nav-tab={id}
                   data-active={isActive ? 'true' : 'false'}
                   aria-current={isActive ? 'page' : undefined}
@@ -372,6 +388,10 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
                   onFocus={() => setHoveredPortal(id)}
                   onBlur={() => setHoveredPortal(null)}
                   onClick={(e) => {
+                    if (dragStateRef.current.moved) {
+                      e.preventDefault();
+                      return;
+                    }
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                       e.preventDefault();
                       setHoveredPortal(null);
@@ -384,32 +404,28 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
                     scrollSnapStop: 'always',
                     ...(isActive
                       ? {
-                          boxShadow: `0 0 24px ${theme.hex}55, 0 2px 12px ${theme.hex}34, inset 0 0 0 1px ${theme.hex}8C`,
-                          backgroundImage: `radial-gradient(circle at 50% 0%, ${theme.hex}2E 0%, transparent 72%)`,
+                          boxShadow:
+                            '0 0 24px rgba(180,20,45,0.38), inset 0 1px 0 rgba(243,223,182,0.28), inset 0 0 0 1px rgba(212,175,106,0.45)',
                         }
                       : {}),
                   }}
-                  className={`snap-center snap-always group relative inline-flex items-center justify-center h-9 rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
+                  className={`snap-center snap-always group relative inline-flex items-center justify-center h-9 rounded-full border transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
                     isActive
-                      ? `px-3.5 opacity-100 scale-[1.06] z-10 ${theme.activeTabClass}`
-                      : isMeridianActive
-                        ? `w-11 px-0 sm:w-auto sm:px-3.5 ${
-                            isImmediateNeighbor ? 'opacity-[0.55]' : 'opacity-30 sm:opacity-[0.55]'
-                          } scale-[0.85] sm:scale-[0.92] border-transparent text-[#D6C7BC] hover:opacity-90 hover:scale-[0.96] hover:bg-white/8`
-                        : `w-11 px-0 sm:w-auto sm:px-3.5 ${
-                            isImmediateNeighbor ? 'opacity-[0.55]' : 'opacity-30 sm:opacity-[0.55]'
-                          } scale-[0.85] sm:scale-[0.92] border-transparent text-[#4E5366] dark:text-[#C5BEB2] hover:opacity-90 hover:scale-[0.96] hover:bg-black/5 dark:hover:bg-white/[0.06]`
+                      ? `px-4 opacity-100 scale-[1.06] z-10 ${theme.activeTabClass}`
+                      : `w-11 px-0 sm:w-auto sm:px-3.5 ${
+                          isImmediateNeighbor ? 'opacity-[0.72]' : 'opacity-40 sm:opacity-[0.68]'
+                        } scale-[0.88] sm:scale-[0.95] border-transparent text-[#D6C3C8] hover:text-[#F5ECE6] hover:opacity-100 hover:scale-[0.99] hover:bg-white/8 hover:border-white/12`
                   }`}
                 >
                   <PortalVisualIcon
                     portal={id}
                     className={`w-[18px] h-[18px] sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 ${
-                      isActive ? 'scale-105' : 'group-hover:scale-105'
+                      isActive ? 'scale-105 text-[#F3DFB6]' : 'group-hover:scale-105'
                     }`}
                   />
                   <span
                     className={`${
-                      isActive ? 'inline ml-1.5' : 'hidden sm:inline sm:ml-1.5'
+                      isActive ? 'inline ml-1.5 text-[#F5ECE6]' : 'hidden sm:inline sm:ml-1.5'
                     } text-xs font-bold leading-none tracking-tight whitespace-nowrap`}
                   >
                     {label}
@@ -419,28 +435,17 @@ export const FlowNavSlider: React.FC<FlowNavSliderProps> = ({
             })}
           </nav>
 
-          {/* Subtle Center Indicator Notch */}
+          {/* Subtle Center Indicator Notch in antique gold */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 h-[2px] w-10 rounded-full transition-colors duration-300"
-            style={{ backgroundColor: displayTheme.hex }}
+            className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 h-[2px] w-12 rounded-full transition-colors duration-300"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, #D4AF6A 35%, #F3DFB6 50%, #D4AF6A 65%, transparent 100%)',
+              opacity: displayTheme ? 0.9 : 0.7,
+            }}
           />
         </div>
-
-        {/* Right Step Button */}
-        <button
-          type="button"
-          onClick={() => onStepPortal(1)}
-          aria-label={stepNextLabel}
-          title={stepNextLabel}
-          className={`relative z-20 inline-flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors ${
-            isMeridianActive
-              ? 'text-[#D5C6BA] hover:text-[#FFF8EE] hover:bg-white/10'
-              : 'text-[#5A5F72] dark:text-[#A39D90] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/5 dark:hover:bg-white/8'
-          }`}
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
       </div>
     </div>
   );

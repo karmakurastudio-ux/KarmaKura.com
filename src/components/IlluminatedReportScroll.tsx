@@ -132,7 +132,7 @@ export const IlluminatedReportScroll: React.FC<IlluminatedReportScrollProps> = (
       role="dialog"
       aria-modal="true"
       aria-labelledby="destiny-scroll-title"
-      className="fixed inset-0 z-50 overflow-y-auto bg-[#0B090E]/82 backdrop-blur-md p-3 sm:p-6 lg:p-10 flex justify-center items-start"
+      className="fixed inset-0 z-[90] overflow-y-auto bg-[#0B090E]/82 backdrop-blur-md p-3 sm:p-6 lg:p-10 flex justify-center items-start"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           stopSpeaking();

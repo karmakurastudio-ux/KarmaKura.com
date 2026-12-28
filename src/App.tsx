@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Globe, HelpCircle, Menu, Search, Settings, Sparkles, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { User } from 'firebase/auth';
 import {
   ElementAffinity,
@@ -13,6 +14,7 @@ import {
 import { buildPortalWhisper, detectRegionFromTimezone } from './lib/resonanceEngine';
 import { buildLiveOccasionGreeting } from './lib/occasionEngine';
 import { PORTAL_THEMES } from './lib/portalTheme';
+import { CHAMBER_ATMOSPHERE } from './lib/chamberAtmosphere';
 import type { QuestCompletionPayload } from './components/SoulResonanceQuest';
 import {
   detectInitialLanguage,
@@ -82,7 +84,9 @@ import {
 import { SacredTraditionId } from './data/sacredWisdomData';
 import { SanctuaryHome } from './portals/SanctuaryHome';
 import { StepOnboardingGate } from './components/StepOnboardingGate';
-import { FlowNavSlider } from './components/FlowNavSlider';
+import { TempleLeftSidebar, TempleRightSidebar } from './components/TempleSidebars';
+import { ThemeAtmosphereLayer } from './components/ThemeAtmosphereLayer';
+import { setSanctuaryOverlayOpen } from './lib/sanctuaryThemes';
 import { WelcomeVideoOverlay } from './components/WelcomeVideoOverlay';
 import {
   GuidedJourneyActionFooter,
@@ -243,7 +247,7 @@ export function App() {
   const [lang, setLang] = useState<Language>(() => detectInitialLanguage());
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
-    const saved = window.localStorage.getItem(STORAGE_THEME_KEY);
+    const saved = window.localStorage.getItem('karmakura_theme_v2');
     if (saved === 'light') return false;
     return true;
   });
@@ -393,6 +397,13 @@ export function App() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialSection, setSettingsInitialSection] = useState<'profile' | 'voice' | 'sanctuary'>('profile');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [oracleSearch, setOracleSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const centerScrollRef = useRef<HTMLElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [preferCustomAvatar, setPreferCustomAvatar] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -445,6 +456,36 @@ export function App() {
 
   const profileRef = useRef(profile);
   profileRef.current = profile;
+
+  useEffect(() => {
+    const anyOverlay = Boolean(
+      profileModalOpen ||
+        passesModalOpen ||
+        dmOpen ||
+        guideOpen ||
+        settingsOpen ||
+        adminStudioOpen ||
+        welcomeVideoOpen ||
+        destinyScrollOpen ||
+        mobileNavOpen ||
+        langMenuOpen ||
+        searchFocused
+    );
+    setSanctuaryOverlayOpen('app-overlays', anyOverlay);
+    return () => setSanctuaryOverlayOpen('app-overlays', false);
+  }, [
+    profileModalOpen,
+    passesModalOpen,
+    dmOpen,
+    guideOpen,
+    settingsOpen,
+    adminStudioOpen,
+    welcomeVideoOpen,
+    destinyScrollOpen,
+    mobileNavOpen,
+    langMenuOpen,
+    searchFocused,
+  ]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60000);
@@ -514,6 +555,46 @@ export function App() {
     () => buildLiveOccasionGreeting(now, lang, profile),
     [now, lang, profile]
   );
+
+  useEffect(() => {
+    if (!langMenuOpen && !searchFocused) return;
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (langMenuRef.current && !langMenuRef.current.contains(target)) {
+        setLangMenuOpen(false);
+      }
+      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
+        setSearchFocused(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        setSearchFocused(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [langMenuOpen, searchFocused]);
+
+  const matchingChambers = useMemo(() => {
+    const q = oracleSearch.trim().toLowerCase();
+    if (!q) return PORTAL_ORDER.slice(0, 6);
+    return PORTAL_ORDER.filter((id) => {
+      const meta = PORTALS[id];
+      return (
+        id.includes(q) ||
+        meta.shortTitle[lang].toLowerCase().includes(q) ||
+        meta.title[lang].toLowerCase().includes(q) ||
+        meta.shortTitle.en.toLowerCase().includes(q) ||
+        meta.tagline[lang].toLowerCase().includes(q)
+      );
+    });
+  }, [oracleSearch, lang]);
 
   useEffect(() => {
     let active = true;
@@ -614,6 +695,7 @@ export function App() {
     if (darkMode) root.classList.add('dark');
     else root.classList.remove('dark');
     try {
+      window.localStorage.setItem('karmakura_theme_v2', darkMode ? 'dark' : 'light');
       window.localStorage.setItem(STORAGE_THEME_KEY, darkMode ? 'dark' : 'light');
     } catch {
       // ignore
@@ -782,6 +864,57 @@ export function App() {
     setOnboardingComplete(false);
   }, []);
 
+  const handleDownloadMyData = useCallback(() => {
+    try {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        app: 'Karmakura',
+        profile: profileRef.current,
+        history,
+        empowermentLogs,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `karmakura-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to export local data:', err);
+    }
+  }, [history, empowermentLogs]);
+
+  const handleDeleteAccount = useCallback(() => {
+    stopSpeaking();
+    if (googleUser) {
+      void signOutGoogle().catch((err) => console.error('Sign out failed during delete:', err));
+    }
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith('karmakura_')) toRemove.push(key);
+      }
+      toRemove.forEach((key) => window.localStorage.removeItem(key));
+    } catch {
+      // ignore
+    }
+    clearOnboardingState();
+    setJustLoggedIn(false);
+    setHistory([]);
+    setEmpowermentLogs([]);
+    setProfile(DEFAULT_PROFILE);
+    setSettingsOpen(false);
+    setProfileModalOpen(false);
+    setWelcomeVideoOpen(false);
+    setOnboardingComplete(false);
+  }, [googleUser]);
+
   const handleGoogleSignIn = async () => {
     setAuthBusy(true);
     setAuthError(null);
@@ -876,7 +1009,7 @@ export function App() {
         if (currentUrl !== nextUrl || window.location.hash) {
           window.history.pushState({ portal: next }, '', nextUrl);
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        centerScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch {
       // ignore
@@ -1238,19 +1371,25 @@ export function App() {
     portal === 'lottery' ||
     portal === 'wisdom';
 
+  const activeAtmosphere = CHAMBER_ATMOSPHERE[portal];
+  const headerDisplayName = (
+    profile.nickname ||
+    profile.name ||
+    googleUser?.displayName ||
+    copy.profile
+  ).trim();
+  void readingStageActive;
+  void isLockedStagePortal;
+
   return (
     <div
-      style={{ '--chamber-accent': activeTheme.hex } as React.CSSProperties}
-      className={`h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col transition-colors duration-300 ${
-        isMeridianActive
-          ? 'meridian-observatory-bg text-[#FAF4EC]'
-          : 'bg-[#F6F2EA] text-[#141210] dark:bg-[#090B12] dark:text-[#FAF6EE]'
-      }`}
+      style={{ '--chamber-accent': activeAtmosphere.accentHex } as React.CSSProperties}
+      className="relative h-screen h-[100dvh] w-screen overflow-hidden flex flex-col gap-2.5 sm:gap-3 p-2 sm:p-3 gothic-velvet-canvas text-[#F7F4F8] transition-colors duration-300"
       onTouchStart={(e) => {
         const targetEl = e.target as HTMLElement | null;
         if (
-          targetEl?.closest('[data-flow-slider]') ||
           targetEl?.closest('[data-slide-reader]') ||
+          targetEl?.closest('[data-sanctuary-dock]') ||
           targetEl?.closest('input, textarea, select')
         ) {
           swipeStart.current = null;
@@ -1266,21 +1405,35 @@ export function App() {
         const dx = e.changedTouches[0].clientX - swipeStart.current.x;
         const dy = e.changedTouches[0].clientY - swipeStart.current.y;
         swipeStart.current = null;
-        if (Math.abs(dx) > 85 && Math.abs(dy) < 55) {
+        if (Math.abs(dx) > 95 && Math.abs(dy) < 55) {
           stepPortal(dx < 0 ? 1 : -1);
         }
       }}
     >
-      {/* Fixed Compact Top Header + Center-Locked Luminous Tab Carousel */}
-      <header
-        className={`shrink-0 z-40 backdrop-blur-md border-b transition-[background-color,border-color] duration-300 ${
-          isMeridianActive
-            ? 'bg-[#0B0710]/94 border-[#C83E4D]/22'
-            : 'bg-[#F6F2EA]/94 dark:bg-[#090B12]/94 border-black/6 dark:border-[#D4AF6A]/14'
-        }`}
-      >
-        <div className="sanctuary-header-inner max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-9 sm:h-11 flex items-center justify-between gap-2 sm:gap-4">
-          {/* LEFT: Minimal Emblem + Wordmark */}
+      {/* Unified Living Ambient Refraction Mesh behind every floating glass island */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 gothic-aura-layer z-0 transition-all duration-700"
+        style={{ background: activeAtmosphere.auraGradient, opacity: 0.58 }}
+      />
+
+      {/* Layered Midnight / Horror Sanctuary Theme Backdrop (graves, ironwork, mist & embers; auto-cleared on Obsidian Blood) */}
+      <ThemeAtmosphereLayer slot="bottom-canvas" />
+
+      {/* FLOATING LIQUID GLASS TOP ISLAND */}
+      <header className="relative overflow-visible shrink-0 z-40 h-14 w-full rounded-[24px] liquid-glass-island px-3.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
+        <ThemeAtmosphereLayer slot="top-bar" />
+        {/* LEFT: Mobile Nav Trigger + Karmakura Logo */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open temple menu"
+            className="lg:hidden liquid-press inline-flex items-center justify-center w-9 h-9 rounded-full text-white/75 hover:text-white hover:bg-white/[0.1] shrink-0"
+          >
+            <Menu className="w-[18px] h-[18px]" />
+          </button>
+
           <a
             href={getPortalHref('home', lang)}
             onClick={(e) => {
@@ -1289,49 +1442,236 @@ export function App() {
                 navigatePortal('home');
               }
             }}
-            className="group inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-lg"
+            className="group liquid-press inline-flex items-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] rounded-full pr-1"
           >
-            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg overflow-hidden shrink-0">
-              <KarmakuraLogoMark className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden ring-1 ring-white/25 shrink-0">
+              <KarmakuraLogoMark className="w-7 h-7 shrink-0" />
             </span>
-            <span
-              className={`text-base sm:text-lg font-display font-semibold tracking-tight ${
-                isMeridianActive ? 'text-[#F5DFA9]' : 'neon-rainbow-text'
-              }`}
-            >
+            <span className="text-base sm:text-lg font-wordmark font-semibold neon-rainbow-text">
               Karmakura
             </span>
           </a>
+        </div>
 
-          {/* RIGHT: Circular User Avatar (Google Sync + Selective Match) + Gear-Wheel Settings */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* CENTER: Subtle Temple Oracle Search & Quick Chamber Jump */}
+        <div ref={searchBoxRef} className="relative hidden md:flex flex-1 max-w-md mx-auto">
+          <Search className="w-3.5 h-3.5 text-[#B8A3A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={oracleSearch}
+            onFocus={() => setSearchFocused(true)}
+            onChange={(e) => setOracleSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matchingChambers[0]) {
+                navigatePortal(matchingChambers[0]);
+                setOracleSearch('');
+                setSearchFocused(false);
+              }
+            }}
+            placeholder={t(lang, {
+              th: `ค้นหาห้องศาสตร์ · ${currentMeta.shortTitle[lang]}`,
+              ja: `部屋を探す · ${currentMeta.shortTitle[lang]}`,
+              ko: `공간 검색 · ${currentMeta.shortTitle[lang]}`,
+              zh: `搜尋空間 · ${currentMeta.shortTitle[lang]}`,
+              vi: `Tìm phòng · ${currentMeta.shortTitle[lang]}`,
+              hi: `कक्ष खोजें · ${currentMeta.shortTitle[lang]}`,
+              es: `Buscar cámara · ${currentMeta.shortTitle[lang]}`,
+              en: `Jump to chamber · ${currentMeta.shortTitle[lang]}`,
+            })}
+            aria-label="Search temple chambers"
+            className="w-full h-9 pl-9 pr-8 rounded-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.11] border border-white/[0.14] focus:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] text-xs font-normal text-[#F7F4F8] placeholder:text-white/50 outline-none transition-all"
+          />
+          {oracleSearch && (
             <button
               type="button"
-              onClick={() => {
-                setSettingsInitialSection('profile');
-                setSettingsOpen(true);
-              }}
-              aria-label={t(lang, {
-                th: 'เปลี่ยนรูปโปรไฟล์และอวาตาร์',
-                ja: 'プロフィール画像・アバターを変更',
-                ko: '프로필 사진 및 아바타 변경',
-                zh: '更換個人頭像與徽章',
-                vi: 'Đổi ảnh đại diện & biểu tượng',
-                hi: 'प्रोफ़ाइल चित्र व अवतार बदलें',
-                es: 'Cambiar avatar y perfil',
-                en: 'Switch profile avatar',
-              })}
-              title={profile.nickname || profile.name || copy.profile}
-              className={`relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] hover:scale-105 ${
-                isMeridianActive
-                  ? 'border-[#D4AF6A]/65 hover:border-[#F5DFAC]'
-                  : 'border-[#B88A3B]/55 dark:border-[#D4AF6A]/55 hover:border-[#D4AF6A]'
-              }`}
+              onClick={() => setOracleSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
             >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {searchFocused && (
+            <div className="ios-spring-up absolute top-[calc(100%+10px)] inset-x-0 z-[70] p-2 rounded-3xl liquid-glass-sheet">
+              {matchingChambers.length === 0 ? (
+                <div className="px-3 py-2 text-xs text-white/65 font-normal">
+                  {t(lang, {
+                    th: 'ไม่พบห้องที่ค้นหา',
+                    ja: '該当する部屋がありません',
+                    ko: '일치하는 공간이 없습니다',
+                    zh: '找不到相符的空間',
+                    vi: 'Không tìm thấy phòng phù hợp',
+                    hi: 'कोई कक्ष नहीं मिला',
+                    es: 'Sin resultados',
+                    en: 'No matching chamber',
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto no-scrollbar">
+                  {matchingChambers.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        navigatePortal(id);
+                        setOracleSearch('');
+                        setSearchFocused(false);
+                      }}
+                      className={`liquid-press flex items-center gap-2.5 px-3 py-2 rounded-2xl text-left text-xs ${
+                        portal === id
+                          ? 'bg-white/[0.14] text-white border border-white/20'
+                          : 'text-white/80 hover:bg-white/[0.08] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      <PortalVisualIcon portal={id} className="w-4 h-4 text-[#F3DFB6] shrink-0" />
+                      <span className="font-semibold">{PORTALS[id].shortTitle[lang]}</span>
+                      <span className="ml-auto text-[11px] font-normal text-white/55 truncate max-w-[180px]">
+                        {PORTALS[id].tagline[lang]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT: Easy Mode, Guide Me, Language Pill, Avatar + Username Pill & Settings Gear */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Easy Mode Toggle Pill */}
+          <button
+            type="button"
+            aria-pressed={Boolean(profile.easyMode)}
+            onClick={() =>
+              persistProfileUpdate((prev) => ({ ...prev, easyMode: !prev.easyMode }))
+            }
+            title={t(lang, {
+              th: 'สลับโหมดอ่านง่ายสำหรับคำอธิบายห้อง',
+              ja: '部屋の説明をかんたん表示に切替',
+              ko: '공간 설명을 쉬운 표현으로 전환',
+              zh: '切換簡易好懂的空間說明',
+              vi: 'Bật/tắt mô tả dễ hiểu',
+              hi: 'सरल विवरण मोड बदलें',
+              es: 'Alternar modo fácil',
+              en: 'Toggle plain-language Easy Mode',
+            })}
+            className={`liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
+              profile.easyMode
+                ? 'bg-white/[0.16] border-white/25 text-white'
+                : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/80 hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">
+              {t(lang, {
+                th: 'โหมดง่าย',
+                ja: 'かんたん',
+                ko: '간편',
+                zh: '簡易',
+                vi: 'Dễ hiểu',
+                hi: 'सरल',
+                es: 'Fácil',
+                en: 'Easy mode',
+              })}
+            </span>
+          </button>
+
+          {/* Subtle Guide Me Help Button */}
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            aria-label={t(lang, {
+              th: 'เปิดคู่มือแนะนำการใช้งาน',
+              ja: 'ガイドを開く',
+              ko: '가이드 열기',
+              zh: '開啟導覽指南',
+              vi: 'Mở hướng dẫn',
+              hi: 'मार्गदर्शिका खोलें',
+              es: 'Abrir guía',
+              en: 'Guide me',
+            })}
+            className="liquid-press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+            <span className="hidden md:inline whitespace-nowrap">
+              {t(lang, {
+                th: 'แนะนำ',
+                ja: '案内',
+                ko: '안내',
+                zh: '導覽',
+                vi: 'Hướng dẫn',
+                hi: 'गाइड',
+                es: 'Guía',
+                en: 'Guide me',
+              })}
+            </span>
+          </button>
+
+          {/* Quick Language Switcher Pill */}
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((v) => !v)}
+              aria-label="Switch language"
+              aria-expanded={langMenuOpen}
+              className="liquid-press inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#F3DFB6]" />
+              <span className="uppercase hidden sm:inline">{activeLanguageInfo.code}</span>
+            </button>
+
+            {langMenuOpen && (
+              <div className="ios-spring-up absolute top-[calc(100%+10px)] right-0 z-[70] w-44 p-1.5 rounded-3xl liquid-glass-sheet">
+                {SUPPORTED_LANGUAGES.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => {
+                      handleSelectLanguage(item.code);
+                      setLangMenuOpen(false);
+                    }}
+                    className={`liquid-press w-full flex items-center justify-between px-3 py-1.5 rounded-2xl text-xs ${
+                      item.code === lang
+                        ? 'bg-white/[0.16] text-white font-semibold border border-white/20'
+                        : 'text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent'
+                    }`}
+                  >
+                    <span>{item.nativeLabel}</span>
+                    <span className="font-mono-tabular text-[10px] text-white/55">
+                      {item.code}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Sleek Liquid Glass Avatar + Logged-In Username Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsInitialSection('profile');
+              setSettingsOpen(true);
+            }}
+            aria-label={t(lang, {
+              th: 'เปลี่ยนรูปโปรไฟล์และอวาตาร์',
+              ja: 'プロフィール画像・アバターを変更',
+              ko: '프로필 사진 및 아바타 변경',
+              zh: '更換個人頭像與徽章',
+              vi: 'Đổi ảnh đại diện & biểu tượng',
+              hi: 'प्रोफ़ाइल चित्र व अवतार बदलें',
+              es: 'Cambiar avatar y perfil',
+              en: 'Switch profile avatar',
+            })}
+            title={headerDisplayName}
+            className="liquid-press inline-flex items-center gap-2 h-9 pl-1 pr-2.5 sm:pr-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
+          >
+            <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full overflow-hidden shrink-0 ring-1 ring-white/30">
               {effectiveGooglePhoto && !preferCustomAvatar && !headerAvatarImgFailed ? (
                 <img
                   src={effectiveGooglePhoto}
-                  alt={profile.nickname || profile.name || copy.profile}
+                  alt={headerDisplayName}
                   referrerPolicy="no-referrer"
                   onError={() => setHeaderAvatarImgFailed(true)}
                   className="w-full h-full object-cover"
@@ -1343,53 +1683,43 @@ export function App() {
                   className="w-full h-full !rounded-full border-0"
                 />
               )}
-            </button>
+            </span>
+            <span className="max-w-[82px] sm:max-w-[140px] truncate text-xs font-semibold text-white">
+              {headerDisplayName}
+            </span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSettingsInitialSection('profile');
-                setSettingsOpen(true);
-              }}
-              aria-label={t(lang, {
-                th: 'ตั้งค่า โปรไฟล์ เสียง และภาษา',
-                ja: '設定・プロフィール・音声',
-                ko: '설정 · 프로필 · 음성',
-                zh: '設定・個人檔案・語音',
-                vi: 'Cài đặt · Hồ sơ · Giọng đọc',
-                hi: 'सेटिंग्स · प्रोफ़ाइल · वाणी',
-                es: 'Ajustes, perfil y voz',
-                en: 'Settings, profile & voice',
-              })}
-              title={t(lang, {
-                th: 'ตั้งค่า',
-                ja: '設定',
-                ko: '설정',
-                zh: '設定',
-                vi: 'Cài đặt',
-                hi: 'सेटिंग्स',
-                es: 'Ajustes',
-                en: 'Settings',
-              })}
-              className={`group inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
-                isMeridianActive
-                  ? 'text-[#E5D5C8] hover:text-[#F5DFAC] hover:bg-white/10'
-                  : 'text-[#4E5366] dark:text-[#C5BEB2] hover:text-[#141210] dark:hover:text-[#F5DFA9] hover:bg-black/5 dark:hover:bg-white/10'
-              }`}
-            >
-              <Settings className="w-[18px] h-[18px] transition-transform duration-300 group-hover:rotate-45" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsInitialSection('profile');
+              setSettingsOpen(true);
+            }}
+            aria-label={t(lang, {
+              th: 'ตั้งค่า โปรไฟล์ เสียง และภาษา',
+              ja: '設定・プロフィール・音声',
+              ko: '설정 · 프로필 · 음성',
+              zh: '設定・個人檔案・語音',
+              vi: 'Cài đặt · Hồ sơ · Giọng đọc',
+              hi: 'सेटिंग्स · प्रोफ़ाइल · वाणी',
+              es: 'Ajustes, perfil y voz',
+              en: 'Settings, profile & voice',
+            })}
+            title={t(lang, {
+              th: 'ตั้งค่า',
+              ja: '設定',
+              ko: '설정',
+              zh: '設定',
+              vi: 'Cài đặt',
+              hi: 'सेटिंग्स',
+              es: 'Ajustes',
+              en: 'Settings',
+            })}
+            className="group liquid-press inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/75 hover:text-white shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
+          >
+            <Settings className="w-[18px] h-[18px] transition-transform duration-300 group-hover:rotate-45" />
+          </button>
         </div>
-
-        {/* Responsive Expandable Flow & Direct-Jump Tab Slider + Live Orientation Subtitle Bar */}
-        <FlowNavSlider
-          lang={lang}
-          activePortal={portal}
-          isMeridianActive={isMeridianActive}
-          onSelectPortal={navigatePortal}
-          onStepPortal={stepPortal}
-        />
       </header>
 
       {/* Slim Floating Guided Cross-Vertical Journey Progress Bar (only active in Journey Mode) */}
@@ -1404,39 +1734,53 @@ export function App() {
         />
       )}
 
-      {/* Locked Single-Viewport Central Stage (Zero Outer Scrollbars) */}
-      <main className="flex-1 min-h-0 relative overflow-hidden w-full">
-        <div
-          key={portal}
-          className={`portal-stage-enter h-full w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 ${
-            hasMergedBanner ? 'py-2 sm:py-3' : 'py-2.5 sm:py-4'
-          } min-w-0 min-h-0 flex flex-col ${
-            isLockedStagePortal ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain chamber-scrollbar'
-          }`}
+      {/* FLOATING GLASS ISLAND WORKSPACE ROW: Left Rail · Center Stage · Right Companion (Zero hard dividing lines) */}
+      <div className="relative flex-1 min-h-0 flex gap-3 overflow-visible">
+        <TempleLeftSidebar
+          lang={lang}
+          activePortal={portal}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          onSelectPortal={navigatePortal}
+        />
+
+        {/* CENTER STAGE: Floating Rounded Liquid Glass Island */}
+        <main
+          ref={centerScrollRef}
+          className="relative z-10 flex-1 min-w-0 h-full rounded-[28px] liquid-glass-island overflow-y-auto overscroll-contain chamber-scrollbar"
         >
-          {/* Refined Inner Sanctuary Room Header (Birthday, Dreams, Meridian, and Wisdom merge headers onto their slim dark banners) */}
-          {portal !== 'home' && !hasMergedBanner && (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={portal}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-[1520px] mx-auto px-5 sm:px-6 lg:px-8 py-6 pb-20 sm:pb-24 min-w-0"
+            >
+              {/* Refined Inner Sanctuary Room Header (chambers with banners render their own integrated header) */}
+              {portal !== 'home' && !hasMergedBanner && (
                 <div className="mb-8 space-y-2.5 max-w-3xl">
-                  <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#8A6D3B] dark:text-[#D4AF6A]">
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-white/65">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ background: activeTheme.swatchStyle }}
                       aria-hidden="true"
                     />
-                    <PortalVisualIcon portal={portal} className="w-4 h-4 shrink-0" />
+                    <PortalVisualIcon portal={portal} className="w-4 h-4 shrink-0 text-[#F3DFB6]" />
                     <span>{currentMeta.shortTitle[lang]}</span>
                   </div>
-                  <h1 className="text-3xl sm:text-5xl font-display font-semibold tracking-tight neon-rainbow-text text-balance">
+                  <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white text-balance">
                     {currentMeta.title[lang]}
                   </h1>
-                  <p className="text-base sm:text-lg text-[#4E5366] dark:text-[#C5BEB2] leading-relaxed">
+                  <p className="text-base sm:text-lg font-normal text-white/65 leading-relaxed">
                     {currentMeta.tagline[lang]}
                   </p>
                   {(() => {
                     const whisper = buildPortalWhisper(profile, portal, lang);
                     if (!whisper) return null;
                     return (
-                      <p className="pt-2.5 text-sm italic text-[#8A6D3B] dark:text-[#D4AF6A]/90 leading-relaxed">
+                      <p className="pt-2 text-sm font-normal text-[#F3DFB6]/85 leading-relaxed">
                         {whisper}
                       </p>
                     );
@@ -1472,6 +1816,15 @@ export function App() {
                   onDailyCheckIn={handleDailyCheckIn}
                   onQuickSituationCrystal={handleQuickSituationCrystal}
                   onQuickSituationCommunity={handleQuickSituationCommunity}
+                  onLocalizeRegion={(region) =>
+                    persistProfileUpdate((prev) => ({ ...prev, region }))
+                  }
+                  onOpenPrivacy={() => {
+                    setSettingsInitialSection('sanctuary');
+                    setSettingsOpen(true);
+                  }}
+                  onDownloadData={handleDownloadMyData}
+                  onRequestDeleteAccount={handleDeleteAccount}
                 />
               ) : (
                 <Suspense fallback={<PortalLoadingFallback />}>
@@ -1629,8 +1982,35 @@ export function App() {
               )}
             </Suspense>
           )}
-        </div>
-      </main>
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <TempleRightSidebar
+          lang={lang}
+          activePortal={portal}
+          profile={profile}
+          occasion={occasion}
+          onSelectPortal={navigatePortal}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenGuide={() => setGuideOpen(true)}
+          onOpenDm={() => {
+            setHasUnreadDm(false);
+            setDmOpen(true);
+          }}
+          hasUnreadDm={hasUnreadDm}
+        />
+      </div>
+
+      {/* Guided Journey Next-Step Strip (stacked cleanly above bottom dock — zero overlap) */}
+      {journeyActive && activeJourneyStep && (
+        <GuidedJourneyActionFooter
+          lang={lang}
+          activeStep={activeJourneyStep}
+          hasInteractedCurrent={Boolean(journeyCompletedSteps[activeJourneyStep])}
+          onContinueNext={handleContinueJourneyStep}
+        />
+      )}
 
       {/* Permanent Docked Bottom Bar (Zero Content Overlap · Quick Actions · Audio Toggle · Chambers) */}
       <SanctuarySubBar
@@ -1814,6 +2194,14 @@ export function App() {
             onGoogleSignOut={handleGoogleSignOut}
             onResetOnboarding={handleResetOnboarding}
             onOpenAdminStudio={() => setAdminStudioOpen(true)}
+            onTogglePersonalization={() =>
+              persistProfileUpdate((prev) => ({
+                ...prev,
+                personalizationConsent: prev.personalizationConsent === false,
+              }))
+            }
+            onDownloadData={handleDownloadMyData}
+            onDeleteAccount={handleDeleteAccount}
           />
         </Suspense>
       )}
@@ -1862,21 +2250,13 @@ export function App() {
           />
         </Suspense>
       )}
-      {/* Guided Journey Floating Bottom Action & Non-Blocking Transition Veil */}
+      {/* Guided Journey Non-Blocking Transition Veil */}
       {journeyActive && activeJourneyStep && (
-        <>
-          <GuidedJourneyActionFooter
-            lang={lang}
-            activeStep={activeJourneyStep}
-            hasInteractedCurrent={Boolean(journeyCompletedSteps[activeJourneyStep])}
-            onContinueNext={handleContinueJourneyStep}
-          />
-          <JourneyTransitionVeil
-            transitionKey={journeyTransitionKey}
-            step={activeJourneyStep}
-            lang={lang}
-          />
-        </>
+        <JourneyTransitionVeil
+          transitionKey={journeyTransitionKey}
+          step={activeJourneyStep}
+          lang={lang}
+        />
       )}
 
       {/* First-Time Welcome Video Overlay (with automatic 10-second animated storyboard fallback) */}

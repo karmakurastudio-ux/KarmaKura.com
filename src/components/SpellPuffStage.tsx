@@ -77,7 +77,7 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
     <section
       dir={dir}
       data-reading-stage={isCollapsed ? 'focused' : 'setup'}
-      className="relative h-full flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className="relative w-full min-w-0 flex flex-col transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
     >
       {/* Golden Spell-Puff Stardust Shimmer Burst (non-blocking, ~460ms GPU-only) */}
       {puffNonce > 0 && (
@@ -107,47 +107,41 @@ export const SpellPuffStage: React.FC<SpellPuffStageProps> = ({
 
       {/* Compact Breadcrumb Pill (replaces collapsed top banner & selector; one-tap expand) */}
       {isCollapsed && (
-        <div className="spell-puff-pill-enter flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0">
+        <div className="spell-puff-pill-enter flex flex-wrap items-center justify-between gap-2.5 pb-3 shrink-0">
           <button
             type="button"
             onClick={onExpand}
-            className={`group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all min-h-[36px] max-w-full ${
+            className={`group inline-flex items-center gap-2 px-4 py-2 rounded-full border backdrop-blur-xl text-xs font-medium transition-all min-h-[38px] max-w-full ${
               isMeridian
-                ? 'bg-[#130C17]/88 border-[#D4AF6A]/28 text-[#F7E5BE] hover:border-[#E5C57A]/60'
-                : 'bg-[#FBF8F1]/92 dark:bg-[#111522]/88 border-black/10 dark:border-white/12 text-[#1C1917] dark:text-[#F6EFE2] hover:border-[#D4AF6A]/55'
+                ? 'bg-[#12070A]/62 border-[#D4AF6A]/38 text-[#F7E5BE] hover:border-[#F3DFB6]/70'
+                : 'bg-[#12070A]/55 border-white/12 ring-1 ring-inset ring-white/5 text-[#F5ECE6] hover:border-[#D4AF6A]/60 hover:bg-[#9E0B22]/22'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#B88A3B] dark:text-[#E8C574] shrink-0" />
-            <span className="whitespace-normal leading-snug text-left font-semibold">{breadcrumbText}</span>
-            <span aria-hidden="true" className="opacity-35 select-none">
+            <Sparkles className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
+            <span className="whitespace-normal leading-snug text-start font-semibold">{breadcrumbText}</span>
+            <span aria-hidden="true" className="opacity-40 select-none">
               ·
             </span>
-            <span
-              className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 ${
-                isMeridian
-                  ? 'text-[#E8C574] group-hover:text-[#FFF0C4]'
-                  : 'text-[#8C621B] dark:text-[#E8C574] group-hover:underline underline-offset-2'
-              }`}
-            >
+            <span className="inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 text-[#F3DFB6] group-hover:underline underline-offset-2">
               <Pencil className="w-3 h-3 shrink-0" />
               <span>{changeLabel}</span>
             </span>
           </button>
 
           {extraBreadcrumbActions && (
-            <div className="flex items-center gap-1.5 shrink-0">{extraBreadcrumbActions}</div>
+            <div className="flex items-center gap-2 shrink-0">{extraBreadcrumbActions}</div>
           )}
         </div>
       )}
 
-      {/* Collapsible Setup / Selector Region vs Locked Focused Reading Stage */}
+      {/* Collapsible Setup / Selector Region vs Open Focused Reading Stage */}
       {!isCollapsed ? (
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain chamber-scrollbar pr-0.5 space-y-3 sm:space-y-4">
-          <div className="space-y-3 sm:space-y-4">{setupContent}</div>
+        <div className="w-full space-y-5 sm:space-y-6">
+          <div className="space-y-4 sm:space-y-5">{setupContent}</div>
           <div className="w-full">{stageContent}</div>
         </div>
       ) : (
-        <div className="flex-1 min-w-0 min-h-0 h-full overflow-hidden flex flex-col">
+        <div className="w-full min-w-0 flex flex-col">
           {stageContent}
         </div>
       )}

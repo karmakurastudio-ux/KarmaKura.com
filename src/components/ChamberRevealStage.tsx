@@ -193,10 +193,10 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
 
   return (
     <div
-      className={`relative flex-1 min-h-0 h-full w-full overflow-hidden rounded-2xl sm:rounded-3xl border transition-colors duration-300 ${
+      className={`relative w-full min-h-[380px] sm:min-h-[440px] rounded-3xl backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-inset ring-white/[0.06] transition-colors duration-300 ${
         darkSurface
-          ? 'bg-[#0E0D14]/95 border-[#D4AF6A]/28 text-[#FAF6EE]'
-          : 'bg-[#FBF8F2]/92 dark:bg-[#101422]/92 border-black/8 dark:border-white/10 text-[#141210] dark:text-[#FAF6EE]'
+          ? 'bg-[#12070A]/52 text-[#F5ECE6]'
+          : 'bg-[#12070A]/42 text-[#F5ECE6]'
       }`}
     >
       {/* Subtle Chamber Radial Atmosphere */}
@@ -250,7 +250,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
             }}
             transition={entrance.transition}
             onClick={() => setPhase('docked')}
-            className="relative z-10 h-full w-full flex flex-col items-center justify-center p-4 sm:p-6 cursor-pointer perspective-1200"
+            className="relative z-10 min-h-[340px] sm:min-h-[420px] w-full flex flex-col items-center justify-center p-5 sm:p-8 cursor-pointer perspective-1200"
           >
             <div className="max-w-full max-h-full flex flex-col items-center justify-center">
               {heroVisual}
@@ -263,8 +263,8 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className={`relative z-10 h-full w-full min-h-0 flex p-3.5 sm:p-5 lg:p-6 gap-3.5 sm:gap-5 ${
-              isSideDock ? 'flex-col lg:flex-row lg:items-center' : 'flex-col'
+            className={`relative z-10 w-full flex p-4 sm:p-6 lg:p-7 gap-4 sm:gap-6 ${
+              isSideDock ? 'flex-col lg:flex-row lg:items-start' : 'flex-col'
             }`}
           >
             {/* DOCKED ARTIFACT ZONE */}
@@ -347,13 +347,14 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               {/* Auto-Paginated Slide Reader (Zero Scrollbars · 40ms/char · Synced Auto-TTS) */}
               <PaginatedSlideReader
                 readingKey={revealKey}
+                audioSectionKey={variant}
                 text={narrativeText}
                 lang={lang}
                 accentHex={accentHex}
                 speedMs={40}
                 autoSpeak
                 playBowlChime={playBowlChime}
-                darkSurface={darkSurface}
+                darkSurface
                 onSpeechChange={onSpeechChange}
               />
 
@@ -403,7 +404,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setDrawerOpen(false)}
-              className="absolute inset-0 z-30 bg-black/45 backdrop-blur-[2px]"
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[3px]"
             />
             <motion.aside
               key="drawer-panel"
@@ -413,11 +414,7 @@ export const ChamberRevealStage: React.FC<ChamberRevealStageProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className={`absolute inset-y-0 right-0 z-40 w-[min(92%,460px)] flex flex-col border-l shadow-2xl ${
-                darkSurface
-                  ? 'bg-[#12101A]/98 border-[#D4AF6A]/30 text-[#FAF6EE]'
-                  : 'bg-[#FBF8F2]/98 dark:bg-[#111524]/98 border-black/10 dark:border-white/12 text-[#141210] dark:text-[#FAF6EE]'
-              }`}
+              className="fixed inset-y-0 right-0 z-50 w-[min(92vw,460px)] flex flex-col bg-[#12070A]/92 backdrop-blur-2xl border-l border-white/10 text-[#F5ECE6] shadow-2xl"
             >
               <div
                 className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-2 ${

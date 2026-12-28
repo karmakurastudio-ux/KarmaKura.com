@@ -71,6 +71,38 @@ export function getSpeechLocaleForLang(lang?: string): string {
   return LANG_TO_BCP47[base] || 'en-US';
 }
 
+const AUDIO_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30 days
+
+function sanitizeAudioCookieSlug(key: string): string {
+  return (key || 'default')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48) || 'default';
+}
+
+/**
+ * Checks whether an automatic atmospheric audio cue or narration for a given
+ * section has already played once, persisted via cookie so it won't auto-repeat
+ * on page reload or tab revisit. Manual Play button clicks always bypass this.
+ */
+export function hasAudioCuePlayed(sectionKey: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const cookieName = `karmakura_tts_played_${sanitizeAudioCookieSlug(sectionKey)}`;
+  return document.cookie
+    .split(';')
+    .some((part) => part.trim() === `${cookieName}=1`);
+}
+
+/**
+ * Marks a section's automatic narration cue as played for 30 days.
+ */
+export function markAudioCuePlayed(sectionKey: string): void {
+  if (typeof document === 'undefined') return;
+  const cookieName = `karmakura_tts_played_${sanitizeAudioCookieSlug(sectionKey)}`;
+  document.cookie = `${cookieName}=1; max-age=${AUDIO_COOKIE_MAX_AGE_SEC}; path=/; SameSite=Lax`;
+}
+
 const FEMALE_VOICE_HINTS = [
   'samantha', 'kanya', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'zira',
   'aria', 'jenny', 'natasha', 'kyoko', 'yuna', 'mei-jia', 'tingting', 'lekha',
@@ -834,7 +866,7 @@ async function speakWithSystemSynthesis(
     const voices = await getSystemVoicesReady();
     if (sessionId !== speakSessionId) return false;
 
-    const targetBcp47 = LANG_TO_BCP47[langCode] || langCode || 'en-US';
+    const targetBcp47 = getSpeechLocaleForLang(langCode);
     const bestVoice = pickBestSystemVoice(voices, langCode, targetBcp47, persona);
 
     // STRICT LANGUAGE SAFETY: Never feed Thai/CJK/Hindi/Vietnamese text to an English system voice

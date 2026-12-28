@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ArrowRight, Check, ScrollText, Sparkles, Volume2, X } from 'lucide-react';
 import { Language } from '../types';
 import { getLanguageDirection, t } from '../lib/i18n';
-import { subscribeReadingStage } from '../lib/readingStageStore';
 import {
   getJourneySoundscapeForPortal,
   getJourneySoundscapeLabel,
@@ -157,12 +156,6 @@ export const GuidedJourneyActionFooter: React.FC<GuidedJourneyActionFooterProps>
   onContinueNext,
 }) => {
   const dir = getLanguageDirection(lang);
-  const [dockShrunk, setDockShrunk] = useState(false);
-
-  useEffect(() => {
-    return subscribeReadingStage(setDockShrunk);
-  }, []);
-
   const currentIdx = JOURNEY_STEPS.indexOf(activeStep);
   const isFinalStep = currentIdx === JOURNEY_STEPS.length - 1;
   const nextStep = !isFinalStep ? JOURNEY_STEPS[currentIdx + 1] : null;
@@ -171,20 +164,16 @@ export const GuidedJourneyActionFooter: React.FC<GuidedJourneyActionFooterProps>
   return (
     <div
       dir={dir}
-      className={`fixed left-1/2 -translate-x-1/2 z-[35] pointer-events-none transition-all duration-300 ${
-        dockShrunk
-          ? 'bottom-[calc(0.9rem+env(safe-area-inset-bottom))] w-[calc(100%-7.25rem)] sm:w-[calc(100%-9.5rem)] max-w-[600px]'
-          : 'bottom-[calc(4.85rem+env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-[640px]'
-      }`}
+      className="relative shrink-0 z-[25] w-full flex justify-center pointer-events-none px-1"
     >
       <div
-        className={`pointer-events-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-4 py-2.5 rounded-2xl border backdrop-blur-md transition-all duration-300 ${
+        className={`pointer-events-auto w-full max-w-[680px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 px-4 py-2 rounded-2xl sm:rounded-full liquid-glass-island transition-all duration-300 ${
           hasInteractedCurrent
-            ? 'bg-[#17131E]/94 border-[#DFB969]/70 text-[#FAF5EB] shadow-[0_14px_38px_-10px_rgba(212,175,106,0.52)]'
-            : 'bg-[#17131E]/84 border-[#D4AF6A]/35 text-[#E8E0D2] shadow-[0_12px_30px_-14px_rgba(0,0,0,0.6)]'
+            ? 'ring-1 ring-inset ring-[#DFB969]/65 text-[#FAF5EB] shadow-[0_12px_32px_-12px_rgba(212,175,106,0.45)]'
+            : 'ring-1 ring-inset ring-white/[0.14] text-[#E8E0D2]'
         }`}
       >
-        <p className="text-xs leading-snug text-[#E5DCCD] whitespace-normal">
+        <p className="text-xs leading-snug text-white/80 line-clamp-2 sm:line-clamp-1">
           {stepCue}
         </p>
 

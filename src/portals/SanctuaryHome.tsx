@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ArrowRight, Calendar, CheckCircle2, ChevronDown, Compass, Gem, HeartHandshake, MessageCircle, Sparkles } from 'lucide-react';
+import { ArrowRight, Calendar, CheckCircle2, ChevronDown, Compass, Download, Gem, Globe, HeartHandshake, MessageCircle, Shield, Sparkles, Trash2, X } from 'lucide-react';
 import { GenderOption, Language, LifeTopic, PortalId, UserProfile } from '../types';
 import { PORTALS, t, UI_COPY } from '../lib/i18n';
 import { SITUATION_CRYSTAL_PRESETS } from '../data/crystals';
 import { computeDobAstrology } from '../lib/astrology';
 import { LiveOccasionGreeting } from '../lib/occasionEngine';
+import { detectRegionFromTimezone } from '../lib/resonanceEngine';
 import { EmpowermentLogEntry } from '../lib/firebase';
 import { ResilientMedia, SacredGeometryFigure } from '../components/BrandVisuals';
 import { InlinePlayButton } from '../components/InlinePlayButton';
@@ -15,9 +16,9 @@ import { PortalVisualIcon } from '../components/PortalVisualIcon';
 import { GoldenLifeChronicle } from '../components/GoldenLifeChronicle';
 import { SmartOracleBar } from '../components/SmartOracleBar';
 import type { Companion3DKind } from '../components/SanctuaryCompanion3D';
-import { PORTAL_THEMES } from '../lib/portalTheme';
 import { getPortalHref } from '../lib/seoRoutes';
-import heroSanctuaryImg from '../assets/images/karmakura-sanctuary-hero.jpg';
+import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
+import { ThemeAtmosphereLayer } from '../components/ThemeAtmosphereLayer';
 
 interface SanctuaryHomeProps {
   lang: Language;
@@ -43,22 +44,334 @@ interface SanctuaryHomeProps {
   onDailyCheckIn: (topic: LifeTopic) => void;
   onQuickSituationCrystal: (topic: LifeTopic) => void;
   onQuickSituationCommunity: (topic: LifeTopic) => void;
+  onLocalizeRegion?: (region: string) => void;
+  onOpenPrivacy?: () => void;
+  onDownloadData?: () => void;
+  onRequestDeleteAccount?: () => void;
 }
 
-const SUB_PORTALS: { id: Exclude<PortalId, 'home'>; figure: 'lotus' | 'moon' | 'star' | 'earth' | 'fire' | 'air' }[] = [
-  { id: 'birthday', figure: 'star' },
-  { id: 'meridian', figure: 'moon' },
-  { id: 'tarot', figure: 'lotus' },
-  { id: 'wisdom', figure: 'lotus' },
-  { id: 'dream', figure: 'moon' },
-  { id: 'lottery', figure: 'star' },
-  { id: 'crystal', figure: 'earth' },
-  { id: 'horoscope', figure: 'fire' },
-  { id: 'ouija', figure: 'air' },
-  { id: 'archetype', figure: 'star' },
-  { id: 'holistic', figure: 'lotus' },
-  { id: 'community', figure: 'lotus' },
+type CueTone = 'gold' | 'crimson' | 'moonlight' | 'emerald';
+
+const SUB_PORTALS: {
+  id: Exclude<PortalId, 'home'>;
+  figure: 'lotus' | 'moon' | 'star' | 'earth' | 'fire' | 'air';
+  cue: CueTone;
+}[] = [
+  { id: 'birthday', figure: 'star', cue: 'gold' },
+  { id: 'meridian', figure: 'moon', cue: 'moonlight' },
+  { id: 'tarot', figure: 'lotus', cue: 'crimson' },
+  { id: 'wisdom', figure: 'lotus', cue: 'gold' },
+  { id: 'dream', figure: 'moon', cue: 'moonlight' },
+  { id: 'lottery', figure: 'star', cue: 'gold' },
+  { id: 'crystal', figure: 'earth', cue: 'emerald' },
+  { id: 'horoscope', figure: 'fire', cue: 'moonlight' },
+  { id: 'ouija', figure: 'air', cue: 'crimson' },
+  { id: 'archetype', figure: 'star', cue: 'gold' },
+  { id: 'holistic', figure: 'lotus', cue: 'emerald' },
+  { id: 'community', figure: 'lotus', cue: 'emerald' },
 ];
+
+const CHAMBER_CUE_MAP: Record<Exclude<PortalId, 'home'>, CueTone> = SUB_PORTALS.reduce(
+  (acc, item) => {
+    acc[item.id] = item.cue;
+    return acc;
+  },
+  {} as Record<Exclude<PortalId, 'home'>, CueTone>
+);
+
+const CHAMBER_CUE_STYLES: Record<
+  CueTone,
+  {
+    cardHover: string;
+    badge: string;
+    titleHover: string;
+    radial: string;
+    dot: string;
+  }
+> = {
+  gold: {
+    cardHover:
+      'hover:ring-[#D4AF6A]/65 hover:shadow-[0_18px_42px_-18px_rgba(0,0,0,0.92),0_0_28px_-12px_rgba(212,175,106,0.42)]',
+    badge:
+      'ring-[#D4AF6A]/35 text-[#E5C98E] group-hover:bg-[#D4AF6A]/22 group-hover:ring-[#F3DFB6]/80 group-hover:text-[#FFF4D6]',
+    titleHover: 'group-hover:text-[#F3DFB6]',
+    radial: 'rgba(212, 175, 106, 0.24)',
+    dot: 'bg-[#D4AF6A] shadow-[0_0_8px_rgba(212,175,106,0.9)]',
+  },
+  crimson: {
+    cardHover:
+      'hover:ring-[#E04864]/65 hover:shadow-[0_18px_42px_-18px_rgba(0,0,0,0.92),0_0_28px_-12px_rgba(201,24,52,0.48)]',
+    badge:
+      'ring-[#E04864]/35 text-[#E88A9B] group-hover:bg-[#9E0B22]/55 group-hover:ring-[#FF9EB0]/80 group-hover:text-[#FFE8EC]',
+    titleHover: 'group-hover:text-[#FFC2CC]',
+    radial: 'rgba(201, 24, 52, 0.28)',
+    dot: 'bg-[#E04864] shadow-[0_0_8px_rgba(224,72,100,0.95)]',
+  },
+  moonlight: {
+    cardHover:
+      'hover:ring-[#9CB8E6]/60 hover:shadow-[0_18px_42px_-18px_rgba(0,0,0,0.92),0_0_28px_-12px_rgba(140,176,236,0.38)]',
+    badge:
+      'ring-[#9CB8E6]/35 text-[#B4CCF2] group-hover:bg-[#6E92CF]/24 group-hover:ring-[#DCE8FA]/80 group-hover:text-[#EFF6FF]',
+    titleHover: 'group-hover:text-[#DCE8FA]',
+    radial: 'rgba(140, 176, 236, 0.22)',
+    dot: 'bg-[#9CB8E6] shadow-[0_0_8px_rgba(156,184,230,0.9)]',
+  },
+  emerald: {
+    cardHover:
+      'hover:ring-[#4FC4A4]/60 hover:shadow-[0_18px_42px_-18px_rgba(0,0,0,0.92),0_0_28px_-12px_rgba(79,196,164,0.38)]',
+    badge:
+      'ring-[#4FC4A4]/35 text-[#82D9C0] group-hover:bg-[#3A9C84]/26 group-hover:ring-[#A8F5DF]/80 group-hover:text-[#E8FFF8]',
+    titleHover: 'group-hover:text-[#A8F5DF]',
+    radial: 'rgba(79, 196, 164, 0.22)',
+    dot: 'bg-[#4FC4A4] shadow-[0_0_8px_rgba(79,196,164,0.9)]',
+  },
+};
+
+const CHAMBER_TACTILE_TITLES: Record<Exclude<PortalId, 'home'>, Record<Language, string>> = {
+  birthday: {
+    th: 'เปิดผนึกวันเกิด',
+    ja: '誕生の暗号を開く',
+    ko: '탄생 암호 열기',
+    zh: '解封誕生密碼',
+    vi: 'Giải Ấn Ngày Sinh',
+    hi: 'जन्म संकेत खोलें',
+    es: 'Abre Tu Cifra',
+    en: 'Unseal Your Cipher',
+  },
+  meridian: {
+    th: 'กระแสพลังวันนี้',
+    ja: '今日の気流',
+    ko: '오늘의 기운 파동',
+    zh: '今日能量潮汐',
+    vi: 'Nhịp Năng Lượng',
+    hi: 'आज की ऊर्जा लहर',
+    es: 'Marea Energética',
+    en: 'Daily Energy Tide',
+  },
+  tarot: {
+    th: 'เปิดลางสังหรณ์',
+    ja: '予兆を引く',
+    ko: '징조를 뽑다',
+    zh: '抽取預兆',
+    vi: 'Rút Điềm Báo',
+    hi: 'शकुन चुनें',
+    es: 'Saca Tu Presagio',
+    en: 'Pull Your Omen',
+  },
+  wisdom: {
+    th: 'โศลกศักดิ์สิทธิ์',
+    ja: '聖なる一言',
+    ko: '오늘의 성구',
+    zh: '智慧聖言',
+    vi: 'Lời Kinh Hôm Nay',
+    hi: 'पवित्र वचन',
+    es: 'Verso Sagrado',
+    en: 'Sacred Verse',
+  },
+  dream: {
+    th: 'ถอดรหัสเงาฝัน',
+    ja: '影を読み解く',
+    ko: '그림자 해독',
+    zh: '解讀幽影夢境',
+    vi: 'Giải Mã Bóng Tối',
+    hi: 'छाया का अर्थ',
+    es: 'Descifra la Sombra',
+    en: 'Decode the Shadow',
+  },
+  lottery: {
+    th: 'รับเลขวันนี้',
+    ja: '今日の数字',
+    ko: '오늘의 숫자',
+    zh: '領取今日數字',
+    vi: 'Nhận Số Hôm Nay',
+    hi: 'आज के अंक',
+    es: 'Cifras de Hoy',
+    en: "Claim Today's Digits",
+  },
+  crystal: {
+    th: 'ค้นหาหินยึดใจ',
+    ja: '心の錨を探す',
+    ko: '마음의 닻 찾기',
+    zh: '尋找心靈錨石',
+    vi: 'Tìm Viên Đá Neo',
+    hi: 'अपना रत्न पाएँ',
+    es: 'Encuentra Tu Ancla',
+    en: 'Find Your Anchor',
+  },
+  horoscope: {
+    th: 'อ่านดวงดาวของคุณ',
+    ja: '星を読む',
+    ko: '별자리 읽기',
+    zh: '星象啟示',
+    vi: 'Đọc Vì Sao',
+    hi: 'सितारे पढ़ें',
+    es: 'Lee Tus Estrellas',
+    en: 'Read Your Stars',
+  },
+  ouija: {
+    th: 'กล้าถามไหม',
+    ja: 'あえて問う',
+    ko: '감히 물어보기',
+    zh: '敢於叩問',
+    vi: 'Dám Hỏi Không',
+    hi: 'पूछने का साहस',
+    es: 'Atrévete a Preguntar',
+    en: 'Dare to Ask',
+  },
+  archetype: {
+    th: '64 อัตลักษณ์วิญญาณ',
+    ja: '64の魂の原型',
+    ko: '64 영혼 원형',
+    zh: '64 靈魂原型',
+    vi: '64 Nguyên Mẫu Hồn',
+    hi: '64 आत्मिक रूप',
+    es: '64 Arquetipos',
+    en: '64 Soul Archetypes',
+  },
+  holistic: {
+    th: 'ม้วนคัมภีร์วิญญาณ',
+    ja: '魂の統合書',
+    ko: '영혼 통합 두루마리',
+    zh: '靈魂全景卷軸',
+    vi: 'Cuộn Sách Tâm Hồn',
+    hi: 'पूर्ण आत्मिक पत्र',
+    es: 'Pergamino del Alma',
+    en: 'Whole Soul Scroll',
+  },
+  community: {
+    th: 'วงแห่งแสงเทียน',
+    ja: '聖域の輪',
+    ko: '성소의 원탁',
+    zh: '聖殿微光圈',
+    vi: 'Vòng Tròn Ánh Sáng',
+    hi: 'पावन संगत',
+    es: 'Círculo Sagrado',
+    en: 'Sanctuary Circle',
+  },
+};
+
+const EASY_MODE_HINTS: Record<Exclude<PortalId, 'home'>, Record<Language, string>> = {
+  birthday: {
+    th: 'ราศี ธาตุ และเลขชะตา',
+    ja: '星座・属性・運命数',
+    ko: '별자리 · 원소 · 인생수',
+    zh: '星象・元素與生命數',
+    vi: 'Cung sao & con số mệnh',
+    hi: 'राशि, तत्व व भाग्य अंक',
+    es: 'Signo, elemento y número',
+    en: 'Sign, element & path',
+  },
+  meridian: {
+    th: 'จังหวะเวลาและคลื่นพลัง',
+    ja: '運気の波とリズム',
+    ko: '오늘의 기운과 시간 흐름',
+    zh: '今日能量節奏與吉時',
+    vi: 'Nhịp năng lượng hôm nay',
+    hi: 'आज की ऊर्जा और समय',
+    es: 'Pulso y marea diaria',
+    en: 'Daily timing & pulse',
+  },
+  tarot: {
+    th: 'ไพ่สัญญาณประจำขณะนี้',
+    ja: '今を映す一枚のカード',
+    ko: '지금 순간의 타로 한 장',
+    zh: '此刻心境的一張預兆',
+    vi: 'Một lá bài cho khoảnh khắc',
+    hi: 'इस क्षण का दिव्य संकेत',
+    es: 'Una carta para este instante',
+    en: 'One card for right now',
+  },
+  wisdom: {
+    th: 'ถ้อยคำสงบใจประจำวัน',
+    ja: '心を静める今日の言葉',
+    ko: '마음을 가라앉히는 한 줄',
+    zh: '靜心沉淀的一句智慧',
+    vi: 'Một câu tĩnh tâm mỗi ngày',
+    hi: 'मन शांत करने वाला वचन',
+    es: 'Una luz breve cada día',
+    en: 'One quiet verse today',
+  },
+  dream: {
+    th: 'เสียงสะท้อนจากห้วงนิทรา',
+    ja: '夜の夢が告げる象徴',
+    ko: '밤의 꿈이 남긴 상징',
+    zh: '夜夢深處的隱秘象徵',
+    vi: 'Thông điệp từ giấc chiêm bao',
+    hi: 'स्वप्न के गहरे संकेत',
+    es: 'Ecos ocultos de la noche',
+    en: 'Symbols from the night',
+  },
+  lottery: {
+    th: 'ชุดเลขมงคลตามดวงดาว',
+    ja: '星と誕生日の幸運数',
+    ko: '별과 생일의 행운 숫자',
+    zh: '星辰與生日的幸運數字',
+    vi: 'Dãy số lành theo vì sao',
+    hi: 'सितारों से बने शुभ अंक',
+    es: 'Cifras bajo tu estrella',
+    en: 'Digits tuned to you',
+  },
+  crystal: {
+    th: 'อัญมณีคุ้มครองและสมดุล',
+    ja: '心を護る共鳴クリスタル',
+    ko: '마음을 지키는 수호 원석',
+    zh: '守護與安定的共振水晶',
+    vi: 'Viên đá hộ mệnh an tâm',
+    hi: 'सुरक्षा व संतुलन का रत्न',
+    es: 'Piedra de calma y resguardo',
+    en: 'Protective stone for today',
+  },
+  horoscope: {
+    th: 'ท้องฟ้าและทิศทางราศีคุณ',
+    ja: 'あなたの星座の今日の空',
+    ko: '내 별자리의 오늘 하늘',
+    zh: '屬於你星座的今日天象',
+    vi: 'Bầu trời hôm nay của bạn',
+    hi: 'आपकी राशि का दैनिक आकाश',
+    es: 'El cielo de tu signo',
+    en: 'Today’s sky for you',
+  },
+  ouija: {
+    th: 'คำตอบกระซิบจากเงามืด',
+    ja: '静寂の彼方からの答え',
+    ko: '어둠 너머의 짧은 응답',
+    zh: '幽暗深處的直覺回響',
+    vi: 'Lời đáp từ cõi tĩnh lặng',
+    hi: 'मौन से उभरता उत्तर',
+    es: 'Respuesta desde la sombra',
+    en: 'A whisper from beyond',
+  },
+  archetype: {
+    th: 'กระจกสะท้อนแก่นแท้ตัวตน',
+    ja: '魂の輪郭を映す鏡',
+    ko: '내면의 원형을 비추는 거울',
+    zh: '映照內在靈魂的原型',
+    vi: 'Tấm gương soi bản ngã',
+    hi: 'आत्मा का सच्चा स्वरूप',
+    es: 'Espejo de tu esencia',
+    en: 'Mirror of your nature',
+  },
+  holistic: {
+    th: 'บันทึกการเดินทางทั้งมวล',
+    ja: 'すべての導きを一枚の書へ',
+    ko: '모든 기록을 담은 두루마리',
+    zh: '匯聚所有啟示的紀念卷軸',
+    vi: 'Tổng hợp dấu ấn tâm linh',
+    hi: 'सभी संकेतों का संगम',
+    es: 'Tus lecturas en un sello',
+    en: 'All readings in one',
+  },
+  community: {
+    th: 'คำอวยพรและแสงจากผองเพื่อน',
+    ja: '灯火を分かち合う場所',
+    ko: '따뜻한 기원을 나누는 공간',
+    zh: '彼此傳遞微光與祝願',
+    vi: 'Nơi gửi trao lời chúc lành',
+    hi: 'शुभकामनाओं का पावन घेरा',
+    es: 'Deseos serenos en círculo',
+    en: 'Warm wishes shared together',
+  },
+};
 
 const QUICK_GENDERS: { id: GenderOption; label: Record<Language, string> }[] = [
   { id: 'female', label: { th: 'หญิง', ja: '女性', ko: '여성', zh: '女性', vi: 'Nữ', hi: 'महिला', es: 'Mujer', en: 'Female' } },
@@ -106,6 +419,10 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   onDailyCheckIn,
   onQuickSituationCrystal,
   onQuickSituationCommunity,
+  onLocalizeRegion,
+  onOpenPrivacy,
+  onDownloadData,
+  onRequestDeleteAccount,
 }) => {
   const copy = UI_COPY[lang];
   const [practiceTab, setPracticeTab] = useState<PracticeTabId>('checkin');
@@ -115,6 +432,23 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   const [justIlluminated, setJustIlluminated] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [showAllChambersMobile, setShowAllChambersMobile] = useState(false);
+  const [locChipDismissed, setLocChipDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem('karmakura_loc_chip_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [footerDeleteConfirm, setFooterDeleteConfirm] = useState(false);
+  const detectedRegion = React.useMemo(() => detectRegionFromTimezone(), []);
+  const detectedTimezone = React.useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {
+      return '';
+    }
+  }, []);
 
   const astro = computeDobAstrology(profile.dob);
   const selectedTopic: LifeTopic = profile.focusTopic || 'peace';
@@ -154,7 +488,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
   };
 
   return (
-    <div className="space-y-7 sm:space-y-10">
+    <div className="space-y-7 sm:space-y-9 pb-6">
       {/* First-Visit Welcome & Post-Login Celebration */}
       <WelcomeOnboarding
         lang={lang}
@@ -174,38 +508,51 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
       />
 
       {/* TIER 1: Visual-First Atmospheric Sanctuary Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-[#D4AF6A]/24 bg-[#090B14] min-h-[210px] sm:min-h-[250px] flex items-end">
-        <ResilientMedia
-          src={heroSanctuaryImg}
-          alt="Karmakura Sanctuary atmospheric twilight temple hall for Tarot, Birth Chart, Dream, and Crystal readings"
-          fallbackTitle="Karmakura"
-          width={1376}
-          height={768}
-          loading="eager"
-          fetchPriority="high"
-          className="absolute inset-0 w-full h-full object-cover opacity-85"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#080A12]/96 via-[#090B14]/65 to-[#090B14]/25"
-        />
+      <section className="relative overflow-visible rounded-[28px] liquid-glass min-h-[220px] sm:min-h-[270px] flex items-end">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0">
+          <ResilientMedia
+            src={CHAMBER_ATMOSPHERE.home.banner}
+            alt={CHAMBER_ATMOSPHERE.home.alt}
+            fallbackTitle="Karmakura"
+            width={1376}
+            height={768}
+            loading="eager"
+            fetchPriority="high"
+            className="absolute inset-0 w-full h-full object-cover opacity-72 scale-[1.01]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0B050B]/92 via-[#240814]/60 to-[#0D050B]/25"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 65% 55% at 15% 100%, rgba(158,11,34,0.32) 0%, transparent 70%), radial-gradient(ellipse 45% 40% at 88% 12%, rgba(212,175,106,0.14) 0%, transparent 65%)',
+            }}
+          />
+        </div>
 
-        <div className="relative z-10 w-full p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-[#E8C97E]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF6A]" aria-hidden="true" />
+        {/* Midnight / Horror Hero Edge Atmosphere (Unclipped Perched Raven, Stone-Ledge Gecko & Corner Webs at z-[25]) */}
+        <ThemeAtmosphereLayer slot="hero-banner" />
+
+        <div className="relative z-30 w-full p-5 sm:p-7 lg:p-9 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div className="space-y-2 max-w-xl">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#F3DFB6]/90">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#C91834] shadow-[0_0_8px_rgba(201,24,52,0.95)]" aria-hidden="true" />
               <span>{occasion.greetingLine}</span>
               {astro && (
                 <>
                   <span aria-hidden="true" className="opacity-45">·</span>
-                  <span className="opacity-85">
+                  <span className="text-[#E8C987]">
                     {astro.westernSign.symbol} {astro.asianZodiac.name[lang]}
                   </span>
                 </>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-display font-semibold tracking-tight leading-tight text-[#FFF7EA]">
+            <h1 className="text-2xl sm:text-4xl lg:text-[2.7rem] font-bold tracking-[-0.03em] leading-[1.08] text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
               {t(lang, {
                 th: 'เข้าสู่พื้นที่แห่งความสงบ',
                 ja: '静寂の聖域へ',
@@ -226,7 +573,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 observatoryDark
                 className="mt-0.5"
               />
-              <p className="text-[13px] sm:text-sm italic text-[#DCD3C4]/90 whitespace-normal leading-snug">
+              <p className="text-[13px] sm:text-sm font-normal text-white/68 whitespace-normal leading-snug">
                 {t(lang, {
                   th: 'สะท้อนใจเงียบๆ ผ่านสัญลักษณ์และดวงดาว',
                   ja: '星と象徴が映す、静かな内省の時間。',
@@ -241,7 +588,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Primary CTA — Gold/Amber Destiny glow + ONLY button with subtle 3-second breathing pulse */}
             <a
               href={getPortalHref('birthday', lang)}
               onClick={(e) => {
@@ -250,24 +598,17 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onSelectPortal('birthday');
                 }
               }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug min-h-[40px]"
+              className="group cue-primary-gold cta-breathe-3s inline-flex items-center gap-2 px-4.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl whitespace-nowrap leading-snug min-h-[44px]"
             >
-              <PortalVisualIcon portal="birthday" className="w-4 h-4 shrink-0" />
-              <span>
-                {t(lang, {
-                  th: 'รหัสวันเกิด',
-                  ja: '誕生の物語',
-                  ko: '생일 차트',
-                  zh: '生日印記',
-                  vi: 'Ngày Sinh',
-                  hi: 'जन्म कुंडली',
-                  es: 'Carta Natal',
-                  en: 'Birth Cipher',
-                })}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              <PortalVisualIcon
+                portal="birthday"
+                className="w-4 h-4 shrink-0 text-[#FFF2CE] cue-icon-anim"
+              />
+              <span>{CHAMBER_TACTILE_TITLES.birthday[lang]}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0 text-[#FFF2CE] cue-arrow-anim" />
             </a>
 
+            {/* Secondary Daily Chamber Pill — Dim at rest, color-coded glow on hover */}
             <a
               href={getPortalHref(dailyChamber, lang)}
               onClick={(e) => {
@@ -277,16 +618,19 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onSelectPortal(dailyChamber);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/15 bg-black/40 backdrop-blur-xs hover:border-[#D4AF6A]/55 text-[13px] font-medium text-[#EFE7D8] transition-colors whitespace-normal leading-snug min-h-[40px]"
+              className={`group cue-chip cue-chip-${CHAMBER_CUE_MAP[dailyChamber]} inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold whitespace-nowrap leading-snug min-h-[44px]`}
             >
               {checkedInToday ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#86B8A8] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#D4AF6A] cue-icon-anim shrink-0" />
               ) : (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF6A] shrink-0" aria-hidden="true" />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${CHAMBER_CUE_STYLES[CHAMBER_CUE_MAP[dailyChamber]].dot}`}
+                  aria-hidden="true"
+                />
               )}
               <span>{dailyChamberMeta.shortTitle[lang]}</span>
               {dailyStreak > 0 && (
-                <span className="font-mono-tabular text-[11px] text-[#E8C97E]">{dailyStreak}d</span>
+                <span className="font-mono-tabular text-[11px] opacity-80">{dailyStreak}d</span>
               )}
             </a>
           </div>
@@ -306,28 +650,91 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         onSeedLottery={onSeedLottery}
       />
 
-      {/* TIER 3: Visual-First Chamber Tiles */}
-      <section className="space-y-3.5">
+      {/* Suggestive Non-Blocking Location Chip (Compact Visual Chip — zero instructional prose) */}
+      {!profile.region && !locChipDismissed && onLocalizeRegion && (
+        <div className="flex items-center justify-center sm:justify-start">
+          <div className="inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-full liquid-glass text-xs text-white/75">
+            <Globe className="w-3.5 h-3.5 text-[#E8C987] shrink-0" />
+            <span className="font-mono-tabular text-[11px] truncate max-w-[180px]">
+              {detectedTimezone || detectedRegion}
+            </span>
+            <button
+              type="button"
+              onClick={() => onLocalizeRegion(detectedRegion)}
+              className="liquid-press cue-chip cue-chip-gold px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap"
+            >
+              {t(lang, {
+                th: 'ปรับโซน',
+                ja: '適用',
+                ko: '적용',
+                zh: '套用',
+                vi: 'Áp dụng',
+                hi: 'लागू करें',
+                es: 'Aplicar',
+                en: 'Localize',
+              })}
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss location suggestion"
+              onClick={() => {
+                setLocChipDismissed(true);
+                try {
+                  window.localStorage.setItem('karmakura_loc_chip_dismissed', '1');
+                } catch {
+                  // ignore
+                }
+              }}
+              className="liquid-press inline-flex items-center justify-center w-6 h-6 rounded-full text-white/55 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TIER 3: Rich Illustrated Liquid Glass Chamber Cards */}
+      <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg sm:text-xl font-display font-semibold text-[#181A22] dark:text-[#F5EFE6]">
-            {t(lang, {
-              th: 'ห้องแห่งสัญลักษณ์',
-              ja: '聖なる部屋',
-              ko: '성소의 방',
-              zh: '聖殿空間',
-              vi: 'Các Không Gian',
-              hi: 'पावन कक्ष',
-              es: 'Cámaras',
-              en: 'Chambers',
-            })}
+          <h2 className="text-lg sm:text-xl font-bold tracking-[-0.025em] text-white flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF6A] shadow-[0_0_8px_rgba(212,175,106,0.9)]" aria-hidden="true" />
+            <span>
+              {t(lang, {
+                th: 'ห้องแห่งสัญลักษณ์',
+                ja: '聖なる部屋',
+                ko: '성소의 방',
+                zh: '聖殿空間',
+                vi: 'Các Không Gian',
+                hi: 'पावन कक्ष',
+                es: 'Cámaras',
+                en: 'Chambers',
+              })}
+            </span>
           </h2>
+          {profile.easyMode && (
+            <span className="text-xs font-medium text-[#F3DFB6]/85">
+              {t(lang, {
+                th: 'โหมดอ่านง่าย',
+                ja: 'かんたん表示',
+                ko: '간편 모드',
+                zh: '簡易模式',
+                vi: 'Chế độ dễ hiểu',
+                hi: 'सरल मोड',
+                es: 'Modo fácil',
+                en: 'Easy mode',
+              })}
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 items-stretch">
           {SUB_PORTALS.map((entry, idx) => {
             const meta = PORTALS[entry.id];
-            const theme = PORTAL_THEMES[entry.id];
+            const art = CHAMBER_ATMOSPHERE[entry.id];
+            const cueStyle = CHAMBER_CUE_STYLES[entry.cue];
             const hiddenOnMobile = !showAllChambersMobile && idx >= 6;
+            const cardTitle = CHAMBER_TACTILE_TITLES[entry.id][lang];
+            const subtitle = EASY_MODE_HINTS[entry.id][lang];
             return (
               <a
                 key={entry.id}
@@ -340,31 +747,58 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 }}
                 className={`${
                   hiddenOnMobile ? 'hidden sm:flex' : 'flex'
-                } group relative overflow-hidden text-left p-3.5 sm:p-4 rounded-2xl bg-white/85 dark:bg-[#101422]/90 border border-black/8 dark:border-white/10 hover:border-[#D4AF6A]/50 flex-col justify-between gap-3 transition-all`}
+                } group liquid-glass liquid-press h-full flex-col overflow-hidden rounded-[24px] ${cueStyle.cardHover} transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:scale-[1.015] text-left`}
               >
-                <div className="flex items-center justify-between gap-2 w-full">
-                  <span
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[#8A6D3B] dark:text-[#F0CF85] shrink-0"
-                    style={{ boxShadow: `inset 0 0 0 1px ${theme.swatchStyle}33` }}
-                  >
-                    <PortalVisualIcon portal={entry.id} className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                  </span>
-                  <SacredGeometryFigure
-                    variant={entry.figure}
-                    className="w-6 h-6 opacity-45 group-hover:opacity-85 transition-opacity shrink-0"
+                {/* Illustrated Gothic Artwork Header */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0A050C]">
+                  <ResilientMedia
+                    src={art.banner}
+                    alt={art.alt}
+                    fallbackTitle={meta.shortTitle[lang]}
+                    width={art.width}
+                    height={art.height}
+                    loading="lazy"
+                    className="w-full h-full object-cover opacity-82 group-hover:scale-105 group-hover:opacity-96 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#140A12]/92 via-[#1A0812]/38 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background: `radial-gradient(ellipse 65% 65% at 15% 100%, ${cueStyle.radial} 0%, transparent 72%)`,
+                    }}
+                  />
+                  <div
+                    className={`absolute top-3.5 left-3.5 inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-black/45 backdrop-blur-xl ring-1 ring-inset shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition-all duration-300 ${cueStyle.badge}`}
+                  >
+                    <PortalVisualIcon portal={entry.id} className="w-[18px] h-[18px] cue-icon-anim" />
+                  </div>
+                  <div className="absolute top-4 right-4 flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full opacity-55 group-hover:opacity-100 transition-opacity duration-300 ${cueStyle.dot}`}
+                    />
+                    <SacredGeometryFigure
+                      variant={entry.figure}
+                      className="w-5 h-5 opacity-50 group-hover:opacity-90 text-[#F3DFB6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] transition-opacity duration-300 shrink-0"
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-start gap-1.5">
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5"
-                      style={{ background: theme.swatchStyle }}
-                      aria-hidden="true"
-                    />
-                    <h3 className="text-[13px] sm:text-base font-display font-semibold text-[#141210] dark:text-[#FAF6EE] whitespace-normal leading-snug">
-                      {meta.shortTitle[lang]}
+                {/* Crisp Bottom Copy Area (<=4-word tactile title + brief poetic cue) */}
+                <div className="p-4 sm:p-5 pt-3.5 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
+                  <div className="space-y-1 min-w-0">
+                    <h3
+                      className={`text-base sm:text-[17px] font-semibold tracking-[-0.02em] text-white/95 ${cueStyle.titleHover} transition-colors whitespace-normal leading-snug`}
+                    >
+                      {cardTitle}
                     </h3>
+                    <p className="text-xs font-normal text-white/65 group-hover:text-white/82 transition-colors leading-snug line-clamp-1">
+                      {subtitle}
+                    </p>
                   </div>
                 </div>
               </a>
@@ -377,7 +811,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           <button
             type="button"
             onClick={() => setShowAllChambersMobile((v) => !v)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[38px] rounded-xl border border-black/10 dark:border-white/12 bg-black/[0.03] dark:bg-white/[0.04] text-xs font-semibold text-[#6E5422] dark:text-[#E8C97E] hover:border-[#D4AF6A]/55 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl glass-ios text-xs font-semibold text-[#F3DFB6] hover:border-[#D4AF6A]/65 transition-colors"
           >
             <span>
               {showAllChambersMobile
@@ -412,50 +846,38 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
       </section>
 
       {/* TIER 4: Quiet Collapsible Drawer for Golden Life Chronicle & Daily Practice */}
-      <section className="rounded-2xl bg-white/80 dark:bg-[#111524] border border-black/10 dark:border-white/10 overflow-hidden">
+      <section className="rounded-2xl glass-ios overflow-hidden">
         <button
           type="button"
           onClick={() => setPracticeOpen((open) => !open)}
           aria-expanded={practiceOpen}
-          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
+          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#9E0B22]/12 transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#8A6D3B] dark:text-[#D4AF6A] shrink-0" />
+            <Sparkles className="w-4 h-4 text-[#D4AF6A] shrink-0" />
             <div className="min-w-0">
-              <div className="text-[13px] sm:text-base font-display font-semibold text-[#181A22] dark:text-[#F2EDE2] whitespace-normal leading-snug">
+              <div className="text-[13px] sm:text-base font-display font-semibold text-[#F5ECE6] whitespace-normal leading-snug">
                 {t(lang, {
-                  th: 'เส้นทางชีวิตสีทอง & การฝึกใจประจำวัน',
-                  ja: '黄金のライフクロニクル＆毎日の内省',
-                  ko: '황금 인생 연대기 & 오늘의 마음 수련',
-                  zh: '金色生命紀事與每日靜心練習',
-                  vi: 'Biên Niên Ánh Vàng & Thực Hành Mỗi Ngày',
-                  hi: 'स्वर्णिम जीवन-कथा व दैनिक साधना',
-                  es: 'Crónica Dorada y Práctica Diaria',
-                  en: 'Life Chronicle & Daily Practice',
-                })}
-              </div>
-              <div className="text-xs text-[#64687B] dark:text-[#A39D90] whitespace-normal leading-snug mt-0.5">
-                {t(lang, {
-                  th: 'เช็กอินใจ · เส้นทางจิตวิญญาณ · วันเกิดสีทอง',
-                  ja: 'チェックイン・魂のパス・誕生日の物語',
-                  ko: '마음 체크인 · 영혼의 길 · 생일 이야기',
-                  zh: '每日簽到・靈魂路徑・生日故事',
-                  vi: 'Điểm danh · Hành trình · Câu chuyện ngày sinh',
-                  hi: 'चेक-इन · आत्मिक पथ · जन्म कथा',
-                  es: 'Check-in · Senda · Historia natal',
-                  en: 'Check-in · Soul Path · Birthday Story',
+                  th: 'เส้นทางชีวิตสีทอง',
+                  ja: '黄金のクロニクル',
+                  ko: '황금 인생 연대기',
+                  zh: '金色生命紀事',
+                  vi: 'Biên Niên Ánh Vàng',
+                  hi: 'स्वर्णिम जीवन-कथा',
+                  es: 'Crónica Dorada',
+                  en: 'Golden Life Chronicle',
                 })}
               </div>
             </div>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
             {(profile.checkInStreak || 0) > 0 && (
-              <span className="text-xs font-mono-tabular font-semibold text-[#8A6D3B] dark:text-[#D4AF6A]">
+              <span className="text-xs font-mono-tabular font-semibold text-[#F3DFB6]">
                 {profile.checkInStreak}d{checkedInToday ? ' · ✓' : ''}
               </span>
             )}
             <ChevronDown
-              className={`w-4 h-4 text-[#64687B] dark:text-[#A39D90] transition-transform duration-300 ${
+              className={`w-4 h-4 text-[#B8A3A8] transition-transform duration-300 ${
                 practiceOpen ? 'rotate-180' : ''
               }`}
             />
@@ -463,7 +885,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         </button>
 
         {practiceOpen && (
-          <div className="px-4 sm:px-6 pb-6 pt-2 space-y-5 border-t border-black/8 dark:border-white/10">
+          <div className="px-4 sm:px-6 pb-6 pt-3 space-y-5 border-t border-white/10">
       {/* Illuminated Golden-Stroke Life Chronicle or Quick DOB Setup */}
       {profile.dob && !editingChronicle ? (
         <GoldenLifeChronicle
@@ -486,40 +908,15 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           className="gold-chronicle-card rounded-2xl p-5 sm:p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="space-y-0.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#8A6D3B] dark:text-[#D4AF6A]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>
-                  {t(lang, {
-                    th: 'บันทึกวันเกิดและเพศเพื่อเปิดเส้นทางชีวิตสีทอง',
-                    ja: '誕生日と性別を登録して黄金のライフクロニクルを開く',
-                    ko: '생일과 성별을 저장해 황금 인생 연대기를 열어보세요',
-                    zh: '設定生日與性別，綻放你的金色生命紀事',
-                    vi: 'Lưu Ngày Sinh & Giới Tính Để Khai Mở Biên Niên Ánh Vàng',
-                    hi: 'अपनी स्वर्णिम जीवन-कथा के लिए जन्म तिथि और ऊर्जा चुनें',
-                    es: 'Guarda tu Nacimiento y Género para Iluminar tu Crónica Dorada',
-                    en: 'Set Your Date of Birth & Gender to Illuminate Your Golden Life Chronicle',
-                  })}
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#5A5F72] dark:text-[#B5AEA1]">
-                {t(lang, {
-                  th: 'คำนวณอายุจริงแบบ ปี · เดือน · วัน พร้อมจำนวนรุ่งอรุณ พระจันทร์เต็มดวง และเรื่องราวให้กำลังใจเฉพาะตัว',
-                  ja: '年・月・日の正確な歩み、迎えた朝陽と満月、あなただけの物語を黄金の書体で描きます。',
-                  ko: '살아온 년 · 월 · 일과 새벽, 보름달, 그리고 당신만의 깊은 이야기를 황금빛으로 펼쳐 드립니다.',
-                  zh: '精準呈現你的年・月・日、見證過的晨曦與滿月，以及獻給你的金色療癒故事。',
-                  vi: 'Tính chính xác năm · tháng · ngày đã sống, số bình minh, trăng tròn và câu chuyện dành riêng cho bạn.',
-                  hi: 'सटीक वर्ष · माह · दिन, सूर्योदय, पूर्णिमा और आपकी व्यक्तिगत भावनात्मक कहानी।',
-                  es: 'Descubre tus años, meses y días exactos, amaneceres vividos, lunas llenas y tu historia personal en trazo dorado.',
-                  en: 'Reveals your exact years, months & days lived, sunrises, full moons, and a personal story attuned to your chapter.',
-                })}
-              </p>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3DFB6]">
+              <Sparkles className="w-3.5 h-3.5 text-[#D4AF6A]" />
+              <span>{CHAMBER_TACTILE_TITLES.birthday[lang]}</span>
             </div>
             {profile.dob && (
               <button
                 type="button"
                 onClick={() => setEditingChronicle(false)}
-                className="text-xs font-semibold text-[#686D7E] dark:text-[#A39D90] hover:underline"
+                className="text-xs font-semibold text-[#A39D90] hover:underline"
               >
                 {copy.close}
               </button>
@@ -535,7 +932,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 value={quickDob}
                 onChange={(e) => setQuickDob(e.target.value)}
                 aria-label="Date of birth"
-                className="pl-9 pr-3 py-2.5 text-sm font-mono-tabular rounded-xl bg-white/90 dark:bg-[#090B12] border border-[#D4AF6A]/40 text-[#181A22] dark:text-[#F2EDE2] min-h-[44px]"
+                className="pl-9 pr-3 py-2.5 text-sm font-mono-tabular rounded-xl bg-[#0A0406]/75 border border-[#D4AF6A]/45 text-[#F5ECE6] min-h-[44px]"
               />
             </div>
 
@@ -547,8 +944,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onClick={() => setQuickGender(g.id)}
                   className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors min-h-[44px] ${
                     quickGender === g.id
-                      ? 'bg-[#D4AF6A] text-[#0E111D] border-[#D4AF6A]'
-                      : 'border-black/10 dark:border-white/15 bg-white/70 dark:bg-[#090B12] text-[#4E5366] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/60'
+                      ? 'bg-[#9E0B22]/36 text-[#F5ECE6] border-[#D4AF6A]'
+                      : 'border-white/12 bg-white/[0.03] text-[#B8A3A8] hover:border-[#D4AF6A]/60 hover:text-[#F5ECE6]'
                   }`}
                 >
                   {g.label[lang]}
@@ -558,9 +955,9 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
 
             <button
               type="submit"
-              className="md:ml-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug min-h-[44px]"
+              className="md:ml-auto wax-seal-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl whitespace-normal leading-snug min-h-[44px]"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 text-[#F3DFB6]" />
               <span>
                 {t(lang, {
                   th: 'เปิดเรื่องราวสีทอง',
@@ -580,7 +977,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
 
       {/* Tabbed Daily Reflection & Practice Chamber */}
       <div className="pt-2 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -650,8 +1047,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                   onClick={() => setPracticeTab(tab.id)}
                   className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors min-h-[44px] ${
                     active
-                      ? 'bg-[#D4AF6A] text-[#0E111D] border-[#D4AF6A]'
-                      : 'border-black/10 dark:border-white/10 text-[#4E5366] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/50'
+                      ? 'bg-[#9E0B22]/36 text-[#F5ECE6] border-[#D4AF6A] shadow-[0_0_16px_rgba(180,20,45,0.28)]'
+                      : 'border-white/10 bg-white/[0.03] text-[#B8A3A8] hover:border-[#D4AF6A]/55 hover:text-[#F5ECE6]'
                   }`}
                 >
                   {tab.icon}
@@ -662,7 +1059,7 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           </div>
 
           {(profile.checkInStreak || 0) > 0 && (
-            <div className="text-xs font-mono-tabular text-[#8A6D3B] dark:text-[#D4AF6A]">
+            <div className="text-xs font-mono-tabular text-[#F3DFB6]">
               {profile.checkInStreak}d {checkedInToday ? '· ✓' : ''}
             </div>
           )}
@@ -680,8 +1077,8 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                     onClick={() => onDailyCheckIn(preset.id)}
                     className={`px-4 py-2.5 text-xs sm:text-sm font-medium rounded-xl border transition-colors min-h-[44px] ${
                       active
-                        ? 'bg-[#D4AF6A]/18 text-[#181A22] dark:text-[#F2EDE2] border-[#D4AF6A]'
-                        : 'border-black/10 dark:border-white/10 text-[#4E5366] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/50'
+                        ? 'bg-[#9E0B22]/32 text-[#F5ECE6] border-[#D4AF6A]'
+                        : 'border-white/10 bg-white/[0.03] text-[#B8A3A8] hover:border-[#D4AF6A]/55 hover:text-[#F5ECE6]'
                     }`}
                   >
                     {preset.label[lang]}
@@ -690,12 +1087,12 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
               })}
             </div>
 
-            <div className="p-5 sm:p-6 rounded-xl bg-[#F6F2EA] dark:bg-[#0D111E] border border-black/8 dark:border-white/8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="p-5 sm:p-6 rounded-xl bg-[#0A0406]/55 border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-[#8A6D3B] dark:text-[#D4AF6A]">
+                <div className="text-xs sm:text-sm font-semibold text-[#F3DFB6]">
                   {activeSituation.label[lang]} · “{activeSituation.affirmation[lang]}”
                 </div>
-                <p className="sanctuary-prose text-[#3F4354] dark:text-[#D5CFC2]">
+                <p className="sanctuary-prose !text-[#E6D9DC]">
                   {activeSituation.empathyMessage[lang]}
                 </p>
               </div>
@@ -703,15 +1100,15 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
                 <button
                   type="button"
                   onClick={() => onQuickSituationCrystal(activeSituation.id)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug min-h-[44px]"
+                  className="wax-seal-btn inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl whitespace-normal leading-snug min-h-[44px]"
                 >
-                  <Gem className="w-4 h-4 shrink-0" />
+                  <Gem className="w-4 h-4 shrink-0 text-[#F3DFB6]" />
                   <span>{PORTALS.crystal.shortTitle[lang]}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onQuickSituationCommunity(activeSituation.id)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl border border-black/12 dark:border-white/14 text-[#3F4354] dark:text-[#D5CFC2] hover:border-[#D4AF6A]/60 transition-colors whitespace-normal leading-snug min-h-[44px]"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 text-[13px] sm:text-sm font-semibold rounded-xl border border-white/14 bg-white/[0.03] text-[#E6D9DC] hover:border-[#D4AF6A]/60 hover:bg-[#9E0B22]/20 transition-colors whitespace-normal leading-snug min-h-[44px]"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   <span>{PORTALS.community.shortTitle[lang]}</span>
@@ -746,10 +1143,10 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
         {practiceTab === 'birthday' && (
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
-              <div className="text-xs font-bold text-[#7A5B1F] dark:text-[#F0CF85]">
+              <div className="text-xs font-bold text-[#F3DFB6]">
                 {astro ? `${profile.nickname || profile.name || guestLabel} · ${profile.dob}` : copy.dobAccuracyNote}
               </div>
-              <div className="text-sm sm:text-base font-medium text-[#181A22] dark:text-[#F2EDE2]">
+              <div className="text-sm sm:text-base font-medium text-[#F5ECE6]">
                 {astro
                   ? `${astro.weekday.name[lang]} · ${astro.asianZodiac.name[lang]} (${astro.element[lang]}) · ${astro.westernSign.symbol} ${astro.westernSign.name[lang]} · #${astro.lifePathNumber}`
                   : copy.dobAccuracyNote}
@@ -759,15 +1156,15 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectPortal('birthday')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-normal leading-snug min-h-[42px]"
+                className="wax-seal-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-xl whitespace-normal leading-snug min-h-[42px]"
               >
-                <PortalVisualIcon portal="birthday" className="w-4 h-4 shrink-0" />
+                <PortalVisualIcon portal="birthday" className="w-4 h-4 shrink-0 text-[#F3DFB6]" />
                 <span>{PORTALS.birthday.shortTitle[lang]}</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenProfile}
-                className="px-3.5 py-2 text-[13px] font-semibold rounded-xl border border-black/12 dark:border-white/14 text-[#3F4354] dark:text-[#D5CFC2] hover:border-[#D4AF6A]/60 transition-colors whitespace-normal leading-snug min-h-[42px]"
+                className="px-3.5 py-2 text-[13px] font-semibold rounded-xl border border-white/14 bg-white/[0.03] text-[#E6D9DC] hover:border-[#D4AF6A]/60 hover:bg-[#9E0B22]/20 transition-colors whitespace-normal leading-snug min-h-[42px]"
               >
                 {astro ? copy.profile : copy.signIn}
               </button>
@@ -778,6 +1175,127 @@ export const SanctuaryHome: React.FC<SanctuaryHomeProps> = ({
           </div>
         )}
       </section>
+
+      {/* Quiet GDPR Privacy, Data & Entertainment Disclaimer Footer */}
+      <footer className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-[#B8A3A8]/85">
+        <p className="leading-relaxed">
+          {t(lang, {
+            th: 'เพื่อความบันเทิงและการทบทวนใจอย่างมีสติเท่านั้น',
+            ja: 'エンターテインメントおよび穏やかな内省を目的としています。',
+            ko: '즐거움과 성찰을 위한 콘텐츠입니다.',
+            zh: '僅供娛樂與正念自省之用。',
+            vi: 'Chỉ dành cho giải trí và chiêm nghiệm nhẹ nhàng.',
+            hi: 'केवल मनोरंजन और शांत आत्म-चिंतन हेतु।',
+            es: 'Solo para entretenimiento y reflexión serena.',
+            en: 'For entertainment and mindful reflection only.',
+          })}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {onOpenPrivacy && (
+            <button
+              type="button"
+              onClick={onOpenPrivacy}
+              className="inline-flex items-center gap-1 hover:text-[#F3DFB6] transition-colors"
+            >
+              <Shield className="w-3 h-3 text-[#D4AF6A]" />
+              <span>
+                {t(lang, {
+                  th: 'ตั้งค่าความเป็นส่วนตัว',
+                  ja: 'プライバシー設定',
+                  ko: '개인정보 설정',
+                  zh: '隱私設定',
+                  vi: 'Quyền riêng tư',
+                  hi: 'गोपनीयता',
+                  es: 'Privacidad',
+                  en: 'Privacy Settings',
+                })}
+              </span>
+            </button>
+          )}
+          {onDownloadData && (
+            <button
+              type="button"
+              onClick={onDownloadData}
+              className="inline-flex items-center gap-1 hover:text-[#F3DFB6] transition-colors"
+            >
+              <Download className="w-3 h-3 text-[#D4AF6A]" />
+              <span>
+                {t(lang, {
+                  th: 'ดาวน์โหลดข้อมูลของฉัน',
+                  ja: 'データ保存',
+                  ko: '내 데이터 저장',
+                  zh: '下載資料',
+                  vi: 'Tải dữ liệu',
+                  hi: 'डेटा डाउनलोड',
+                  es: 'Descargar datos',
+                  en: 'Download My Data',
+                })}
+              </span>
+            </button>
+          )}
+          {onRequestDeleteAccount && !footerDeleteConfirm && (
+            <button
+              type="button"
+              onClick={() => setFooterDeleteConfirm(true)}
+              className="inline-flex items-center gap-1 text-[#D89DA7] hover:text-[#F8C2CA] transition-colors"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>
+                {t(lang, {
+                  th: 'ลบบัญชี',
+                  ja: 'アカウント削除',
+                  ko: '계정 삭제',
+                  zh: '刪除帳號',
+                  vi: 'Xóa tài khoản',
+                  hi: 'खाता हटाएँ',
+                  es: 'Eliminar cuenta',
+                  en: 'Delete Account',
+                })}
+              </span>
+            </button>
+          )}
+          {onRequestDeleteAccount && footerDeleteConfirm && (
+            <span className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setFooterDeleteConfirm(false);
+                  onRequestDeleteAccount();
+                }}
+                className="px-2.5 py-0.5 rounded-full bg-[#9E0B22] hover:bg-[#C91834] text-white font-semibold transition-colors"
+              >
+                {t(lang, {
+                  th: 'ยืนยันลบ',
+                  ja: '削除する',
+                  ko: '확인 삭제',
+                  zh: '確認刪除',
+                  vi: 'Xác nhận',
+                  hi: 'पुष्टि करें',
+                  es: 'Confirmar',
+                  en: 'Confirm Delete',
+                })}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFooterDeleteConfirm(false)}
+                className="px-2 py-0.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-[#E8D8DC] transition-colors"
+              >
+                {t(lang, {
+                  th: 'ยกเลิก',
+                  ja: '戻る',
+                  ko: '취소',
+                  zh: '取消',
+                  vi: 'Hủy',
+                  hi: 'रद्द',
+                  es: 'Cancelar',
+                  en: 'Cancel',
+                })}
+              </button>
+            </span>
+          )}
+        </div>
+      </footer>
     </div>
   );
 };

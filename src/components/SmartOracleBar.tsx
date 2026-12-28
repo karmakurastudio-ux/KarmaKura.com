@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   Calendar,
   Dices,
+  Flame,
   Gem,
   Moon,
   Send,
@@ -34,8 +35,11 @@ interface SmartOracleBarProps {
   onSeedLottery: (nums: string[]) => void;
 }
 
+type CueTone = 'gold' | 'crimson' | 'moonlight' | 'emerald';
+
 interface SmartOutput {
   kind: 'tarot' | 'ouija' | 'lucky' | 'crystal' | 'dream' | 'wisdom' | 'chronicle';
+  cue: CueTone;
   badge: string;
   title: string;
   goldenLine?: string;
@@ -44,6 +48,35 @@ interface SmartOutput {
   traditionId?: SacredTraditionId;
   targetPortal: PortalId;
 }
+
+interface RitualState {
+  kind: SmartOutput['kind'];
+  cue: CueTone;
+  token: number;
+}
+
+const RITUAL_DELAY_MS = 500;
+
+const CUE_OUTPUT_FRAME: Record<CueTone, string> = {
+  gold: 'border-[#D4AF6A]/50 shadow-[0_0_28px_-10px_rgba(212,175,106,0.34)]',
+  crimson: 'border-[#E04864]/50 shadow-[0_0_28px_-10px_rgba(201,24,52,0.38)]',
+  moonlight: 'border-[#9CB8E6]/45 shadow-[0_0_28px_-10px_rgba(140,176,236,0.32)]',
+  emerald: 'border-[#4FC4A4]/45 shadow-[0_0_28px_-10px_rgba(79,196,164,0.32)]',
+};
+
+const CUE_BADGE_TEXT: Record<CueTone, string> = {
+  gold: 'text-[#F3DFB6]',
+  crimson: 'text-[#FFB3C0]',
+  moonlight: 'text-[#C8DCFA]',
+  emerald: 'text-[#93E8D0]',
+};
+
+const CUE_SHIMMER_GRADIENT: Record<CueTone, string> = {
+  gold: 'from-transparent via-[#F3DFB6]/28 to-transparent',
+  crimson: 'from-transparent via-[#E04864]/32 to-transparent',
+  moonlight: 'from-transparent via-[#9CB8E6]/28 to-transparent',
+  emerald: 'from-transparent via-[#4FC4A4]/28 to-transparent',
+};
 
 const SPIRIT_SIGNS: { code: Record<Language, string>; msg: Record<Language, string> }[] = [
   {
@@ -146,123 +179,200 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
   const copy = UI_COPY[lang];
   const [query, setQuery] = useState('');
   const [output, setOutput] = useState<SmartOutput | null>(null);
+  const [ritual, setRitual] = useState<RitualState | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerRitual = (
+    kind: SmartOutput['kind'],
+    cue: CueTone,
+    resolveOutput: () => SmartOutput
+  ) => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    stopSpeaking();
+    setOutput(null);
+    setRitual({ kind, cue, token: Date.now() });
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      setRitual(null);
+      setOutput(resolveOutput());
+    }, RITUAL_DELAY_MS);
+  };
 
   const runTarotDraw = () => {
-    const card = TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)];
-    const reversed = Math.random() < 0.22;
-    const orientationLabel = reversed
-      ? t(lang, {
-          th: 'กลับหัว',
-          ja: '逆位置',
-          ko: '역방향',
-          zh: '逆位',
-          vi: 'Ngược',
-          hi: 'उल्टा (Reversed)',
-          es: 'Invertida',
-          en: 'Reversed',
-        })
-      : t(lang, {
-          th: 'ตั้งตรง',
-          ja: '正位置',
-          ko: '정방향',
-          zh: '正位',
-          vi: 'Xuôi',
-          hi: 'सीधा (Upright)',
-          es: 'Al Derecho',
-          en: 'Upright',
-        });
-    setOutput({
-      kind: 'tarot',
-      badge: `${card.numeral} · ${orientationLabel}`,
-      title: card.name[lang],
-      body: reversed ? card.reversedMeaning[lang] : card.uprightMeaning[lang],
-      goldenLine: card.actionHint[lang],
-      numbers: [card.luckyNumber],
-      targetPortal: 'tarot',
+    triggerRitual('tarot', 'crimson', () => {
+      const card = TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)];
+      const reversed = Math.random() < 0.22;
+      const orientationLabel = reversed
+        ? t(lang, {
+            th: 'กลับหัว',
+            ja: '逆位置',
+            ko: '역방향',
+            zh: '逆位',
+            vi: 'Ngược',
+            hi: 'उल्टा',
+            es: 'Invertida',
+            en: 'Reversed',
+          })
+        : t(lang, {
+            th: 'ตั้งตรง',
+            ja: '正位置',
+            ko: '정방향',
+            zh: '正位',
+            vi: 'Xuôi',
+            hi: 'सीधा',
+            es: 'Al Derecho',
+            en: 'Upright',
+          });
+      return {
+        kind: 'tarot',
+        cue: 'crimson',
+        badge: `${card.numeral} · ${orientationLabel}`,
+        title: card.name[lang],
+        body: reversed ? card.reversedMeaning[lang] : card.uprightMeaning[lang],
+        goldenLine: card.actionHint[lang],
+        numbers: [card.luckyNumber],
+        targetPortal: 'tarot',
+      };
     });
   };
 
   const runSpiritYesNo = (promptText = '') => {
-    const seed =
-      promptText.trim().split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) +
-      Math.floor(Math.random() * SPIRIT_SIGNS.length);
-    const chosen = SPIRIT_SIGNS[seed % SPIRIT_SIGNS.length];
-    setOutput({
-      kind: 'ouija',
-      badge: t(lang, {
-        th: 'กระดานสัญญาณจิต',
-        ja: 'スピリットサイン',
-        ko: '영혼의 신호',
-        zh: '靈訊啟示',
-        vi: 'Tín Hiệu Tâm Linh',
-        hi: 'आत्मिक संकेत',
-        es: 'Señal del Espíritu',
-        en: 'Spirit Sign',
-      }),
-      title: chosen.code[lang],
-      body: chosen.msg[lang],
-      targetPortal: 'ouija',
+    triggerRitual('ouija', 'crimson', () => {
+      const seed =
+        promptText.trim().split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) +
+        Math.floor(Math.random() * SPIRIT_SIGNS.length);
+      const chosen = SPIRIT_SIGNS[seed % SPIRIT_SIGNS.length];
+      return {
+        kind: 'ouija',
+        cue: 'crimson',
+        badge: t(lang, {
+          th: 'สัญญาณจิต',
+          ja: 'スピリットサイン',
+          ko: '영혼의 신호',
+          zh: '靈訊啟示',
+          vi: 'Tín Hiệu Tâm Linh',
+          hi: 'आत्मिक संकेत',
+          es: 'Señal del Espíritu',
+          en: 'Spirit Sign',
+        }),
+        title: chosen.code[lang],
+        body: chosen.msg[lang],
+        targetPortal: 'ouija',
+      };
     });
   };
 
   const runLuckySeed = () => {
-    const today = new Date();
-    const dobSum = (profile.dob || '1994-05-14')
-      .replace(/-/g, '')
-      .split('')
-      .reduce((acc, ch) => acc + (Number(ch) || 0), 0);
-    const base = today.getDate() + (today.getMonth() + 1) * 3 + dobSum + Math.floor(Math.random() * 17);
-    const nums = Array.from(
-      new Set([
-        String(((base * 3) % 89) + 10),
-        String(((base * 7 + 11) % 89) + 10),
-        String(((base * 11 + 5) % 89) + 10),
-        String(((base * 13 + 19) % 89) + 10),
-        String(((base * 17 + 23) % 89) + 10),
-      ])
-    ).slice(0, 5);
-    setOutput({
-      kind: 'lucky',
-      badge: copy.luckyNumbers,
-      title: nums.join(' · '),
-      body: t(lang, {
-        th: 'ชุดเลขสมดุลที่ผสานวันเกิดของคุณกับจังหวะพลังงานวันนี้ — แตะเพื่อส่งต่อไปยังห้องเลขมงคลได้เลย',
-        ja: 'あなたの誕生日と今日の流れから導いた調和ナンバーです。ロトの部屋へそのまま送れます。',
-        ko: '생일과 오늘의 흐름을 조화롭게 엮은 행운의 숫자입니다.',
-        zh: '融合你生日能量與今日節奏的和諧幸運數，可一鍵帶入幸運號殿堂。',
-        vi: 'Dãy số hài hòa kết hợp ngày sinh của bạn và năng lượng hôm nay.',
-        hi: 'आपकी जन्म ऊर्जा और आज के शुभ संयोग से बने संतुलित अंक।',
-        es: 'Secuencia armónica combinando tu fecha natal con el pulso de hoy.',
-        en: 'Harmonic digits tuned from your birth resonance and today’s calendar rhythm.',
-      }),
-      numbers: nums,
-      targetPortal: 'lottery',
+    triggerRitual('lucky', 'gold', () => {
+      const today = new Date();
+      const dobSum = (profile.dob || '1994-05-14')
+        .replace(/-/g, '')
+        .split('')
+        .reduce((acc, ch) => acc + (Number(ch) || 0), 0);
+      const base =
+        today.getDate() + (today.getMonth() + 1) * 3 + dobSum + Math.floor(Math.random() * 17);
+      const nums = Array.from(
+        new Set([
+          String(((base * 3) % 89) + 10),
+          String(((base * 7 + 11) % 89) + 10),
+          String(((base * 11 + 5) % 89) + 10),
+          String(((base * 13 + 19) % 89) + 10),
+          String(((base * 17 + 23) % 89) + 10),
+        ])
+      ).slice(0, 5);
+      return {
+        kind: 'lucky',
+        cue: 'gold',
+        badge: copy.luckyNumbers,
+        title: nums.join(' · '),
+        body: t(lang, {
+          th: 'ชุดเลขสมดุลจากรหัสวันเกิดและจังหวะพลังงานวันนี้',
+          ja: '誕生の響きと今日の流れから紡いだ調和ナンバー。',
+          ko: '생일의 울림과 오늘의 흐름을 엮은 행운의 숫자.',
+          zh: '融合生日印記與今日節奏的和諧幸運數。',
+          vi: 'Dãy số hài hòa từ dấu ấn ngày sinh và nhịp hôm nay.',
+          hi: 'जन्म ऊर्जा और आज के संयोग से बने शुभ अंक।',
+          es: 'Secuencia armónica de tu fecha natal y el pulso de hoy.',
+          en: 'Harmonic digits tuned from your birth resonance and today’s rhythm.',
+        }),
+        numbers: nums,
+        targetPortal: 'lottery',
+      };
     });
   };
 
   const runCrystalMatch = () => {
-    const stone = CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)];
-    setOutput({
-      kind: 'crystal',
-      badge: stone.chakra[lang],
-      title: stone.name[lang],
-      body: stone.coreMessage[lang],
-      goldenLine: stone.actionGuidance[lang],
-      targetPortal: 'crystal',
+    triggerRitual('crystal', 'emerald', () => {
+      const stone = CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)];
+      return {
+        kind: 'crystal',
+        cue: 'emerald',
+        badge: stone.chakra[lang],
+        title: stone.name[lang],
+        body: stone.coreMessage[lang],
+        goldenLine: stone.actionGuidance[lang],
+        targetPortal: 'crystal',
+      };
+    });
+  };
+
+  const runDreamDecode = (promptText = '') => {
+    triggerRitual('dream', 'moonlight', () => {
+      const raw = promptText.trim();
+      const lower = raw.toLowerCase();
+      const matchedDream = raw
+        ? DREAM_BOOK.find(
+            (entry) =>
+              entry.keywords.some((k) => lower.includes(k.toLowerCase())) ||
+              entry.title[lang].toLowerCase().includes(lower)
+          ) || createGentleCustomDream(raw, lang)
+        : DREAM_BOOK[Math.floor(Math.random() * DREAM_BOOK.length)];
+      return {
+        kind: 'dream',
+        cue: 'moonlight',
+        badge: t(lang, {
+          th: 'นิมิตแห่งเงา',
+          ja: '夢の象徴',
+          ko: '꿈의 상징',
+          zh: '夢境象徵',
+          vi: 'Biểu Tượng Giấc Mơ',
+          hi: 'स्वप्न संकेत',
+          es: 'Eco del Sueño',
+          en: 'Shadow Omen',
+        }),
+        title: matchedDream.title[lang],
+        body: matchedDream.gentleSubconscious[lang],
+        goldenLine: matchedDream.hopeReinforcement[lang],
+        numbers: matchedDream.luckyNumbers,
+        targetPortal: 'dream',
+      };
     });
   };
 
   const runSacredVerse = () => {
-    const verse = SACRED_VERSES[Math.floor(Math.random() * SACRED_VERSES.length)];
-    const trad = SACRED_TRADITIONS[verse.tradition];
-    setOutput({
-      kind: 'wisdom',
-      badge: pickSacredText(trad.title, lang, false),
-      title: pickSacredText(verse.citation, lang, false),
-      goldenLine: `“${pickSacredText(verse.quote, lang, false)}”`,
-      body: pickSacredText(verse.mentorReflection, lang, false),
-      traditionId: verse.tradition,
-      targetPortal: 'wisdom',
+    triggerRitual('wisdom', 'gold', () => {
+      const verse = SACRED_VERSES[Math.floor(Math.random() * SACRED_VERSES.length)];
+      const trad = SACRED_TRADITIONS[verse.tradition];
+      return {
+        kind: 'wisdom',
+        cue: 'gold',
+        badge: pickSacredText(trad.title, lang, false),
+        title: pickSacredText(verse.citation, lang, false),
+        goldenLine: `“${pickSacredText(verse.quote, lang, false)}”`,
+        body: pickSacredText(verse.mentorReflection, lang, false),
+        traditionId: verse.tradition,
+        targetPortal: 'wisdom',
+      };
     });
   };
 
@@ -274,9 +384,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
       return;
     }
 
-    stopSpeaking();
-
-    // 1. Smart Date Detection (YYYY-MM-DD) -> Instant Golden Chronicle + Offer Save
+    // 1. Smart Date Detection (YYYY-MM-DD) -> Instant Golden Chronicle
     const isoMatch = raw.match(/\b(\d{4}-\d{2}-\d{2})\b/);
     if (isoMatch) {
       const dob = isoMatch[1];
@@ -288,89 +396,90 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
       );
       if (chron) {
         onSaveDobAndGender(dob, profile.gender || 'unspecified');
-        setOutput({
+        setQuery('');
+        triggerRitual('chronicle', 'gold', () => ({
           kind: 'chronicle',
+          cue: 'gold',
           badge: chron.chapterLabel,
           title: chron.ageLine,
           goldenLine: chron.goldenRibbonLine,
           body: chron.emotionalStory,
           targetPortal: 'birthday',
-        });
-        setQuery('');
+        }));
         return;
       }
     }
 
     // 2. Question Detection -> Spirit Sign
-    if (raw.includes('?') || raw.includes('？') || /^(should|will|is|am|can|do|does|ไหม|หรือ)/i.test(raw)) {
+    if (
+      raw.includes('?') ||
+      raw.includes('？') ||
+      /^(should|will|is|am|can|do|does|ไหม|หรือ)/i.test(raw)
+    ) {
       runSpiritYesNo(raw);
       return;
     }
 
-    // 3. Dream Keyword Match -> Instant Dream Interpretation
-    const lower = raw.toLowerCase();
-    const matchedDream = DREAM_BOOK.find(
-      (entry) =>
-        entry.keywords.some((k) => lower.includes(k.toLowerCase())) ||
-        entry.title[lang].toLowerCase().includes(lower)
-    );
-    const dream = matchedDream || createGentleCustomDream(raw, lang);
-    setOutput({
-      kind: 'dream',
-      badge: t(lang, {
-        th: 'ทำนายฝันและสัญลักษณ์',
-        ja: '夢・象徴リーディング',
-        ko: '꿈 · 상징 해석',
-        zh: '夢境與象徵解析',
-        vi: 'Giải Mã Giấc Mơ',
-        hi: 'स्वप्न संकेत',
-        es: 'Lectura de Sueño',
-        en: 'Dream & Symbol Insight',
-      }),
-      title: dream.title[lang],
-      body: dream.gentleSubconscious[lang],
-      goldenLine: dream.hopeReinforcement[lang],
-      numbers: dream.luckyNumbers,
-      targetPortal: 'dream',
-    });
+    // 3. Dream Symbol Match
+    runDreamDecode(raw);
   };
 
+  const renderRitualIcon = (kind: SmartOutput['kind'], cue: CueTone) => {
+    const colorClass = CUE_BADGE_TEXT[cue];
+    switch (kind) {
+      case 'ouija':
+        return <Flame className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+      case 'lucky':
+        return <Dices className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+      case 'crystal':
+        return <Gem className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+      case 'dream':
+        return <Moon className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+      case 'wisdom':
+        return <BookOpen className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+      default:
+        return <Sparkles className={`w-5 h-5 ${colorClass} ritual-sigil-spin`} />;
+    }
+  };
+
+  const activeKind = ritual?.kind || output?.kind || null;
+
   return (
-    <section className="rounded-2xl bg-white/85 dark:bg-[#111524] border border-black/10 dark:border-[#D4AF6A]/28 p-4 sm:p-6 space-y-4">
+    <section className="rounded-[26px] liquid-glass p-4 sm:p-6 space-y-4">
       {/* Unified Smart Input Row */}
       <form onSubmit={handleSmartSubmit} className="flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1 min-w-0">
-          <Sparkles className="w-4 h-4 text-[#8A6D3B] dark:text-[#D4AF6A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Sparkles className="w-4 h-4 text-[#E8C987]/80 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(lang, {
-              th: 'พิมพ์คำถาม (?) ความฝัน วันเกิด (YYYY-MM-DD) หรือแตะเครื่องมือด้านล่าง...',
-              ja: '質問(?)・夢のキーワード・誕生日(YYYY-MM-DD)を入力、または下をタップ...',
-              ko: '질문(?), 꿈 키워드, 생일(YYYY-MM-DD) 입력 또는 아래 원탭 도구 선택...',
-              zh: '輸入問題(?)、夢境關鍵字、生日(YYYY-MM-DD)，或點選下方即時神諭...',
-              vi: 'Nhập câu hỏi (?), giấc mơ, ngày sinh (YYYY-MM-DD) hoặc chạm công cụ bên dưới...',
-              hi: 'प्रश्न (?), स्वप्न शब्द, जन्म तिथि (YYYY-MM-DD) लिखें या नीचे टैप करें...',
-              es: 'Escribe una pregunta (?), un sueño, tu fecha (YYYY-MM-DD) o toca abajo...',
-              en: 'Ask a question (?), type a dream symbol, enter a birthday (YYYY-MM-DD), or tap a quick oracle...',
+              th: 'กระซิบคำถามในใจ...',
+              ja: '問いをささやく...',
+              ko: '질문을 속삭여 보세요...',
+              zh: '輕聲低語疑問...',
+              vi: 'Thì thầm một câu hỏi...',
+              hi: 'अपना प्रश्न फुसफुसाएँ...',
+              es: 'Susurra una pregunta...',
+              en: 'Whisper a question...',
             })}
-            className="w-full pl-10 pr-4 py-3 text-sm sm:text-base rounded-xl bg-[#F6F2EA] dark:bg-[#090B12] border border-black/10 dark:border-white/12 text-[#181A22] dark:text-[#F2EDE2] placeholder:text-[#7E8294] focus:outline-none focus:border-[#D4AF6A] min-h-[48px]"
+            className="w-full pl-11 pr-4 py-3 text-sm sm:text-[15px] rounded-2xl bg-white/[0.06] backdrop-blur-xl border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] text-white placeholder:text-white/45 focus:outline-none focus:border-[#E04864]/65 focus:bg-white/[0.09] focus:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_0_24px_rgba(201,24,52,0.22)] transition-all min-h-[48px]"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold rounded-xl bg-[#D4AF6A] text-[#0E111D] hover:bg-[#E2C282] transition-colors whitespace-nowrap min-h-[48px] shrink-0"
+          className="group liquid-press cue-reveal-crimson inline-flex items-center justify-center gap-2 px-5.5 py-3 text-sm font-semibold rounded-2xl whitespace-nowrap min-h-[48px] shrink-0"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-4 h-4 text-[#FFD6DC] cue-icon-anim" />
           <span>
             {t(lang, {
-              th: 'รับคำตอบทันที',
-              ja: '今すぐ受け取る',
-              ko: '바로 보기',
-              zh: '即時啟示',
-              vi: 'Xem Ngay',
-              hi: 'उत्तर पाएं',
+              th: 'เปิดเผย',
+              ja: '明かす',
+              ko: '열어보기',
+              zh: '揭示',
+              vi: 'Hé Lộ',
+              hi: 'प्रकट करें',
               es: 'Revelar',
               en: 'Reveal',
             })}
@@ -378,101 +487,133 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         </button>
       </form>
 
-      {/* Clean Single-Row Smart Mini-Game & Service Shortcuts with Smooth Hover Enlargement */}
+      {/* Color-Coded Tactile Micro-Ritual Chips (Dim at rest, glow + 1.03x scale on hover) */}
       <div className="flex flex-wrap items-center gap-2.5">
+        {/* Pull Your Omen — Crimson / Ember (Urgency & Shadow) */}
         <button
           type="button"
           onClick={runTarotDraw}
-          className="visual-cue-hover inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-black/12 dark:border-white/15 bg-[#F6F2EA] dark:bg-[#0D111E] text-[#1C1F2B] dark:text-[#F5EFE2] hover:border-[#D4AF6A] hover:text-[#7B5D22] dark:hover:text-[#F5DC9C] min-h-[44px]"
+          data-active={activeKind === 'tarot' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-crimson inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
         >
-          <Sparkles className="w-4 h-4 text-[#C69B4B] dark:text-[#E8C987]" />
+          <Sparkles className="w-4 h-4 text-[#E0687E] group-hover:text-[#FFB8C5] cue-icon-anim shrink-0" />
           <span>
             {t(lang, {
-              th: 'เปิดไพ่ 1 ใบ',
-              ja: '1枚タロット',
-              ko: '원카드 타로',
-              zh: '單張塔羅',
-              vi: 'Rút 1 Lá Tarot',
-              hi: '1-कार्ड टैरो',
-              es: 'Tarot 1 Carta',
-              en: '1-Card Tarot',
+              th: 'เปิดลางสังหรณ์',
+              ja: '予兆を引く',
+              ko: '징조를 뽑다',
+              zh: '抽取預兆',
+              vi: 'Rút Điềm Báo',
+              hi: 'शकुन चुनें',
+              es: 'Saca Tu Presagio',
+              en: 'Pull Your Omen',
             })}
           </span>
         </button>
 
+        {/* Dare to Ask — Crimson / Ember (Urgency & Shadow) */}
         <button
           type="button"
           onClick={() => runSpiritYesNo(query)}
-          className="visual-cue-hover inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-black/12 dark:border-white/15 bg-[#F6F2EA] dark:bg-[#0D111E] text-[#1C1F2B] dark:text-[#F5EFE2] hover:border-[#D4AF6A] hover:text-[#7B5D22] dark:hover:text-[#F5DC9C] min-h-[44px]"
+          data-active={activeKind === 'ouija' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-crimson inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
         >
-          <Moon className="w-4 h-4 text-[#8B6EC9] dark:text-[#B99FF0]" />
+          <Flame className="w-4 h-4 text-[#E0687E] group-hover:text-[#FFB8C5] cue-icon-anim shrink-0" />
           <span>
             {t(lang, {
-              th: 'ถามใช่ / ไม่ใช่',
-              ja: 'スピリットYes/No',
-              ko: '영혼 예/아니오',
-              zh: '靈訊是非問卜',
-              vi: 'Hỏi Có / Không',
-              hi: 'हाँ / नहीं संकेत',
-              es: 'Oráculo Sí / No',
-              en: 'Spirit Yes/No',
+              th: 'กล้าถามไหม',
+              ja: 'あえて問う',
+              ko: '감히 물어보기',
+              zh: '敢於叩問',
+              vi: 'Dám Hỏi Không',
+              hi: 'पूछने का साहस',
+              es: 'Atrévete a Preguntar',
+              en: 'Dare to Ask',
             })}
           </span>
         </button>
 
+        {/* Claim Today's Digits — Gold / Amber (Destiny & Luck) */}
         <button
           type="button"
           onClick={runLuckySeed}
-          className="visual-cue-hover inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-black/12 dark:border-white/15 bg-[#F6F2EA] dark:bg-[#0D111E] text-[#1C1F2B] dark:text-[#F5EFE2] hover:border-[#D4AF6A] hover:text-[#7B5D22] dark:hover:text-[#F5DC9C] min-h-[44px]"
+          data-active={activeKind === 'lucky' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-gold inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
         >
-          <Dices className="w-4 h-4 text-[#4C9A8B] dark:text-[#79C7B7]" />
+          <Dices className="w-4 h-4 text-[#D4AF6A] group-hover:text-[#FFE9B8] cue-icon-anim shrink-0" />
           <span>
             {t(lang, {
-              th: 'ชุดเลขมงคล',
-              ja: '幸運ナンバー',
-              ko: '행운 숫자 뽑기',
-              zh: '開運幸運數',
-              vi: 'Số May Mắn',
-              hi: 'शुभ अंक बीज',
-              es: 'Números de Suerte',
-              en: 'Lucky Numbers',
+              th: 'รับเลขวันนี้',
+              ja: '今日の数字',
+              ko: '오늘의 숫자',
+              zh: '領取今日數字',
+              vi: 'Nhận Số Hôm Nay',
+              hi: 'आज के अंक',
+              es: 'Cifras de Hoy',
+              en: "Claim Today's Digits",
             })}
           </span>
         </button>
 
+        {/* Find Your Anchor — Emerald / Jade (Grounding & Protection) */}
         <button
           type="button"
           onClick={runCrystalMatch}
-          className="visual-cue-hover inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-black/12 dark:border-white/15 bg-[#F6F2EA] dark:bg-[#0D111E] text-[#1C1F2B] dark:text-[#F5EFE2] hover:border-[#D4AF6A] hover:text-[#7B5D22] dark:hover:text-[#F5DC9C] min-h-[44px]"
+          data-active={activeKind === 'crystal' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-emerald inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
         >
-          <Gem className="w-4 h-4 text-[#B86E87] dark:text-[#E5A3B8]" />
+          <Gem className="w-4 h-4 text-[#5AC4A8] group-hover:text-[#A4F2DD] cue-icon-anim shrink-0" />
           <span>
             {t(lang, {
-              th: 'หินนำโชค',
-              ja: '共鳴クリスタル',
-              ko: '오늘의 원석',
-              zh: '契合水晶',
-              vi: 'Chọn Đá Hợp Mệnh',
-              hi: 'रत्न मिलान',
-              es: 'Cristal del Día',
-              en: 'Crystal Match',
+              th: 'ค้นหาหินยึดใจ',
+              ja: '心の錨を探す',
+              ko: '마음의 닻 찾기',
+              zh: '尋找心靈錨石',
+              vi: 'Tìm Viên Đá Neo',
+              hi: 'अपना रत्न पाएँ',
+              es: 'Encuentra Tu Ancla',
+              en: 'Find Your Anchor',
             })}
           </span>
         </button>
 
+        {/* Decode the Shadow — Moonlight Silver / Blue (Intuition & Reflection) */}
+        <button
+          type="button"
+          onClick={() => runDreamDecode(query)}
+          data-active={activeKind === 'dream' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-moonlight inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
+        >
+          <Moon className="w-4 h-4 text-[#9CB8E6] group-hover:text-[#DCE8FA] cue-icon-anim shrink-0" />
+          <span>
+            {t(lang, {
+              th: 'ถอดรหัสเงาฝัน',
+              ja: '影を読み解く',
+              ko: '그림자 해독',
+              zh: '解讀幽影夢境',
+              vi: 'Giải Mã Bóng Tối',
+              hi: 'छाया का अर्थ',
+              es: 'Descifra la Sombra',
+              en: 'Decode the Shadow',
+            })}
+          </span>
+        </button>
+
+        {/* Sacred Verse — Gold / Amber (Destiny & Luck) */}
         <button
           type="button"
           onClick={runSacredVerse}
-          className="visual-cue-hover inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-black/12 dark:border-white/15 bg-[#F6F2EA] dark:bg-[#0D111E] text-[#1C1F2B] dark:text-[#F5EFE2] hover:border-[#D4AF6A] hover:text-[#7B5D22] dark:hover:text-[#F5DC9C] min-h-[44px]"
+          data-active={activeKind === 'wisdom' ? 'true' : 'false'}
+          className="group cue-chip cue-chip-gold inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold min-h-[44px]"
         >
-          <BookOpen className="w-4 h-4 text-[#C69B4B] dark:text-[#E8C987]" />
+          <BookOpen className="w-4 h-4 text-[#D4AF6A] group-hover:text-[#FFE9B8] cue-icon-anim shrink-0" />
           <span>
             {t(lang, {
-              th: 'ข้อธรรมประจำใจ',
+              th: 'โศลกศักดิ์สิทธิ์',
               ja: '聖なる一言',
               ko: '오늘의 성구',
               zh: '智慧聖言',
-              vi: 'Câu Kinh Hôm Nay',
+              vi: 'Lời Kinh Hôm Nay',
               hi: 'पवित्र वचन',
               es: 'Verso Sagrado',
               en: 'Sacred Verse',
@@ -481,12 +622,47 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
         </button>
       </div>
 
-      {/* Neat Inline Smart Output Card */}
-      {output && (
-        <div className="portal-stage-enter rounded-xl p-4 sm:p-5 bg-[#F6F2EA] dark:bg-[#0B0E18] border border-[#D4AF6A]/40 space-y-3">
+      {/* 0.5s Tactile Ritual Reveal State (Shimmer Sweep + Sigil Spin) */}
+      {ritual && (
+        <div
+          key={ritual.token}
+          aria-live="polite"
+          className={`relative overflow-hidden rounded-[22px] p-5 liquid-glass border ${CUE_OUTPUT_FRAME[ritual.cue]} flex items-center justify-center gap-3 min-h-[96px]`}
+        >
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${CUE_SHIMMER_GRADIENT[ritual.cue]} ritual-shimmer-sweep`}
+          />
+          <div className="relative z-10 inline-flex items-center gap-2.5">
+            {renderRitualIcon(ritual.kind, ritual.cue)}
+            <span
+              className={`text-xs sm:text-sm font-semibold tracking-[-0.01em] ${CUE_BADGE_TEXT[ritual.cue]}`}
+            >
+              {t(lang, {
+                th: 'กำลังเปิดผนึก...',
+                ja: '封印を解く...',
+                ko: '봉인을 여는 중...',
+                zh: '正在啟封...',
+                vi: 'Đang khai ấn...',
+                hi: 'संकेत खुल रहा...',
+                es: 'Desvelando...',
+                en: 'Unsealing...',
+              })}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Neat Inline Smart Output Card (Tactile Card-Unseal Reveal) */}
+      {output && !ritual && (
+        <div
+          className={`ritual-card-unseal rounded-[22px] p-4 sm:p-5 liquid-glass border ${CUE_OUTPUT_FRAME[output.cue]} space-y-3`}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-[#8A6D3B] dark:text-[#D4AF6A]">
+              <div
+                className={`inline-flex items-center gap-2 text-xs font-medium ${CUE_BADGE_TEXT[output.cue]}`}
+              >
                 {output.traditionId && (
                   <TraditionGuideSilhouette
                     tradition={output.traditionId}
@@ -497,7 +673,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
                 )}
                 <span>{output.badge}</span>
               </div>
-              <h3 className="text-xl sm:text-2xl font-display font-bold gold-stroke-display">
+              <h3 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] gold-stroke-display">
                 {output.title}
               </h3>
             </div>
@@ -508,7 +684,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
                 setOutput(null);
               }}
               aria-label="Clear output"
-              className="p-1.5 rounded-lg text-[#686D7E] hover:text-[#181A22] dark:text-[#989286] dark:hover:text-[#F2EDE2]"
+              className="p-1.5 rounded-lg text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/8 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -526,7 +702,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
               matchProbe={output.body}
               lang={lang}
             />
-            <p className="text-sm sm:text-base text-[#2C2F3A] dark:text-[#E5DFD3] leading-relaxed whitespace-normal">
+            <p className="text-sm sm:text-base text-[#F5ECE6] leading-relaxed whitespace-normal">
               {output.body}
             </p>
           </div>
@@ -536,7 +712,7 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
               {output.numbers.map((num) => (
                 <span
                   key={num}
-                  className="px-2.5 py-1 rounded-lg font-mono-tabular text-xs font-bold border border-[#D4AF6A]/45 bg-[#D4AF6A]/12 text-[#8A6D3B] dark:text-[#F0CF85]"
+                  className="px-2.5 py-1 rounded-lg font-mono-tabular text-xs font-bold border border-[#D4AF6A]/55 bg-[#D4AF6A]/15 text-[#F3DFB6]"
                 >
                   {num}
                 </span>
@@ -544,27 +720,38 @@ export const SmartOracleBar: React.FC<SmartOracleBarProps> = ({
             </div>
           )}
 
-          <div className="pt-2 border-t border-black/8 dark:border-white/10 flex flex-wrap items-center justify-end gap-2">
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-end gap-2">
             <div className="flex items-center gap-2">
               {output.kind === 'lucky' && output.numbers && (
                 <button
                   type="button"
                   onClick={() => onSeedLottery(output.numbers!)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#8A6D3B] dark:text-[#E8C987] hover:underline underline-offset-4"
+                  className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#F3DFB6] hover:bg-[#D4AF6A]/14 hover:scale-[1.03] transition-all"
                 >
-                  <span>{copy.tryInLottery}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>
+                    {t(lang, {
+                      th: 'รับเลขวันนี้',
+                      ja: '数字を使う',
+                      ko: '숫자 받기',
+                      zh: '帶入幸運數',
+                      vi: 'Nhận Dãy Số',
+                      hi: 'अंक सहेजें',
+                      es: 'Usar Cifras',
+                      en: 'Claim Digits',
+                    })}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 cue-arrow-anim" />
                 </button>
               )}
               {output.kind !== 'lucky' && (
                 <button
                   type="button"
                   onClick={() => onSelectPortal(output.targetPortal)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#8A6D3B] dark:text-[#E8C987] hover:underline underline-offset-4"
+                  className={`group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${CUE_BADGE_TEXT[output.cue]} hover:bg-white/[0.06] hover:scale-[1.03] transition-all`}
                 >
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-3.5 h-3.5 cue-icon-anim" />
                   <span>{copy.openPortal}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5 cue-arrow-anim" />
                 </button>
               )}
             </div>

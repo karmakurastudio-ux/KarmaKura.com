@@ -392,15 +392,25 @@ interface GroundRailLayout {
  */
 function computeSafeGroundRails(companionWidth: number): GroundRailLayout {
   if (typeof window === 'undefined') {
-    return { spans: [{ minX: 16, maxX: 280 }], liftedAboveDock: false };
+    return { spans: [{ minX: 16, maxX: 220 }], liftedAboveDock: true };
   }
   const vw = window.innerWidth || 1024;
-  const pad = 14;
+  const pad = 16;
   const maxRight = Math.max(pad, vw - companionWidth - pad);
 
-  const dockEl = document.querySelector('[data-sanctuary-dock="true"]');
+  const dockEl = document.querySelector('[data-sanctuary-dock]');
   if (dockEl) {
     const rect = dockEl.getBoundingClientRect();
+    const isFullWidthDocked =
+      dockEl.getAttribute('data-sanctuary-dock') === 'docked' || rect.width >= vw * 0.72;
+    if (isFullWidthDocked) {
+      // Keep the ambient pet tucked cleanly in the lower-left corner rail above the docked bar
+      const leftCornerMax = Math.min(maxRight, vw >= 1024 ? 210 : Math.min(maxRight, 180));
+      return {
+        spans: [{ minX: pad, maxX: Math.max(pad + 12, leftCornerMax) }],
+        liftedAboveDock: true,
+      };
+    }
     if (rect.width > 40 && rect.height > 20) {
       const clearance = 14;
       const leftSpanMax = Math.floor(rect.left - companionWidth - clearance);
@@ -415,12 +425,11 @@ function computeSafeGroundRails(companionWidth: number): GroundRailLayout {
       if (spans.length > 0) {
         return { spans, liftedAboveDock: false };
       }
-      // Narrow viewport: no side rail beside centered dock -> lift companion cleanly above dock
       return { spans: [{ minX: pad, maxX: maxRight }], liftedAboveDock: true };
     }
   }
 
-  return { spans: [{ minX: pad, maxX: maxRight }], liftedAboveDock: false };
+  return { spans: [{ minX: pad, maxX: Math.min(maxRight, 210) }], liftedAboveDock: true };
 }
 
 function clampToNearestRail(x: number, spans: SafeRailSpan[]): number {
@@ -1121,14 +1130,14 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
         <CompanionRigGuard resetKey={spec.id}>
           <div
             ref={animalNodeRef}
-            style={{ willChange: 'transform', transform: 'translate3d(24px, 0, 0)' }}
-            className={`fixed left-0 z-30 pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
-              liftedAboveDock ? 'bottom-[68px]' : 'bottom-1.5'
+            style={{ willChange: 'transform', transform: 'translate3d(20px, 0, 0)' }}
+            className={`fixed left-0 z-[45] pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
+              liftedAboveDock ? 'bottom-[70px]' : 'bottom-2'
             }`}
           >
             {/* Compact localized hover/focus action strip (edge-clamped so it never clips off-screen) */}
             <div
-              className={`pointer-events-auto absolute -top-9 opacity-0 translate-y-1 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0 transition-all duration-200 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-white/95 dark:bg-[#0D1326]/95 border border-[#C59B43]/50 shadow-lg backdrop-blur-md whitespace-nowrap ${
+              className={`pointer-events-auto absolute -top-9 opacity-0 translate-y-1 group-hover/companion:opacity-100 group-hover/companion:translate-y-0 group-focus-within/companion:opacity-100 group-focus-within/companion:translate-y-0 transition-all duration-200 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-[#14070B]/92 ring-1 ring-inset ring-white/12 shadow-[0_12px_28px_rgba(0,0,0,0.85)] backdrop-blur-xl whitespace-nowrap ${
                 actionAlign === 'left'
                   ? 'left-0'
                   : actionAlign === 'right'

@@ -1,0 +1,572 @@
+import { useEffect, useState } from 'react';
+import { Language, LocalizedText } from '../types';
+
+export type SanctuaryThemeId =
+  | 'obsidian_blood'
+  | 'harvest_midnight'
+  | 'ghostline_96'
+  | 'manor_cellar'
+  | 'static_well'
+  | 'cloister_veil'
+  | 'stitched_toybox'
+  | 'camp_fog'
+  | 'suburban_shadow';
+
+export interface SanctuaryThemeConfig {
+  id: SanctuaryThemeId;
+  name: string;
+  tagline: LocalizedText;
+  isHorror: boolean;
+  /** Primary visual swatch gradient for selectors */
+  swatch: string;
+  /** Canvas ambient aura overlay blended subtly behind the workspace */
+  ambientOverlay: string;
+  /** Primary & secondary atmospheric accent colors */
+  accentHex: string;
+  secondaryHex: string;
+  /** SVG tint palette for silhouettes, webs, mist, and glowing embers */
+  silhouetteFill: string;
+  silhouetteStroke: string;
+  webStroke: string;
+  fogColorA: string;
+  fogColorB: string;
+  emberColor: string;
+  ironworkTint: string;
+  /** Theme-specific prop & creature pairings */
+  props: {
+    webDensity: 'none' | 'fine' | 'heavy' | 'moss' | 'cracked' | 'cathedral';
+    hangingSpider: boolean;
+    heroBird: 'none' | 'raven' | 'crow' | 'shadow_crouch';
+    rightRailBird: 'none' | 'raven' | 'crow' | 'watching_crow';
+    leftRailSerpent: boolean;
+    serpentSheen: string;
+    bottomScene:
+      | 'none'
+      | 'harvest_graves'
+      | 'iron_railings'
+      | 'manor_graves'
+      | 'sunken_well'
+      | 'cathedral_graves'
+      | 'toybox_shadow'
+      | 'camp_pines'
+      | 'suburban_branches';
+    scanlines: boolean;
+    stainedGlass: boolean;
+    coldShimmer: boolean;
+    monochromeShadow: boolean;
+    amberGraveGlow: boolean;
+    crimsonCandleGlow: boolean;
+  };
+}
+
+export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = {
+  obsidian_blood: {
+    id: 'obsidian_blood',
+    name: 'Obsidian Blood',
+    tagline: {
+      th: 'ธีมวิหารดั้งเดิม · แสงเทียนทับทิมและทองคำโบราณ',
+      ja: '標準テーマ · 深紅の燭光とアンティークゴールド',
+      ko: '기본 테마 · 깊은 진홍빛 촛불과 고전 금빛',
+      zh: '預設主題 · 緋紅燭光與古金聖殿',
+      vi: 'Mặc định · Nến đỏ thẫm & vàng cổ điển',
+      hi: 'डिफ़ॉल्ट · गहरा रक्त-लाल व प्राचीन स्वर्ण',
+      es: 'Predeterminado · Carmesí y oro antiguo',
+      en: 'Default · Velvet obsidian & antique gold',
+    },
+    isHorror: false,
+    swatch: 'linear-gradient(135deg, #090406 0%, #9E0B22 58%, #D4AF6A 100%)',
+    ambientOverlay: '',
+    accentHex: '#C91834',
+    secondaryHex: '#D4AF6A',
+    silhouetteFill: '#070305',
+    silhouetteStroke: 'rgba(212, 175, 106, 0.28)',
+    webStroke: 'rgba(243, 223, 182, 0.25)',
+    fogColorA: 'rgba(158, 11, 34, 0.14)',
+    fogColorB: 'rgba(212, 175, 106, 0.06)',
+    emberColor: '#F3DFB6',
+    ironworkTint: 'rgba(212, 175, 106, 0.35)',
+    props: {
+      webDensity: 'none',
+      hangingSpider: false,
+      heroBird: 'none',
+      rightRailBird: 'none',
+      leftRailSerpent: false,
+      serpentSheen: 'rgba(212, 175, 106, 0.22)',
+      bottomScene: 'none',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  harvest_midnight: {
+    id: 'harvest_midnight',
+    name: 'Harvest Midnight',
+    tagline: {
+      th: 'อีกา รั้วเหล็กคด สุสานแสงอำพัน และหมอกฤดูใบไม้ร่วง',
+      ja: '大鴉、歪んだ鉄柵、琥珀に灯る墓標と秋の夜霧',
+      ko: '까마귀, 굽은 철책, 호박빛 묘비와 가을 안개',
+      zh: '渡鴉、曲折鐵柵、琥珀微光墓碑與秋夜薄霧',
+      vi: 'Quạ đen, rào sắt cong, mộ ánh hổ phách & sương thu',
+      hi: 'काला कौआ, मुड़ी लोहे की बाड़ और अंबर कोहरा',
+      es: 'Cuervos, rejas torcidas, tumbas ámbar y niebla otoñal',
+      en: 'Ravens, crooked iron fences, amber graves & autumn fog',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #120804 0%, #8A3D0E 55%, #F2A649 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 48% at 16% 88%, rgba(217, 112, 26, 0.22) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 84% 16%, rgba(168, 54, 18, 0.16) 0%, transparent 64%), radial-gradient(ellipse 62% 38% at 50% 98%, rgba(242, 166, 73, 0.14) 0%, transparent 72%)',
+    accentHex: '#E88B35',
+    secondaryHex: '#F4C578',
+    silhouetteFill: '#070403',
+    silhouetteStroke: 'rgba(232, 139, 53, 0.34)',
+    webStroke: 'rgba(244, 212, 168, 0.34)',
+    fogColorA: 'rgba(180, 92, 28, 0.20)',
+    fogColorB: 'rgba(242, 178, 92, 0.10)',
+    emberColor: '#FFB357',
+    ironworkTint: 'rgba(232, 146, 62, 0.42)',
+    props: {
+      webDensity: 'fine',
+      hangingSpider: true,
+      heroBird: 'raven',
+      rightRailBird: 'raven',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(232, 139, 53, 0.34)',
+      bottomScene: 'harvest_graves',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: true,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  ghostline_96: {
+    id: 'ghostline_96',
+    name: "Ghostline '96",
+    tagline: {
+      th: 'ใยมุมจอ เส้นคลื่นภาพเก่า อีกาเกาะเงา และราวเหล็กทมิฬ',
+      ja: '隅の蜘蛛の巣、微かな走査線、佇む鴉と暗鉄の柵',
+      ko: '모서리 거미줄, 미세한 주사선, 앉은 까마귀와 어두운 난간',
+      zh: '角落蛛網、微弱掃描靜電、停棲烏鴉與暗鐵欄杆',
+      vi: 'Mạng nhện góc, nhiễu CRT nhẹ, quạ đậu & lan can sắt',
+      hi: 'कोने के जाले, हल्की स्टैटिक रेखाएँ और बैठा कौआ',
+      es: 'Telarañas, estática tenue, cuervo posado y barandas oscuras',
+      en: 'Corner webs, subtle static scanlines, perched crow & dark iron',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #090C11 0%, #3E4D60 55%, #A9BCCF 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 64% 48% at 20% 18%, rgba(114, 142, 176, 0.16) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 84% 84%, rgba(188, 206, 224, 0.10) 0%, transparent 66%)',
+    accentHex: '#94ADC8',
+    secondaryHex: '#DCE8F5',
+    silhouetteFill: '#05070A',
+    silhouetteStroke: 'rgba(176, 198, 222, 0.30)',
+    webStroke: 'rgba(216, 228, 240, 0.34)',
+    fogColorA: 'rgba(130, 154, 182, 0.17)',
+    fogColorB: 'rgba(205, 220, 236, 0.08)',
+    emberColor: '#CBDDF0',
+    ironworkTint: 'rgba(164, 186, 210, 0.38)',
+    props: {
+      webDensity: 'fine',
+      hangingSpider: true,
+      heroBird: 'crow',
+      rightRailBird: 'crow',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(168, 196, 224, 0.30)',
+      bottomScene: 'iron_railings',
+      scanlines: true,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  manor_cellar: {
+    id: 'manor_cellar',
+    name: 'Manor Cellar',
+    tagline: {
+      th: 'ใยแมงมุมห้องใต้หลังคา เหล็กดัดโบราณ ละอองซีเปีย และเงาสุสาน',
+      ja: '重厚な屋根裏の巣、垂れる蜘蛛、古鉄細工とセピアの塵',
+      ko: '짙은 다락방 거미줄, 매달린 거미, 고철 세공과 세피아 먼지',
+      zh: '厚重閣樓蛛網、垂掛蜘蛛、古鐵雕花與復古塵埃',
+      vi: 'Mạng nhện gác mái dày, nhện treo, sắt cổ & bụi nâu',
+      hi: 'घने जाले, लटकती मकड़ी, प्राचीन लोहा और सेपिया धूल',
+      es: 'Telarañas densas, araña colgante, hierro antiguo y polvo sepia',
+      en: 'Heavy attic cobwebs, hanging spider, antique iron & sepia dust',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #130C08 0%, #634630 55%, #C8A67D 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 48% at 18% 20%, rgba(138, 96, 58, 0.20) 0%, transparent 66%), radial-gradient(ellipse 60% 46% at 82% 86%, rgba(196, 158, 112, 0.12) 0%, transparent 66%)',
+    accentHex: '#C59E70',
+    secondaryHex: '#E5CFAF',
+    silhouetteFill: '#080503',
+    silhouetteStroke: 'rgba(197, 158, 112, 0.34)',
+    webStroke: 'rgba(226, 206, 178, 0.42)',
+    fogColorA: 'rgba(130, 96, 62, 0.22)',
+    fogColorB: 'rgba(205, 175, 134, 0.10)',
+    emberColor: '#DFC196',
+    ironworkTint: 'rgba(196, 156, 108, 0.46)',
+    props: {
+      webDensity: 'heavy',
+      hangingSpider: true,
+      heroBird: 'raven',
+      rightRailBird: 'raven',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(197, 158, 112, 0.34)',
+      bottomScene: 'manor_graves',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  static_well: {
+    id: 'static_well',
+    name: 'Static Well',
+    tagline: {
+      th: 'ใยมอสชื้น หมอกซีดเหนือหลุมจม แสงฟ้าหม่น และเงาอสรพิษขดตัว',
+      ja: '湿った苔の巣、沈んだ墓の淡霧、冷たい青銀ととぐろ蛇',
+      ko: '축축한 이끼 거미줄, 옅은 안개, 서늘한 청회빛과 똬리 튼 뱀',
+      zh: '潮濕苔網、沉墓蒼霧、冷灰青微光與盤踞黑蛇',
+      vi: 'Mạng rêu ẩm, sương lạnh trên mộ chìm & bóng rắn cuộn',
+      hi: 'नम काई के जाले, ठंडा कोहरा और कुंडलित काला सर्प',
+      es: 'Telas de musgo, niebla pálida, brillo cian frío y serpiente',
+      en: 'Damp moss webs, pale fog over sunken graves & coiled serpent',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #060D10 0%, #244C54 55%, #89C2C9 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 50% at 22% 86%, rgba(84, 152, 162, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 80% 18%, rgba(140, 198, 206, 0.11) 0%, transparent 64%)',
+    accentHex: '#7FB7BF',
+    secondaryHex: '#C5E4E8',
+    silhouetteFill: '#04090B',
+    silhouetteStroke: 'rgba(127, 183, 191, 0.36)',
+    webStroke: 'rgba(176, 214, 218, 0.38)',
+    fogColorA: 'rgba(98, 156, 166, 0.22)',
+    fogColorB: 'rgba(182, 220, 224, 0.11)',
+    emberColor: '#9CE0E8',
+    ironworkTint: 'rgba(130, 186, 194, 0.42)',
+    props: {
+      webDensity: 'moss',
+      hangingSpider: true,
+      heroBird: 'crow',
+      rightRailBird: 'crow',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(127, 204, 214, 0.46)',
+      bottomScene: 'sunken_well',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: true,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  cloister_veil: {
+    id: 'cloister_veil',
+    name: 'Cloister Veil',
+    tagline: {
+      th: 'มุมกระจกสีมหาวิหาร อีกาเกาะยอด ศิลากอธิก และแสงเทียนแดงเข้ม',
+      ja: '大聖堂ステンドグラスの隅、佇む大鴉、ゴシック墓標と深紅の燭光',
+      ko: '대성당 스테인드글라스, 앉은 까마귀, 고딕 묘비와 진홍 촛불',
+      zh: '大教堂彩繪玻璃隅角、渡鴉、哥德墓碑與深紅燭火',
+      vi: 'Kính màu nhà thờ, quạ đậu, bia đá gothic & ánh nến đỏ thẫm',
+      hi: 'गिरजाघर के रंगीन काँच, काला कौआ और गहरा लाल दीप',
+      es: 'Vitrales de catedral, cuervos, lápidas góticas y velas carmesí',
+      en: 'Cathedral stained-glass corners, perched ravens & crimson glow',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #0D0409 0%, #8A0E29 52%, #D4A459 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 50% at 18% 16%, rgba(168, 16, 44, 0.26) 0%, transparent 66%), radial-gradient(ellipse 52% 44% at 84% 22%, rgba(212, 164, 89, 0.14) 0%, transparent 64%), radial-gradient(ellipse 62% 44% at 50% 96%, rgba(154, 14, 38, 0.24) 0%, transparent 72%)',
+    accentHex: '#D11E3F',
+    secondaryHex: '#E7C182',
+    silhouetteFill: '#070306',
+    silhouetteStroke: 'rgba(218, 168, 96, 0.38)',
+    webStroke: 'rgba(232, 198, 146, 0.34)',
+    fogColorA: 'rgba(154, 14, 38, 0.22)',
+    fogColorB: 'rgba(218, 168, 96, 0.10)',
+    emberColor: '#F59B6B',
+    ironworkTint: 'rgba(218, 168, 96, 0.48)',
+    props: {
+      webDensity: 'cathedral',
+      hangingSpider: false,
+      heroBird: 'raven',
+      rightRailBird: 'raven',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(209, 30, 63, 0.36)',
+      bottomScene: 'cathedral_graves',
+      scanlines: false,
+      stainedGlass: true,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: true,
+    },
+  },
+
+  stitched_toybox: {
+    id: 'stitched_toybox',
+    name: 'Stitched Toybox',
+    tagline: {
+      th: 'ใยแตกร้าวมุมกรอบ เงาหมอบลึกลับ โทนสนิมและเขียวน้ำทะเลหม่น',
+      ja: 'ひび割れた隅の巣、うずくまる影、錆と青緑の微かな余韻',
+      ko: '갈라진 모서리 거미줄, 웅크린 그림자, 녹빛과 청록 포인트',
+      zh: '裂紋角落蛛網、蹲伏詭影、鏽紅與暗青點綴',
+      vi: 'Mạng nứt tối giản, bóng cúi rình rập, sắc gỉ & xanh mòng két',
+      hi: 'चटके जाले, दुबकी छाया और जंग-टील स्पर्श',
+      es: 'Telas agrietadas, sombra agazapada y acentos óxido y verde azulado',
+      en: 'Cracked corner webs, crouching shadow & rust-teal accents',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #0D090A 0%, #8C3B2B 52%, #3D7D7B 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 64% 48% at 16% 84%, rgba(146, 62, 42, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 44% at 84% 20%, rgba(62, 130, 128, 0.16) 0%, transparent 64%)',
+    accentHex: '#B8543C',
+    secondaryHex: '#5FA6A3',
+    silhouetteFill: '#070506',
+    silhouetteStroke: 'rgba(95, 166, 163, 0.34)',
+    webStroke: 'rgba(196, 162, 148, 0.36)',
+    fogColorA: 'rgba(62, 122, 120, 0.18)',
+    fogColorB: 'rgba(156, 70, 48, 0.12)',
+    emberColor: '#76C7C3',
+    ironworkTint: 'rgba(184, 84, 60, 0.44)',
+    props: {
+      webDensity: 'cracked',
+      hangingSpider: true,
+      heroBird: 'shadow_crouch',
+      rightRailBird: 'crow',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(95, 166, 163, 0.38)',
+      bottomScene: 'toybox_shadow',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  camp_fog: {
+    id: 'camp_fog',
+    name: 'Camp Fog',
+    tagline: {
+      th: 'เงาต้นสนใต้แสงจันทร์ หมอกหนาคลุมสุสาน อีกาจับตามอง และฟ้าเหล็กเย็น',
+      ja: '月夜の針葉樹、墓標を包む濃霧、見守る鴉と冷たい鋼青',
+      ko: '달빛 소나무 실루엣, 짙은 바닥 안개, 주시하는 까마귀와 강철빛',
+      zh: '月下松林剪影、濃重地霧墓影、凝視烏鴉與冷鋼藍霧',
+      vi: 'Bóng thông dưới trăng, sương đặc trên mộ & quạ canh chừng',
+      hi: 'चाँदनी चीड़ की छाया, घना कोहरा और देखता कौआ',
+      es: 'Pinos lunares, niebla densa sobre tumbas y cuervo vigilante',
+      en: 'Moonlit pines, dense ground fog over graves & watching crow',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #070C12 0%, #2C465E 55%, #8BAAC6 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 48% at 50% 96%, rgba(92, 134, 172, 0.24) 0%, transparent 72%), radial-gradient(ellipse 54% 42% at 84% 14%, rgba(164, 196, 224, 0.12) 0%, transparent 64%)',
+    accentHex: '#7A9EC0',
+    secondaryHex: '#C8DDF0',
+    silhouetteFill: '#04070B',
+    silhouetteStroke: 'rgba(146, 180, 212, 0.34)',
+    webStroke: 'rgba(196, 218, 238, 0.32)',
+    fogColorA: 'rgba(96, 136, 172, 0.26)',
+    fogColorB: 'rgba(182, 208, 232, 0.12)',
+    emberColor: '#B8D8F4',
+    ironworkTint: 'rgba(136, 172, 206, 0.40)',
+    props: {
+      webDensity: 'fine',
+      hangingSpider: false,
+      heroBird: 'crow',
+      rightRailBird: 'watching_crow',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(138, 178, 214, 0.36)',
+      bottomScene: 'camp_pines',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: true,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+
+  suburban_shadow: {
+    id: 'suburban_shadow',
+    name: 'Suburban Shadow',
+    tagline: {
+      th: 'กิ่งไม้แห้งขาวดำ อีกาเดี่ยวเกาะเงา และเงาเลื่อนผ่านศิลาหน้าหลุม',
+      ja: 'モノクロの枯れ枝、孤高の鴉、墓標を横切る静かな影',
+      ko: '흑백 고목 가지, 홀로 앉은 까마귀, 묘비 위를 스치는 그림자',
+      zh: '冷冽黑白枯枝、孤寂渡鴉與緩緩掠過墓碑的長影',
+      vi: 'Cành khô đơn sắc, quạ lẻ loi & bóng chậm lướt qua bia mộ',
+      hi: 'सूखी मोनोक्रोम शाखाएँ, अकेला कौआ और धीमी परछाइयाँ',
+      es: 'Ramas secas monocromo, cuervo solitario y sombras lentas',
+      en: 'Stark monochrome dead branches, lone raven & slow shadows',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #070708 0%, #3A3B40 55%, #B8BAC2 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 68% 50% at 22% 16%, rgba(164, 168, 178, 0.12) 0%, transparent 66%), radial-gradient(ellipse 64% 46% at 78% 92%, rgba(118, 122, 134, 0.14) 0%, transparent 70%)',
+    accentHex: '#AEB2BC',
+    secondaryHex: '#E4E6EC',
+    silhouetteFill: '#050506',
+    silhouetteStroke: 'rgba(202, 206, 216, 0.30)',
+    webStroke: 'rgba(218, 220, 228, 0.32)',
+    fogColorA: 'rgba(142, 146, 156, 0.18)',
+    fogColorB: 'rgba(214, 218, 228, 0.08)',
+    emberColor: '#DCDFE8',
+    ironworkTint: 'rgba(182, 186, 196, 0.36)',
+    props: {
+      webDensity: 'fine',
+      hangingSpider: false,
+      heroBird: 'raven',
+      rightRailBird: 'raven',
+      leftRailSerpent: true,
+      serpentSheen: 'rgba(206, 210, 222, 0.30)',
+      bottomScene: 'suburban_branches',
+      scanlines: false,
+      stainedGlass: false,
+      coldShimmer: false,
+      monochromeShadow: true,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+    },
+  },
+};
+
+export const SANCTUARY_THEME_ORDER: SanctuaryThemeId[] = [
+  'obsidian_blood',
+  'harvest_midnight',
+  'ghostline_96',
+  'manor_cellar',
+  'static_well',
+  'cloister_veil',
+  'stitched_toybox',
+  'camp_fog',
+  'suburban_shadow',
+];
+
+const STORAGE_SANCTUARY_THEME_KEY = 'karmakura_sanctuary_theme_v1';
+
+type Listener = (themeId: SanctuaryThemeId) => void;
+const listeners = new Set<Listener>();
+
+function isValidThemeId(value: string | null): value is SanctuaryThemeId {
+  return Boolean(value && Object.prototype.hasOwnProperty.call(SANCTUARY_THEMES, value));
+}
+
+let currentThemeId: SanctuaryThemeId = (() => {
+  if (typeof window === 'undefined') return 'obsidian_blood';
+  try {
+    const saved = window.localStorage.getItem(STORAGE_SANCTUARY_THEME_KEY);
+    if (isValidThemeId(saved)) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'obsidian_blood';
+})();
+
+export function getSanctuaryTheme(): SanctuaryThemeId {
+  return currentThemeId;
+}
+
+export function setSanctuaryTheme(nextId: SanctuaryThemeId): void {
+  if (!isValidThemeId(nextId) || nextId === currentThemeId) return;
+  currentThemeId = nextId;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_SANCTUARY_THEME_KEY, nextId);
+      document.documentElement.dataset.sanctuaryTheme = nextId;
+    } catch {
+      // ignore
+    }
+  }
+  listeners.forEach((fn) => fn(nextId));
+}
+
+export function subscribeSanctuaryTheme(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useSanctuaryTheme(): {
+  themeId: SanctuaryThemeId;
+  theme: SanctuaryThemeConfig;
+  setTheme: (next: SanctuaryThemeId) => void;
+} {
+  const [themeId, setThemeId] = useState<SanctuaryThemeId>(() => getSanctuaryTheme());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.sanctuaryTheme = themeId;
+    }
+    return subscribeSanctuaryTheme(setThemeId);
+  }, [themeId]);
+
+  return {
+    themeId,
+    theme: SANCTUARY_THEMES[themeId],
+    setTheme: setSanctuaryTheme,
+  };
+}
+
+export function getSanctuaryThemesTitle(lang: Language): string {
+  const map: LocalizedText = {
+    th: 'ธีมวิหารและบรรยากาศรัตติกาล',
+    ja: '聖域テーマ・ミッドナイト演出',
+    ko: '성소 테마 · 미드나잇 분위기',
+    zh: '聖殿主題與午夜氛圍',
+    vi: 'Chủ Đề Thánh Đường & Đêm Huyền Bí',
+    hi: 'मंदिर थीम व रात्रि वातावरण',
+    es: 'Temas del Santuario y Medianoche',
+    en: 'Sanctuary Themes',
+  };
+  return map[lang] || map.en;
+}
+
+/* ============================================================================
+   GLOBAL OVERLAY / POPOVER / MODAL VISIBILITY TRACKER
+   Smoothly dims & tucks theme creatures whenever a popover (z-[70]) or modal (z-[90]) opens.
+   ============================================================================ */
+
+type OverlayListener = (anyOpen: boolean) => void;
+const openOverlaySources = new Set<string>();
+const overlayListeners = new Set<OverlayListener>();
+
+export function setSanctuaryOverlayOpen(sourceId: string, open: boolean): void {
+  const hadAny = openOverlaySources.size > 0;
+  if (open) openOverlaySources.add(sourceId);
+  else openOverlaySources.delete(sourceId);
+  const hasAny = openOverlaySources.size > 0;
+  if (hadAny !== hasAny) {
+    overlayListeners.forEach((fn) => fn(hasAny));
+  }
+}
+
+export function useSanctuaryOverlayOpen(): boolean {
+  const [overlayOpen, setOverlayOpen] = useState<boolean>(() => openOverlaySources.size > 0);
+  useEffect(() => {
+    setOverlayOpen(openOverlaySources.size > 0);
+    overlayListeners.add(setOverlayOpen);
+    return () => {
+      overlayListeners.delete(setOverlayOpen);
+    };
+  }, []);
+  return overlayOpen;
+}
+

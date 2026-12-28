@@ -8,7 +8,7 @@
  * Secrets: SESSION_SECRET, ADMIN_EMAIL, GOOGLE_CLIENT_ID/SECRET, RESEND_API_KEY, POLY_PIZZA_API_KEY.
  */
 import { VERIFIED_OPEN_CATALOG } from '../shared/animalCatalog';
-import { handleAi } from './ai';
+import { handleAi, handleSanctumAddon } from './ai';
 import { handleDiscover, requireAdmin } from './admin';
 import { handleAuthRoute, purgeExpired } from './auth';
 import { handleTts } from './tts';
@@ -24,6 +24,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json({ ok: true, service: 'karmakura-worker' });
   }
   if (pathname === '/api/ai' && request.method === 'POST') return handleAi(request, env);
+  if (pathname === '/api/sanctum/addon' && request.method === 'POST') {
+    return handleSanctumAddon(request, env);
+  }
   if (pathname === '/api/tts' && request.method === 'POST') return handleTts(request, env);
   if (pathname === '/api/animals/catalog' && request.method === 'GET') {
     return json({ items: VERIFIED_OPEN_CATALOG });

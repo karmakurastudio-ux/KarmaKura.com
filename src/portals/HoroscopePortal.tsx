@@ -18,6 +18,7 @@ import { SpellPuffStage } from '../components/SpellPuffStage';
 import { ArchetypeLensBox } from '../components/ArchetypeLensBox';
 import { ProgressiveReadingDeck } from '../components/ProgressiveReadingReveal';
 import { renderHoroscopeSkyCard } from '../lib/horoscopeCardCanvas';
+import { ZodiacCrest } from '../components/ZodiacCrest';
 import zodiacBannerImg from '../assets/images/birth-chart-zodiac-constellation.jpg';
 
 interface HoroscopePortalProps {
@@ -435,7 +436,7 @@ export const HoroscopePortal: React.FC<HoroscopePortalProps> = ({
       {(!isStageFocused || stageView === 'reading') && (
       <div
         data-reading-anchor="true"
-        className="p-4 sm:p-6 lg:p-7 rounded-xl bg-white dark:bg-[#191816] border border-stone-200 dark:border-stone-800 overflow-hidden"
+        className="relative p-5 sm:p-6 lg:p-7 rounded-3xl bg-[#12070A]/54 backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] overflow-hidden shadow-[0_22px_54px_-22px_rgba(0,0,0,0.9)]"
       >
         <AnimatePresence initial={false}>
           <motion.div
@@ -447,22 +448,32 @@ export const HoroscopePortal: React.FC<HoroscopePortalProps> = ({
             className="space-y-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="text-xs text-stone-500 dark:text-stone-400">
-                  {activeWeekday.name[lang]} · {activeWestern.name[lang]} · {activeWestern.element[lang]}
+              <div className="flex items-center gap-4 min-w-0">
+                <ZodiacCrest
+                  signId={activeWestern.id}
+                  symbol={activeWestern.symbol}
+                  size="lg"
+                />
+                <div className="space-y-1 min-w-0">
+                  <div className="text-xs text-[#D4AF6A] font-semibold tracking-wide">
+                    {activeWeekday.name[lang]} · {activeWestern.name[lang]} · {activeWestern.element[lang]}
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-display font-semibold text-[#F5ECE6] leading-tight">
+                    {t(lang, {
+                      th: 'คำพยากรณ์ประจำวันของคุณ',
+                      ja: '本日の総合リーディング',
+                      ko: '오늘의 맞춤 운세',
+                      zh: '今日專屬綜合運勢',
+                      vi: 'Luận Giải Tổng Hợp Hôm Nay',
+                      hi: 'आज का एकीकृत राशिफल',
+                      es: 'Lectura Integrada de Hoy',
+                      en: 'Today’s Integrated Reading',
+                    })}
+                  </h2>
+                  <p className="text-xs text-[#B8A3A8] font-mono-tabular">
+                    {activeWestern.dateRange}
+                  </p>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-display font-semibold text-stone-900 dark:text-stone-50">
-                  {t(lang, {
-                    th: 'คำพยากรณ์ประจำวันของคุณ',
-                    ja: '本日の総合リーディング',
-                    ko: '오늘의 맞춤 운세',
-                    zh: '今日專屬綜合運勢',
-                    vi: 'Luận Giải Tổng Hợp Hôm Nay',
-                    hi: 'आज का एकीकृत राशिफल',
-                    es: 'Lectura Integrada de Hoy',
-                    en: 'Today’s Integrated Reading',
-                  })}
-                </h2>
               </div>
 
               <div className="flex items-center gap-2.5 text-xs text-stone-600 dark:text-stone-300">

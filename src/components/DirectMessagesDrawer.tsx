@@ -157,7 +157,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:justify-end p-0 sm:p-5 bg-black/45"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end p-0 sm:p-5 bg-[#060203]/68 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Warm Messages"
@@ -165,11 +165,11 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md h-[82dvh] sm:h-[620px] rounded-t-2xl sm:rounded-2xl bg-[#FBF9F5] dark:bg-[#171614] border border-stone-200 dark:border-stone-800 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full sm:max-w-md h-[82dvh] sm:h-[620px] rounded-t-2xl sm:rounded-2xl bg-[#12070A]/82 backdrop-blur-2xl backdrop-saturate-150 border border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_24px_70px_rgba(0,0,0,0.88),0_0_30px_-10px_rgba(180,20,45,0.28)] flex flex-col overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-display font-semibold text-stone-900 dark:text-stone-50">
+            <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
               {t(lang, {
                 th: 'กล่องข้อความอบอุ่น (DM)',
                 ja: 'やさしいメッセージ (DM)',
@@ -181,7 +181,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
                 en: 'Warm Messages (DM)',
               })}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
+            <p className="text-xs text-[#B8A3A8]">
               {t(lang, {
                 th: 'ฝากข้อความถึงเพื่อนร่วมวงล้อมหรือบันทึกถึงตัวเอง',
                 ja: '仲間への挨拶や、未来の自分へのやさしい手紙',

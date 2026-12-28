@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   Bird,
@@ -6,13 +7,18 @@ import {
   Clock,
   CloudRain,
   Compass,
+  ExternalLink,
   EyeOff,
   Flame,
+  Headphones,
   MessageCircle,
+  Mic,
   Moon,
   Orbit,
+  Palette,
   PawPrint,
   Sparkles,
+  Square,
   Trees,
   Volume2,
   VolumeX,
@@ -41,7 +47,24 @@ import {
   JungleAudioState,
   SLEEP_TIMER_PRESETS,
 } from '../lib/jungleAudioEngine';
+import {
+  getSpeechLocaleForLang,
+  getVoicePersona,
+  setVoicePersona,
+  stopSpeaking,
+  subscribeSpeechSync,
+  subscribeVoicePersona,
+  VoicePersona,
+} from '../lib/soundAndVoice';
 import { TraditionGuideSilhouette } from './TraditionGuideSilhouette';
+import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
+import {
+  getSanctuaryThemesTitle,
+  SANCTUARY_THEME_ORDER,
+  SANCTUARY_THEMES,
+  setSanctuaryOverlayOpen,
+  useSanctuaryTheme,
+} from '../lib/sanctuaryThemes';
 
 interface SanctuarySubBarProps {
   lang: Language;
@@ -61,6 +84,26 @@ interface SanctuarySubBarProps {
   onToggleDarkMode: () => void;
   isAdmin: boolean;
   onOpenAdminStudio: () => void;
+}
+
+type DockMenuId =
+  | 'none'
+  | 'traditions'
+  | 'themes'
+  | 'animals'
+  | 'ambience'
+  | 'audio'
+  | 'voice'
+  | 'quick_oracle'
+  | 'messages'
+  | 'guide'
+  | 'chambers';
+
+interface PopoverCoords {
+  bottom: number;
+  left: number;
+  caretX: number;
+  width: number;
 }
 
 function SoundscapeIcon({ id, className }: { id: AmbientSoundscapeId; className?: string }) {
@@ -85,10 +128,23 @@ function SoundscapeIcon({ id, className }: { id: AmbientSoundscapeId; className?
   }
 }
 
+const POPOVER_WIDTH_PX: Partial<Record<DockMenuId, number>> = {
+  traditions: 336,
+  themes: 420,
+  animals: 336,
+  ambience: 312,
+  audio: 284,
+  voice: 292,
+  quick_oracle: 296,
+  messages: 276,
+  guide: 276,
+  chambers: 344,
+};
+
 /**
- * Permanent docked bottom bar (non-floating, never overlaps central stage).
- * Houses quick actions, direct audio/ambience mute toggle, traditions, companions,
- * messages, guide, and crawlable chamber index.
+ * Static docked bottom button bar for the Wise Wizard Temple shell.
+ * ALL popovers render via React Portal (`document.body`) at `z-[70]` anchored
+ * directly above the pressed trigger button so they NEVER clip behind any bar.
  */
 export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   lang,
@@ -114,14 +170,22 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   void isAdmin;
   void onOpenAdminStudio;
   const copy = UI_COPY[lang];
-  const [openMenu, setOpenMenu] = useState<'none' | 'traditions' | 'animals' | 'ambience' | 'chambers'>('none');
+  const { themeId: activeSanctuaryThemeId, theme: activeSanctuaryTheme, setTheme: setSanctuaryTheme } =
+    useSanctuaryTheme();
+  const [openMenu, setOpenMenu] = useState<DockMenuId>('none');
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const [audioState, setAudioState] = useState<JungleAudioState>(() => jungleAudioEngine.getState());
+  const [voicePersona, setVoicePersonaState] = useState<VoicePersona>(() => getVoicePersona());
+  const [speechActive, setSpeechActive] = useState(false);
   const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
-  const barRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    return jungleAudioEngine.subscribe(setAudioState);
-  }, []);
+  const barRef = useRef<HTMLElement | null>(null);
+  const portalCardRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Partial<Record<DockMenuId, HTMLButtonElement | null>>>({});
+
+  useEffect(() => jungleAudioEngine.subscribe(setAudioState), []);
+  useEffect(() => subscribeVoicePersona(setVoicePersonaState), []);
+  useEffect(() => subscribeSpeechSync((s) => setSpeechActive(s.active)), []);
 
   useEffect(() => {
     if (!audioState.sleepTimerEndMs) return;
@@ -130,17 +194,56 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     return () => window.clearInterval(id);
   }, [audioState.sleepTimerEndMs]);
 
+  const computeCoords = useCallback((id: DockMenuId): PopoverCoords | null => {
+    if (id === 'none' || typeof window === 'undefined') return null;
+    const trigger = btnRefs.current[id];
+    if (!trigger) return null;
+    const rect = trigger.getBoundingClientRect();
+    const targetWidth = Math.min(window.innerWidth - 24, POPOVER_WIDTH_PX[id] || 300);
+    const triggerCenterX = rect.left + rect.width / 2;
+    const clampedLeft = Math.max(
+      12,
+      Math.min(triggerCenterX - targetWidth / 2, window.innerWidth - targetWidth - 12)
+    );
+    const caretX = Math.max(18, Math.min(triggerCenterX - clampedLeft, targetWidth - 18));
+    return {
+      bottom: Math.max(16, window.innerHeight - rect.top + 12),
+      left: clampedLeft,
+      caretX,
+      width: targetWidth,
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (openMenu === 'none') {
+      setCoords(null);
+      return;
+    }
+    setCoords(computeCoords(openMenu));
+    const onReflow = () => setCoords(computeCoords(openMenu));
+    window.addEventListener('resize', onReflow);
+    window.addEventListener('scroll', onReflow, true);
+    return () => {
+      window.removeEventListener('resize', onReflow);
+      window.removeEventListener('scroll', onReflow, true);
+    };
+  }, [openMenu, computeCoords]);
+
+  useEffect(() => {
+    setSanctuaryOverlayOpen('dock-popover', openMenu !== 'none');
+    return () => setSanctuaryOverlayOpen('dock-popover', false);
+  }, [openMenu]);
+
   useEffect(() => {
     if (openMenu === 'none') return;
     const onOutside = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setOpenMenu('none');
-      }
+      const target = e.target as Node;
+      if (barRef.current?.contains(target)) return;
+      if (portalCardRef.current?.contains(target)) return;
+      setOpenMenu('none');
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenMenu('none');
-      }
+      if (e.key === 'Escape') setOpenMenu('none');
     };
     window.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onEsc);
@@ -149,6 +252,10 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       window.removeEventListener('keydown', onEsc);
     };
   }, [openMenu]);
+
+  const toggleMenu = (id: DockMenuId) => {
+    setOpenMenu((prev) => (prev === id ? 'none' : id));
+  };
 
   const toggleRain = () => {
     jungleAudioEngine.setAsmrPlaying(!audioState.asmrPlaying, activePortal);
@@ -161,28 +268,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   const activeSoundscapeMeta =
     AMBIENT_SOUNDSCAPES.find((s) => s.id === audioState.activeSoundscape) ||
     AMBIENT_SOUNDSCAPES[AMBIENT_SOUNDSCAPES.length - 1];
-  const isMeridian = activePortal === 'meridian';
 
   const labels = {
-    traditions: t(lang, {
-      th: 'ปัญญา 8 สาย',
-      ja: '聖なる教え',
-      ko: '8대 지혜',
-      zh: '八門智慧',
-      vi: '8 Truyền Thống',
-      hi: 'पावन ज्ञान',
-      es: 'Sabiduría',
-      en: 'Traditions',
-    }),
     traditionsHeader: t(lang, {
-      th: 'สายธารปัญญาและเทพารักษ์',
-      ja: '聖なる伝統と守護尊',
-      ko: '신성한 전통 · 수호',
-      zh: '神聖傳統與守護神祇',
-      vi: 'Truyền Thống & Thần Hộ Mệnh',
-      hi: 'पवित्र परंपराएँ व देव',
-      es: 'Tradiciones y Deidades',
-      en: 'Sacred Traditions & Deities',
+      th: 'สายธารปัญญา',
+      ja: '聖なる伝統',
+      ko: '신성한 전통',
+      zh: '神聖傳統',
+      vi: 'Truyền Thống',
+      hi: 'पवित्र परंपराएँ',
+      es: 'Tradiciones',
+      en: 'Traditions',
     }),
     eightPaths: t(lang, {
       th: '8 แนวทาง',
@@ -204,6 +300,46 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       es: 'Compañeros',
       en: 'Companions',
     }),
+    rainforest: t(lang, {
+      th: 'เสียงบรรยากาศ',
+      ja: 'アンビエント音',
+      ko: '환경 사운드',
+      zh: '環境音景',
+      vi: 'Âm Thanh Nền',
+      hi: 'परिवेश ध्वनि',
+      es: 'Ambience',
+      en: 'Ambience',
+    }),
+    audio: t(lang, {
+      th: 'เสียง',
+      ja: '音量',
+      ko: '소리',
+      zh: '音量',
+      vi: 'Âm lượng',
+      hi: 'ध्वनि',
+      es: 'Sonido',
+      en: 'Sound',
+    }),
+    voice: t(lang, {
+      th: 'เสียงพูด',
+      ja: '音声',
+      ko: '음성',
+      zh: '語音',
+      vi: 'Giọng nói',
+      hi: 'वाणी',
+      es: 'Voz',
+      en: 'Voice',
+    }),
+    quickOracle: t(lang, {
+      th: 'เปิดคำพยากรณ์ด่วน',
+      ja: 'クイック占い',
+      ko: '빠른 신탁',
+      zh: '快速占卜',
+      vi: 'Gợi ý nhanh',
+      hi: 'त्वरित संकेत',
+      es: 'Oráculo rápido',
+      en: 'Quick Oracle',
+    }),
     messages: t(lang, {
       th: 'ข้อความ',
       ja: 'メッセージ',
@@ -224,26 +360,15 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       es: 'Guía',
       en: 'Guide',
     }),
-    theme: darkMode ? copy.lightMode : copy.darkMode,
-    settings: t(lang, {
-      th: 'ตั้งค่า',
-      ja: '設定',
-      ko: '설정',
-      zh: '設定',
-      vi: 'Cài Đặt',
-      hi: 'सेटिंग्स',
-      es: 'Ajustes',
-      en: 'Settings',
-    }),
-    studio: t(lang, {
-      th: 'สตูดิโอ 3D',
-      ja: '3Dスタジオ',
-      ko: '3D 스튜디오',
-      zh: '3D 工作室',
-      vi: 'Xưởng 3D',
-      hi: '3D स्टूडियो',
-      es: 'Estudio 3D',
-      en: '3D Studio',
+    chambers: t(lang, {
+      th: 'ห้องทั้งหมด',
+      ja: '全チャンバー',
+      ko: '모든 공간',
+      zh: '所有空間',
+      vi: 'Các phòng',
+      hi: 'सभी कक्ष',
+      es: 'Cámaras',
+      en: 'Chambers',
     }),
     rest: t(lang, {
       th: 'พักก่อน',
@@ -266,17 +391,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       en: 'Tab Bird',
     }),
     robin: t(lang, {
-      th: 'นกโรบิน',
+      th: 'โรบิน',
       ja: 'コマドリ',
       ko: '울새',
       zh: '知更鳥',
-      vi: 'Chim Oanh',
+      vi: 'Oanh',
       hi: 'रॉबिन',
       es: 'Petirrojo',
       en: 'Robin',
     }),
     mysticBird: t(lang, {
-      th: 'นกวิหค',
+      th: 'วิหค',
       ja: '霊鳥',
       ko: '신비 새',
       zh: '靈鳥',
@@ -295,16 +420,6 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       es: 'No',
       en: 'Off',
     }),
-    rainforest: t(lang, {
-      th: 'เสียงบรรยากาศ',
-      ja: 'アンビエント音',
-      ko: '환경 사운드',
-      zh: '環境音景',
-      vi: 'Âm Thanh Nền',
-      hi: 'परिवेश ध्वनि',
-      es: 'Ambiente',
-      en: 'Ambience',
-    }),
     volume: t(lang, {
       th: 'ระดับเสียง',
       ja: '音量',
@@ -317,578 +432,698 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     }),
     tabPairing: t(lang, {
       th: 'ปรับเสียงตามแท็บอัตโนมัติ',
-      ja: 'タブに合わせて自動切替',
-      ko: '탭별 사운드 자동 전환',
-      zh: '隨分頁自動切換音景',
-      vi: 'Tự đổi theo từng mục',
-      hi: 'टैब के अनुसार स्वतः ध्वनि',
+      ja: 'タブに自動連動',
+      ko: '탭별 자동 전환',
+      zh: '隨分頁自動切換',
+      vi: 'Tự đổi theo mục',
+      hi: 'टैब अनुसार ध्वनि',
       es: 'Emparejar con pestaña',
       en: 'Auto-match tabs',
     }),
+    openFull: t(lang, {
+      th: 'เปิดหน้าต่างเต็ม',
+      ja: 'すべて開く',
+      ko: '전체 열기',
+      zh: '展開完整視窗',
+      vi: 'Mở đầy đủ',
+      hi: 'पूरा खोलें',
+      es: 'Abrir completo',
+      en: 'Open full view',
+    }),
+    chimes: t(lang, {
+      th: 'เสียงกระดิ่ง',
+      ja: 'チャイム',
+      ko: '차임음',
+      zh: '音效',
+      vi: 'Chuông',
+      hi: 'घंटी',
+      es: 'Efectos',
+      en: 'SFX Chimes',
+    }),
   };
 
-  const iconBtnBase =
-    'group inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 hover:px-3.5 focus-visible:px-3.5 rounded-xl transition-all duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0';
+  const dockBtnClass = (active: boolean) =>
+    `group liquid-press relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
+      active
+        ? 'bg-white/[0.18] text-white border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_24px_rgba(0,0,0,0.4)]'
+        : 'bg-white/[0.05] text-white/80 border-white/[0.12] hover:text-white hover:bg-white/[0.12] hover:border-white/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+    }`;
 
-  const expandingLabel =
-    'overflow-hidden whitespace-nowrap text-xs font-bold max-w-0 opacity-0 ml-0 group-hover:max-w-[110px] group-hover:opacity-100 group-hover:ml-1.5 group-focus-visible:max-w-[110px] group-focus-visible:opacity-100 group-focus-visible:ml-1.5 transition-all duration-200';
-
-  return (
-    <div
-      ref={barRef}
-      data-sanctuary-dock="permanent"
-      className={`relative shrink-0 w-full z-30 border-t transition-colors duration-300 ${
-        isMeridian
-          ? 'bg-[#0B0710]/96 border-[#C83E4D]/25 text-[#F6ECE1]'
-          : 'bg-[#F6F2EA]/96 dark:bg-[#0B0E18]/96 border-black/8 dark:border-[#D4AF6A]/18 text-[#1C1917] dark:text-[#F6EFE2]'
-      }`}
-    >
-      {/* Anchored Upward Popover Container */}
-      {openMenu !== 'none' && (
-        <div className="pointer-events-none absolute bottom-full inset-x-0 mb-2 flex justify-center px-3 z-40">
-      {/* Upward Popover: 8 Sacred Traditions / God Types */}
-      {openMenu === 'traditions' && (
-        <div
-          role="dialog"
-          aria-label={labels.traditionsHeader}
-          style={{
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-          }}
-          className="pointer-events-auto w-[min(92vw,356px)] p-3.5 rounded-2xl bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border border-[#D4AF6A]/40 shadow-2xl space-y-2.5"
-        >
-          <div className="px-1.5 flex items-center justify-between text-xs font-bold tracking-wide text-[#7A5B1F] dark:text-[#F3D895]">
-            <span>{labels.traditionsHeader}</span>
-            <span>{labels.eightPaths}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {TRADITION_ORDER.map((id) => {
-              const trad = SACRED_TRADITIONS[id];
-              const selected = activeTradition === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    onSelectTradition(id);
-                    setOpenMenu('none');
-                  }}
-                  className={`visual-cue-hover flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-xl border text-left ${
-                    selected
-                      ? 'bg-[#D4AF6A]/20 border-[#D4AF6A] text-[#141210] dark:text-[#FAF6EE]'
-                      : 'border-black/12 dark:border-white/12 text-[#262936] dark:text-[#E5DDD0] hover:border-[#D4AF6A]/65 hover:bg-black/5 dark:hover:bg-white/6'
-                  }`}
-                >
-                  <TraditionGuideSilhouette
-                    tradition={id}
-                    framed
-                    accentColor={trad.colors.canvasAccent}
-                    className="w-3.5 h-3.5 shrink-0"
-                  />
-                  <span className="text-[13px] font-bold whitespace-normal leading-snug">
-                    {pickSacredText(trad.title, lang, false)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Upward Popover: All Spirit Animals + Songbird + Ambience */}
-      {openMenu === 'animals' && (
-        <div
-          role="dialog"
-          aria-label={labels.animals}
-          style={{
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-          }}
-          className="pointer-events-auto mb-2.5 w-[min(92vw,360px)] p-3.5 rounded-2xl bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border border-[#D4AF6A]/40 shadow-2xl space-y-3"
-        >
-          <div className="px-1 flex items-center justify-between text-xs font-bold tracking-wide text-[#7A5B1F] dark:text-[#F3D895]">
-            <span>{labels.animals}</span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={toggleRain}
-                aria-label={labels.rainforest}
-                title={labels.rainforest}
-                className={`visual-cue-hover w-8 h-8 rounded-lg inline-flex items-center justify-center border ${
-                  audioState.asmrPlaying
-                    ? 'bg-[#64A99A]/22 border-[#64A99A] text-[#1F6A5D] dark:text-[#9BE3D3]'
-                    : 'border-black/12 dark:border-white/15 text-[#4A4E5E] dark:text-[#C5BEB0]'
-                }`}
-              >
-                <SoundscapeIcon id={audioState.activeSoundscape} className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={toggleSfx}
-                aria-label={audioState.sfxEnabled ? copy.soundOn : copy.soundOff}
-                title={audioState.sfxEnabled ? copy.soundOn : copy.soundOff}
-                className={`visual-cue-hover w-8 h-8 rounded-lg inline-flex items-center justify-center border ${
-                  audioState.sfxEnabled
-                    ? 'bg-[#D4AF6A]/20 border-[#D4AF6A] text-[#7A5B1F] dark:text-[#F3D895]'
-                    : 'border-black/12 dark:border-white/15 text-[#4A4E5E] dark:text-[#C5BEB0]'
-                }`}
-              >
-                {audioState.sfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
+  const renderPopoverBody = () => {
+    switch (openMenu) {
+      case 'traditions':
+        return (
+          <div className="space-y-2.5">
+            <div className="px-1 flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
+              <span>{labels.traditionsHeader}</span>
+              <span className="text-[#B8A3A8] font-normal">{labels.eightPaths}</span>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {LIVING_ANIMAL_ROSTER.map((pet) => {
-              const selected = activeAnimal === pet.id;
-              return (
-                <button
-                  key={pet.id}
-                  type="button"
-                  onClick={() => onSelectAnimal(pet.id, pet.companionId)}
-                  className={`visual-cue-hover flex items-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-left ${
-                    selected
-                      ? 'bg-[#D4AF6A]/22 border-[#D4AF6A] text-[#141210] dark:text-[#FAF6EE]'
-                      : 'border-black/12 dark:border-white/12 text-[#262936] dark:text-[#E5DDD0] hover:border-[#D4AF6A]/60'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: pet.swatch }}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[13px] font-bold whitespace-normal leading-snug">{pet.labels[lang]}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => onSelectAnimal('none', 'none')}
-              className={`visual-cue-hover flex items-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-left ${
-                activeAnimal === 'none'
-                  ? 'bg-black/10 dark:bg-white/15 border-[#D4AF6A]/70 text-[#141210] dark:text-[#FAF6EE]'
-                  : 'border-black/12 dark:border-white/12 text-[#4A4E5E] dark:text-[#C5BEB0] hover:border-[#D4AF6A]/50'
-              }`}
-            >
-              <EyeOff className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-[13px] font-bold whitespace-normal leading-snug">{labels.rest}</span>
-            </button>
-          </div>
-
-          {/* Tab Songbird Strip */}
-          <div className="pt-2.5 border-t border-black/10 dark:border-white/12 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3A352E] dark:text-[#DDD4C3]">
-              <Bird className="w-4 h-4 text-[#C69B4B] dark:text-[#F0CF85]" />
-              <span>{labels.tabBird}</span>
-            </span>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'robin', label: labels.robin },
-                  { id: 'mystic_bird', label: labels.mysticBird },
-                  { id: 'none', label: labels.off },
-                ] as { id: LivingBirdKind; label: string }[]
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onSelectBird(opt.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all hover:scale-105 ${
-                    birdKind === opt.id
-                      ? 'bg-[#D4AF6A]/22 border-[#D4AF6A] text-[#141210] dark:text-[#FAF6EE]'
-                      : 'border-black/12 dark:border-white/15 text-[#4A4E5E] dark:text-[#C5BEB0]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Upward Popover: 8 Procedural Web Audio Ambient Soundscapes (Icon-Only Chips + Master Volume Slider) */}
-      {openMenu === 'ambience' && (
-        <div
-          role="dialog"
-          aria-label={labels.rainforest}
-          style={{
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-          }}
-          className={`pointer-events-auto mb-2.5 w-[min(92vw,312px)] p-3.5 rounded-2xl border shadow-2xl space-y-3 ${
-            isMeridian
-              ? 'bg-[#120A14]/96 border-[#C83E4D]/45 text-[#F6ECE1]'
-              : 'bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border-[#D4AF6A]/40 text-[#1E212B] dark:text-[#F4EEE4]'
-          }`}
-        >
-          <div className="px-0.5 flex items-center justify-between gap-2 text-xs font-bold tracking-wide">
-            <span className={isMeridian ? 'text-[#F3D895]' : 'text-[#7A5B1F] dark:text-[#F3D895]'}>
-              {labels.rainforest}
-            </span>
-            <span className="text-xs font-medium whitespace-normal leading-snug text-right opacity-85">
-              {activeSoundscapeMeta.labels[lang] || activeSoundscapeMeta.labels.en}
-            </span>
-          </div>
-
-          {/* 8 Switchable Soundscape Icon-Only Chips */}
-          <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={labels.rainforest}>
-            {AMBIENT_SOUNDSCAPES.map((scene) => {
-              const selected = audioState.activeSoundscape === scene.id;
-              const sceneLabel = scene.labels[lang] || scene.labels.en;
-              return (
-                <button
-                  key={scene.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={sceneLabel}
-                  title={sceneLabel}
-                  onClick={() => jungleAudioEngine.selectSoundscape(scene.id, { isManual: true })}
-                  className={`visual-cue-hover flex items-center justify-center min-h-[44px] rounded-xl border transition-all ${
-                    selected
-                      ? scene.id === 'mute'
-                        ? isMeridian
-                          ? 'bg-[#2A1520] border-[#C83E4D] text-[#FFD8DF]'
-                          : 'bg-black/10 dark:bg-white/15 border-[#D4AF6A]/80 text-[#141210] dark:text-[#FAF6EE]'
-                        : isMeridian
-                          ? 'bg-[#C83E4D]/30 border-[#D4AF6A] text-[#F8E2AF]'
-                          : 'bg-[#D4AF6A]/24 border-[#D4AF6A] text-[#7A5B1F] dark:text-[#F5DFA9]'
-                      : isMeridian
-                        ? 'border-white/14 text-[#CFC2B6] hover:border-[#D4AF6A]/60 hover:bg-white/8'
-                        : 'border-black/12 dark:border-white/14 text-[#3A3E4E] dark:text-[#D5CEC0] hover:border-[#D4AF6A]/65 hover:bg-black/5 dark:hover:bg-white/8'
-                  }`}
-                >
-                  <SoundscapeIcon id={scene.id} className="w-5 h-5" />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Master Volume Slider */}
-          <div className="space-y-1.5 pt-1 border-t border-black/10 dark:border-white/12">
-            <div className="flex items-center justify-between text-[11px] font-semibold">
-              <span className="inline-flex items-center gap-1.5 opacity-85">
-                <Volume2 className="w-3.5 h-3.5" />
-                <span>{labels.volume}</span>
-              </span>
-              <span className="font-mono-tabular opacity-80">
-                {Math.round(audioState.asmrVolume * 100)}%
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(audioState.asmrVolume * 100)}
-              onChange={(e) => {
-                const nextVol = Number(e.target.value) / 100;
-                jungleAudioEngine.setAsmrVolume(nextVol);
-              }}
-              aria-label={labels.volume}
-              className="w-full accent-[#C69B4B] cursor-pointer h-2"
-            />
-          </div>
-
-          {/* Sleep Fade-Out Timer (Off · 15m · 30m · 60m) */}
-          <div className="space-y-1.5 pt-1 border-t border-black/10 dark:border-white/12">
-            <div className="flex items-center justify-between text-[11px] font-semibold">
-              <span className="inline-flex items-center gap-1.5 opacity-85">
-                <Moon className="w-3.5 h-3.5" />
-                <span>
-                  {t(lang, {
-                    th: 'ตั้งเวลาค่อยๆ ปิดเสียง',
-                    ja: 'スリープフェード',
-                    ko: '수면 페이드 타이머',
-                    zh: '睡眠漸弱定時',
-                    vi: 'Hẹn giờ tắt dịu',
-                    hi: 'स्लीप फ़ेड टाइमर',
-                    es: 'Temporizador suave',
-                    en: 'Sleep Fade-Out',
-                  })}
-                </span>
-              </span>
-              {audioState.sleepTimerEndMs && (
-                <span className="font-mono-tabular text-[11px] text-[#8A6D3B] dark:text-[#F3D895]">
-                  {formatSleepRemaining(audioState.sleepTimerEndMs, sleepNowMs)}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              <button
-                type="button"
-                onClick={() => jungleAudioEngine.setSleepTimer(null, activePortal)}
-                aria-pressed={audioState.sleepTimerMinutes === null}
-                className={`py-1.5 rounded-lg border text-[11px] font-semibold transition-colors min-h-[34px] ${
-                  audioState.sleepTimerMinutes === null
-                    ? isMeridian
-                      ? 'bg-[#C83E4D]/25 border-[#D4AF6A]/65 text-[#F7DFAC]'
-                      : 'bg-[#D4AF6A]/20 border-[#D4AF6A]/75 text-[#6F4F15] dark:text-[#F3D895]'
-                    : isMeridian
-                      ? 'border-white/12 text-[#C8B9AE] hover:bg-white/6'
-                      : 'border-black/10 dark:border-white/12 text-[#4E5366] dark:text-[#C5BEB2] hover:bg-black/5 dark:hover:bg-white/6'
-                }`}
-              >
-                {t(lang, { th: 'ปิด', ja: 'オフ', ko: '끔', zh: '關閉', vi: 'Tắt', hi: 'बंद', es: 'No', en: 'Off' })}
-              </button>
-              {SLEEP_TIMER_PRESETS.map((mins) => {
-                const active = audioState.sleepTimerMinutes === mins;
+            <div className="grid grid-cols-2 gap-1.5">
+              {TRADITION_ORDER.map((id) => {
+                const trad = SACRED_TRADITIONS[id];
+                const selected = activeTradition === id;
                 return (
                   <button
-                    key={mins}
+                    key={id}
                     type="button"
-                    onClick={() => jungleAudioEngine.setSleepTimer(active ? null : mins, activePortal)}
-                    aria-pressed={active}
-                    className={`py-1.5 rounded-lg border text-[11px] font-mono-tabular font-semibold transition-colors min-h-[34px] ${
-                      active
-                        ? isMeridian
-                          ? 'bg-[#C83E4D]/30 border-[#D4AF6A] text-[#FFF1CF]'
-                          : 'bg-[#D4AF6A] border-[#D4AF6A] text-[#0E111D]'
-                        : isMeridian
-                          ? 'border-white/12 text-[#C8B9AE] hover:bg-white/6'
-                          : 'border-black/10 dark:border-white/12 text-[#4E5366] dark:text-[#C5BEB2] hover:bg-black/5 dark:hover:bg-white/6'
+                    onClick={() => {
+                      onSelectTradition(id);
+                      setOpenMenu('none');
+                    }}
+                    className={`flex items-center gap-2 px-2.5 py-2 min-h-[40px] rounded-xl text-left transition-all ${
+                      selected
+                        ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]'
+                        : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18 hover:ring-[#D4AF6A]/45'
                     }`}
                   >
-                    {mins}m
+                    <TraditionGuideSilhouette
+                      tradition={id}
+                      framed
+                      accentColor={trad.colors.canvasAccent}
+                      className="w-3.5 h-3.5 shrink-0"
+                    />
+                    <span className="text-xs font-semibold leading-snug">
+                      {pickSacredText(trad.title, lang, false)}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
+        );
 
-          {/* Soft Tab Pairing Opt-In Toggle */}
-          <button
-            type="button"
-            onClick={() => jungleAudioEngine.setSoftTabPairing(!audioState.softTabPairing, activePortal)}
-            aria-pressed={audioState.softTabPairing && !audioState.manualOverride}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl border text-[11px] font-semibold transition-colors ${
-              audioState.softTabPairing && !audioState.manualOverride
-                ? isMeridian
-                  ? 'bg-[#C83E4D]/22 border-[#D4AF6A]/60 text-[#F7DFAC]'
-                  : 'bg-[#D4AF6A]/18 border-[#D4AF6A]/70 text-[#6F4F15] dark:text-[#F3D895]'
-                : isMeridian
-                  ? 'border-white/12 text-[#C8B9AE] hover:bg-white/6'
-                  : 'border-black/10 dark:border-white/12 text-[#4E5366] dark:text-[#C5BEB2] hover:bg-black/5 dark:hover:bg-white/6'
-            }`}
-          >
-            <span>{labels.tabPairing}</span>
-            <span className="font-mono-tabular text-[10px] uppercase">
-              {audioState.softTabPairing && !audioState.manualOverride ? 'ON' : 'OFF'}
-            </span>
-          </button>
-        </div>
-      )}
+      case 'themes':
+        return (
+          <div className="space-y-3">
+            <div className="px-1 flex items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold tracking-[-0.015em] text-white">
+                {getSanctuaryThemesTitle(lang)}
+              </span>
+              <span className="text-xs font-normal text-white/60 truncate">
+                {activeSanctuaryTheme.name}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[42vh] overflow-y-auto no-scrollbar pr-0.5">
+              {SANCTUARY_THEME_ORDER.map((id) => {
+                const item = SANCTUARY_THEMES[id];
+                const selected = activeSanctuaryThemeId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSanctuaryTheme(id)}
+                    className={`liquid-press flex items-center gap-2.5 px-2.5 py-2 rounded-2xl text-left border ${
+                      selected
+                        ? 'bg-white/[0.16] border-white/28 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                        : 'bg-white/[0.04] border-white/[0.09] text-white/80 hover:bg-white/[0.1] hover:border-white/20 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-6 h-6 rounded-xl shrink-0 ring-1 ring-white/25 shadow-inner"
+                      style={{ background: item.swatch }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold tracking-[-0.01em] leading-tight text-white truncate">
+                        {item.name}
+                      </span>
+                      <span className="block text-[11px] font-normal text-white/60 truncate mt-0.5">
+                        {item.tagline[lang] || item.tagline.en}
+                      </span>
+                    </span>
+                    {selected && (
+                      <span className="w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)] shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
 
-          {/* Upward Popover: Crawlable Chambers Quick Directory */}
-          {openMenu === 'chambers' && (
-            <div
-              role="dialog"
-              aria-label="Karmakura Chambers"
-              style={{
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
-              }}
-              className={`pointer-events-auto w-[min(92vw,360px)] p-3.5 rounded-2xl border shadow-2xl space-y-2.5 ${
-                isMeridian
-                  ? 'bg-[#120A14]/96 border-[#C83E4D]/45 text-[#F6ECE1]'
-                  : 'bg-[#F6F2EA]/97 dark:bg-[#111524]/97 border-[#D4AF6A]/40 text-[#1E212B] dark:text-[#F4EEE4]'
-              }`}
-            >
-              <div className="px-1 flex items-center justify-between text-xs font-bold tracking-wide text-[#7A5B1F] dark:text-[#F3D895]">
-                <span>Karmakura</span>
-                <span className="opacity-75 font-normal">© {new Date().getFullYear()}</span>
+      case 'animals':
+        return (
+          <div className="space-y-3">
+            <div className="px-0.5 flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
+              <span>{labels.animals}</span>
+              <span className="text-[11px] font-normal text-[#B8A3A8]">{activeAnimal}</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {LIVING_ANIMAL_ROSTER.map((pet) => {
+                const selected = activeAnimal === pet.id;
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    onClick={() => onSelectAnimal(pet.id, pet.companionId)}
+                    className={`flex items-center gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
+                      selected
+                        ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]'
+                        : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: pet.swatch }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-semibold leading-snug">{pet.labels[lang]}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => onSelectAnimal('none', 'none')}
+                className={`flex items-center gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
+                  activeAnimal === 'none'
+                    ? 'bg-white/14 ring-1 ring-inset ring-[#D4AF6A]/60 text-[#F5ECE6]'
+                    : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#B8A3A8] hover:text-[#F5ECE6]'
+                }`}
+              >
+                <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-xs font-semibold leading-snug">{labels.rest}</span>
+              </button>
+            </div>
+            <div className="pt-2.5 border-t border-white/[0.08] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6D9DC]">
+                <Bird className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                <span>{labels.tabBird}</span>
+              </span>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: 'robin', label: labels.robin },
+                    { id: 'mystic_bird', label: labels.mysticBird },
+                    { id: 'none', label: labels.off },
+                  ] as { id: LivingBirdKind; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onSelectBird(opt.id)}
+                    className={`px-2 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                      birdKind === opt.id
+                        ? 'bg-[#9E0B22]/40 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
+                        : 'text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <div className="grid grid-cols-2 gap-1.5 max-h-[46vh] overflow-y-auto chamber-scrollbar">
-                {PORTAL_ORDER.map((id) => {
-                  const selected = activePortal === id;
+            </div>
+          </div>
+        );
+
+      case 'ambience':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-[#F3DFB6]">{labels.rainforest}</span>
+              <span className="text-[11px] font-normal text-[#B8A3A8]">
+                {activeSoundscapeMeta.labels[lang] || activeSoundscapeMeta.labels.en}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={labels.rainforest}>
+              {AMBIENT_SOUNDSCAPES.map((scene) => {
+                const selected = audioState.activeSoundscape === scene.id;
+                const sceneLabel = scene.labels[lang] || scene.labels.en;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={sceneLabel}
+                    title={sceneLabel}
+                    onClick={() => jungleAudioEngine.selectSoundscape(scene.id, { isManual: true })}
+                    className={`flex items-center justify-center min-h-[42px] rounded-xl transition-all ${
+                      selected
+                        ? scene.id === 'mute'
+                          ? 'bg-white/12 ring-1 ring-inset ring-[#C91834]/80 text-[#FFD8DF]'
+                          : 'bg-[#9E0B22]/40 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F3DFB6]'
+                        : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <SoundscapeIcon id={scene.id} className="w-4 h-4" />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
+              <div className="flex items-center justify-between text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-[#E6D9DC]">
+                  <Moon className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                  <span>Sleep Fade-Out</span>
+                </span>
+                {audioState.sleepTimerEndMs && (
+                  <span className="font-mono-tabular text-[#F3DFB6]">
+                    {formatSleepRemaining(audioState.sleepTimerEndMs, sleepNowMs)}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => jungleAudioEngine.setSleepTimer(null, activePortal)}
+                  className={`py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                    audioState.sleepTimerMinutes === null
+                      ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                      : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6]'
+                  }`}
+                >
+                  {labels.off}
+                </button>
+                {SLEEP_TIMER_PRESETS.map((mins) => {
+                  const active = audioState.sleepTimerMinutes === mins;
                   return (
-                    <a
-                      key={id}
-                      href={getPortalHref(id, lang)}
-                      onClick={(e) => {
-                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                          e.preventDefault();
-                          onSelectPortal?.(id);
-                          setOpenMenu('none');
-                        }
-                      }}
-                      className={`flex items-center gap-2 px-2.5 py-2 min-h-[42px] rounded-xl border text-left transition-colors ${
-                        selected
-                          ? 'bg-[#D4AF6A]/22 border-[#D4AF6A] text-[#141210] dark:text-[#FAF6EE]'
-                          : 'border-black/10 dark:border-white/10 text-[#262936] dark:text-[#E5DDD0] hover:border-[#D4AF6A]/60 hover:bg-black/5 dark:hover:bg-white/6'
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => jungleAudioEngine.setSleepTimer(active ? null : mins, activePortal)}
+                      className={`py-1 rounded-full text-[11px] font-mono-tabular font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#9E0B22] ring-1 ring-inset ring-[#D4AF6A]/75 text-[#F5ECE6]'
+                          : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6]'
                       }`}
                     >
-                      <PortalVisualIcon portal={id} className="w-4 h-4 shrink-0" />
-                      <span className="text-[13px] font-bold whitespace-normal leading-snug">
-                        {PORTALS[id].shortTitle[lang]}
-                      </span>
-                    </a>
+                      {mins}m
+                    </button>
                   );
                 })}
               </div>
             </div>
-          )}
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => jungleAudioEngine.setSoftTabPairing(!audioState.softTabPairing, activePortal)}
+              className={`w-full flex items-center justify-between px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
+                audioState.softTabPairing && !audioState.manualOverride
+                  ? 'bg-[#9E0B22]/30 ring-1 ring-inset ring-[#D4AF6A]/50 text-[#F3DFB6]'
+                  : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6]'
+              }`}
+            >
+              <span>{labels.tabPairing}</span>
+              <span className="font-mono-tabular text-[10px] uppercase">
+                {audioState.softTabPairing && !audioState.manualOverride ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          </div>
+        );
 
-      {/* Permanent Edge-to-Edge Docked Bottom Bar */}
-      <nav
-        aria-label={labels.settings}
-        className="max-w-[1440px] mx-auto px-2 sm:px-6 h-[52px] sm:h-[54px] pb-[env(safe-area-inset-bottom)] flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
+      case 'audio': {
+        const activeTrackMeta =
+          AMBIENT_SOUNDSCAPES.find((s) => s.id === audioState.activeSoundscape) ||
+          AMBIENT_SOUNDSCAPES[0];
+        return (
+          <div className="space-y-3.5">
+            {/* Compact Frosted Soundboard Header + Play/Pause Waveform */}
+            <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={toggleRain}
+                  aria-label={audioState.asmrPlaying ? copy.soundOff : copy.soundOn}
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-all duration-200 ring-1 ring-inset ${
+                    audioState.asmrPlaying
+                      ? 'bg-[#9E0B22]/65 ring-[#D4AF6A]/75 text-[#F5ECE6] shadow-[0_0_16px_rgba(180,20,45,0.45)]'
+                      : 'bg-white/[0.08] ring-white/15 text-[#F5ECE6] hover:bg-[#9E0B22]/35'
+                  }`}
+                >
+                  {audioState.asmrPlaying ? (
+                    <Volume2 className="w-4 h-4" />
+                  ) : (
+                    <VolumeX className="w-4 h-4" />
+                  )}
+                </button>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-normal text-white/60">
+                    {labels.audio}
+                  </div>
+                  <div className="text-xs font-semibold text-white truncate">
+                    {activeTrackMeta.labels[lang] || activeTrackMeta.labels.en}
+                  </div>
+                </div>
+              </div>
+
+              {/* Crisp Animated Waveform Indicator */}
+              <div
+                aria-hidden="true"
+                className="flex items-end gap-[3px] h-5 px-1.5 shrink-0"
+              >
+                {[0.45, 0.9, 0.65, 1, 0.55].map((h, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      height: audioState.asmrPlaying ? `${Math.round(h * 18)}px` : '4px',
+                      animationDelay: `${i * 110}ms`,
+                    }}
+                    className={`w-[3px] rounded-full transition-all duration-300 ${
+                      audioState.asmrPlaying
+                        ? 'bg-[#D4AF6A] animate-pulse shadow-[0_0_6px_rgba(212,175,106,0.75)]'
+                        : 'bg-white/25'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Individual Volume Sliders: Ambient Temple Audio vs. SFX */}
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#F5ECE6]">
+                  <span>{labels.rainforest}</span>
+                  <span className="font-mono-tabular text-[#F3DFB6]">
+                    {Math.round(audioState.asmrVolume * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(audioState.asmrVolume * 100)}
+                  onChange={(e) => jungleAudioEngine.setAsmrVolume(Number(e.target.value) / 100)}
+                  aria-label={labels.volume}
+                  className="w-full accent-[#D4AF6A] cursor-pointer h-1.5"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#F5ECE6]">
+                  <button
+                    type="button"
+                    onClick={toggleSfx}
+                    className="inline-flex items-center gap-1.5 hover:text-[#F3DFB6] transition-colors"
+                  >
+                    <Bell className="w-3 h-3 text-[#D4AF6A]" />
+                    <span>{labels.chimes}</span>
+                    <span className="text-[10px] font-mono-tabular opacity-75">
+                      ({audioState.sfxEnabled ? 'ON' : 'OFF'})
+                    </span>
+                  </button>
+                  <span className="font-mono-tabular text-[#F3DFB6]">
+                    {Math.round((audioState.sfxVolume ?? 0.5) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round((audioState.sfxVolume ?? 0.5) * 100)}
+                  onChange={(e) => jungleAudioEngine.setSfxVolume(Number(e.target.value) / 100)}
+                  aria-label={labels.chimes}
+                  className="w-full accent-[#C91834] cursor-pointer h-1.5"
+                />
+              </div>
+            </div>
+
+            {/* Language-Matched Text-to-Speech Quick Bar (obeys no-repeat cookie) */}
+            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/[0.08]">
+              <div className="flex items-center gap-2 text-[11px] text-[#E6D9DC] min-w-0">
+                <Headphones className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
+                <span className="truncate font-semibold">{labels.voice}</span>
+                <span className="font-mono-tabular text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[#F3DFB6]">
+                  {getSpeechLocaleForLang(lang)}
+                </span>
+              </div>
+              {speechActive ? (
+                <button
+                  type="button"
+                  onClick={() => stopSpeaking()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#9E0B22] ring-1 ring-inset ring-[#D4AF6A]/65 text-[11px] font-semibold text-[#F5ECE6]"
+                >
+                  <Square className="w-2.5 h-2.5 fill-current" />
+                  <span>Stop</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOpenMenu('voice')}
+                  className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] ring-1 ring-inset ring-white/10 text-[11px] font-semibold text-[#F3DFB6] transition-colors"
+                >
+                  {voicePersona}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      case 'voice':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
+              <span>{labels.voice}</span>
+              <span className="font-mono-tabular text-[10px] text-[#B8A3A8]">
+                {getSpeechLocaleForLang(lang)}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'woman', label: 'Warm' },
+                  { id: 'man', label: 'Calm' },
+                  { id: 'wizard', label: 'Sage' },
+                ] as { id: VoicePersona; label: string }[]
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setVoicePersona(p.id)}
+                  className={`py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    voicePersona === p.id
+                      ? 'bg-[#9E0B22]/42 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                      : 'bg-white/[0.04] text-[#C8B4BA] hover:text-[#F5ECE6]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPortal?.('dream');
+                  setOpenMenu('none');
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-1 ring-inset ring-white/[0.08] text-xs font-semibold text-[#F5ECE6] transition-colors"
+              >
+                <Mic className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                <span>Voice Dream (STT)</span>
+              </button>
+              {speechActive && (
+                <button
+                  type="button"
+                  onClick={() => stopSpeaking()}
+                  title="Stop narration"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#9E0B22] ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+
+      case 'quick_oracle':
+        return (
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold text-[#F3DFB6]">{labels.quickOracle}</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['tarot', 'dream', 'crystal', 'lottery', 'horoscope', 'ouija'] as PortalId[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    onSelectPortal?.(id);
+                    setOpenMenu('none');
+                  }}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold transition-colors ${
+                    activePortal === id
+                      ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
+                      : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18'
+                  }`}
+                >
+                  <PortalVisualIcon portal={id} className="w-3.5 h-3.5 text-[#D4AF6A] shrink-0" />
+                  <span className="truncate">{PORTALS[id].shortTitle[lang]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'messages':
+        return (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
+              <span>{labels.messages}</span>
+              {hasUnreadDm && <span className="w-1.5 h-1.5 rounded-full bg-[#C91834]" />}
+            </div>
+            <p className="text-xs text-[#D4C2C7] leading-relaxed">
+              Quiet reflections and blessings from the Sanctuary Circle await.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenMenu('none');
+                onOpenDm();
+              }}
+              className="wax-seal-btn w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold"
+            >
+              <span>{labels.openFull}</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+          </div>
+        );
+
+      case 'guide':
+        return (
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold text-[#F3DFB6]">{labels.guide}</div>
+            <p className="text-xs text-[#D4C2C7] leading-relaxed">
+              Explore chamber guides, privacy notes, and account controls.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenMenu('none');
+                onOpenGuide();
+              }}
+              className="wax-seal-btn w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold"
+            >
+              <span>{labels.openFull}</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+          </div>
+        );
+
+      case 'chambers':
+        return (
+          <div className="space-y-2.5">
+            <div className="px-0.5 flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
+              <span>Karmakura</span>
+              <span className="text-[#B8A3A8] font-normal">© {new Date().getFullYear()}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-[46vh] overflow-y-auto no-scrollbar">
+              {PORTAL_ORDER.map((id) => (
+                <a
+                  key={id}
+                  href={getPortalHref(id, lang)}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      onSelectPortal?.(id);
+                      setOpenMenu('none');
+                    }
+                  }}
+                  className={`flex items-center gap-2 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
+                    activePortal === id
+                      ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
+                      : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-[#9E0B22]/18'
+                  }`}
+                >
+                  <PortalVisualIcon portal={id} className="w-3.5 h-3.5 shrink-0 text-[#D4AF6A]" />
+                  <span className="text-xs font-semibold leading-snug">{PORTALS[id].shortTitle[lang]}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  const dockedButtons: { id: DockMenuId; title: string; active: boolean; icon: React.ReactNode; badge?: string }[] = [
+    { id: 'traditions', title: labels.traditionsHeader, active: openMenu === 'traditions', icon: <Sparkles className="w-[19px] h-[19px]" /> },
+    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes' || activeSanctuaryTheme.isHorror, icon: <Palette className="w-[19px] h-[19px]" />, badge: activeSanctuaryTheme.isHorror ? 'gold' : undefined },
+    { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-[19px] h-[19px]" /> },
+    { id: 'ambience', title: labels.rainforest, active: openMenu === 'ambience' || audioState.asmrPlaying, icon: <SoundscapeIcon id={audioState.activeSoundscape === 'mute' ? 'night_rain' : audioState.activeSoundscape} className="w-[19px] h-[19px]" />, badge: audioState.asmrPlaying ? 'gold' : undefined },
+    { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-[19px] h-[19px]" /> : <VolumeX className="w-[19px] h-[19px]" /> },
+    { id: 'voice', title: labels.voice, active: openMenu === 'voice' || speechActive, icon: speechActive ? <Headphones className="w-[19px] h-[19px] animate-pulse" /> : <Mic className="w-[19px] h-[19px]" /> },
+    { id: 'quick_oracle', title: labels.quickOracle, active: openMenu === 'quick_oracle', icon: <Flame className="w-[19px] h-[19px]" /> },
+    { id: 'messages', title: labels.messages, active: openMenu === 'messages', icon: <MessageCircle className="w-[19px] h-[19px]" />, badge: hasUnreadDm ? 'crimson' : undefined },
+    { id: 'guide', title: labels.guide, active: openMenu === 'guide', icon: <BookOpen className="w-[19px] h-[19px]" /> },
+    { id: 'chambers', title: labels.chambers, active: openMenu === 'chambers', icon: <Compass className="w-[19px] h-[19px]" /> },
+  ];
+
+  return (
+    <>
+      <footer
+        ref={barRef}
+        data-sanctuary-dock="docked"
+        className="relative shrink-0 w-full z-40 pb-[env(safe-area-inset-bottom)] flex items-center justify-center pointer-events-none"
       >
-        {/* 1. Sacred Guides / Traditions */}
-        <button
-          type="button"
-          onClick={() => setOpenMenu((m) => (m === 'traditions' ? 'none' : 'traditions'))}
-          aria-label={labels.traditionsHeader}
-          aria-expanded={openMenu === 'traditions'}
-          title={labels.traditionsHeader}
-          className={`${iconBtnBase} ${
-            openMenu === 'traditions'
-              ? 'bg-[#D4AF6A]/22 text-[#7A5B1F] dark:text-[#F3D895]'
-              : isMeridian
-                ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-                : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
+        <ThemeAtmosphereLayer slot="dock-mist" />
+        <nav
+          aria-label="Temple Controls"
+          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-full liquid-glass-island max-w-full overflow-x-auto sm:overflow-visible no-scrollbar"
         >
-          <Sparkles className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className={expandingLabel}>{labels.traditions}</span>
-        </button>
+          {dockedButtons.map((btn) => (
+            <button
+              key={btn.id}
+              ref={(el) => {
+                btnRefs.current[btn.id] = el;
+              }}
+              type="button"
+              onClick={() => toggleMenu(btn.id)}
+              aria-label={btn.title}
+              aria-expanded={openMenu === btn.id}
+              title={btn.title}
+              className={dockBtnClass(btn.active)}
+            >
+              <span className="transition-transform duration-200 group-hover:scale-110">{btn.icon}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none hidden sm:block z-50 absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full liquid-glass-sheet text-[11px] font-medium text-white whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.45)] opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 transition-all duration-150"
+              >
+                {btn.title}
+              </span>
+              {btn.badge === 'gold' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.95)]"
+                />
+              )}
+              {btn.badge === 'crimson' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E04864] shadow-[0_0_8px_rgba(224,72,100,0.95)]"
+                />
+              )}
+            </button>
+          ))}
+        </nav>
+      </footer>
 
-        {/* 2. Spirit Animals & Bird */}
-        <button
-          type="button"
-          onClick={() => setOpenMenu((m) => (m === 'animals' ? 'none' : 'animals'))}
-          aria-label={labels.animals}
-          aria-expanded={openMenu === 'animals'}
-          title={labels.animals}
-          className={`${iconBtnBase} ${
-            openMenu === 'animals'
-              ? 'bg-[#D4AF6A]/22 text-[#7A5B1F] dark:text-[#F3D895]'
-              : isMeridian
-                ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-                : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          <PawPrint className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className={expandingLabel}>{labels.animals}</span>
-        </button>
-
-        {/* 3. Ambient Soundscapes Picker */}
-        <button
-          type="button"
-          onClick={() => setOpenMenu((m) => (m === 'ambience' ? 'none' : 'ambience'))}
-          aria-label={`${labels.rainforest}: ${activeSoundscapeMeta.labels[lang] || activeSoundscapeMeta.labels.en}`}
-          aria-expanded={openMenu === 'ambience'}
-          title={`${labels.rainforest} — ${activeSoundscapeMeta.labels[lang] || activeSoundscapeMeta.labels.en}`}
-          className={`${iconBtnBase} relative ${
-            openMenu === 'ambience' || audioState.asmrPlaying
-              ? isMeridian
-                ? 'bg-[#C83E4D]/28 text-[#F7DFAC]'
-                : 'bg-[#D4AF6A]/22 text-[#7A5B1F] dark:text-[#F3D895]'
-              : isMeridian
-                ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-                : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          <SoundscapeIcon
-            id={audioState.activeSoundscape}
-            className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform"
-          />
-          <span className={expandingLabel}>{labels.rainforest}</span>
-          {audioState.asmrPlaying && (
+      {/* STRICT PORTAL FLOATING LIQUID GLASS SHEET: blur(36px), rounded-3xl, spring scale animation, anchored cleanly above bottom dock */}
+      {typeof document !== 'undefined' &&
+        openMenu !== 'none' &&
+        coords &&
+        createPortal(
+          <div
+            ref={portalCardRef}
+            key={openMenu}
+            role="dialog"
+            aria-label={dockedButtons.find((b) => b.id === openMenu)?.title || 'Menu'}
+            style={{
+              position: 'fixed',
+              bottom: `${coords.bottom}px`,
+              left: `${coords.left}px`,
+              width: `${coords.width}px`,
+            }}
+            className="ios-spring-up z-[70] p-4 rounded-3xl liquid-glass-sheet text-[#F7F4F8]"
+          >
+            {renderPopoverBody()}
             <span
               aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#64A99A] shadow-[0_0_8px_rgba(100,169,154,0.9)]"
+              style={{ left: `${coords.caretX - 6}px` }}
+              className="pointer-events-none absolute -bottom-[6px] w-3 h-3 rotate-45 bg-[#1B101B]/80 backdrop-blur-2xl border-r border-b border-white/[0.16]"
             />
-          )}
-        </button>
-
-        {/* 4. Quick Mute / Unmute Audio Toggle */}
-        <button
-          type="button"
-          onClick={toggleRain}
-          aria-label={audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
-          title={audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
-          className={`${iconBtnBase} ${
-            audioState.asmrPlaying
-              ? isMeridian
-                ? 'text-[#E8C97E] hover:bg-white/10'
-                : 'text-[#7A5B1F] dark:text-[#E8C97E] hover:bg-black/6 dark:hover:bg-white/10'
-              : isMeridian
-                ? 'text-[#A99B90] hover:text-[#FFF8EE] hover:bg-white/10'
-                : 'text-[#5A5F72] dark:text-[#989286] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          {audioState.asmrPlaying ? (
-            <Volume2 className="w-[18px] h-[18px] shrink-0" />
-          ) : (
-            <VolumeX className="w-[18px] h-[18px] shrink-0" />
-          )}
-          <span className={expandingLabel}>
-            {audioState.asmrPlaying ? copy.soundOn : copy.soundOff}
-          </span>
-        </button>
-
-        <span aria-hidden="true" className="w-px h-5 bg-black/12 dark:bg-white/15 mx-0.5 shrink-0" />
-
-        {/* 5. Direct Messages */}
-        <button
-          type="button"
-          onClick={onOpenDm}
-          aria-label={labels.messages}
-          title={labels.messages}
-          className={`${iconBtnBase} relative ${
-            isMeridian
-              ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-              : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          <MessageCircle className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className={expandingLabel}>{labels.messages}</span>
-          {hasUnreadDm && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D4AF6A] shadow-[0_0_8px_rgba(212,175,106,0.95)]"
-            />
-          )}
-        </button>
-
-        {/* 6. Sanctuary Guide & Legal */}
-        <button
-          type="button"
-          onClick={onOpenGuide}
-          aria-label={labels.guide}
-          title={labels.guide}
-          className={`${iconBtnBase} ${
-            isMeridian
-              ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-              : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          <BookOpen className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className={expandingLabel}>{labels.guide}</span>
-        </button>
-
-        {/* 7. Chambers Quick Index (Crawlable SEO links) */}
-        <button
-          type="button"
-          onClick={() => setOpenMenu((m) => (m === 'chambers' ? 'none' : 'chambers'))}
-          aria-label="Karmakura Chambers"
-          aria-expanded={openMenu === 'chambers'}
-          title="Karmakura Chambers"
-          className={`${iconBtnBase} ${
-            openMenu === 'chambers'
-              ? 'bg-[#D4AF6A]/22 text-[#7A5B1F] dark:text-[#F3D895]'
-              : isMeridian
-                ? 'text-[#E5D8CC] hover:text-[#FFF8EE] hover:bg-white/10'
-                : 'text-[#2B2F3E] dark:text-[#E5DDD0] hover:text-[#141210] dark:hover:text-[#FAF6EE] hover:bg-black/6 dark:hover:bg-white/10'
-          }`}
-        >
-          <Compass className="w-[18px] h-[18px] shrink-0 group-hover:scale-110 transition-transform" />
-          <span className={expandingLabel}>Chambers</span>
-        </button>
-      </nav>
-    </div>
+          </div>,
+          document.body
+        )}
+    </>
   );
 };

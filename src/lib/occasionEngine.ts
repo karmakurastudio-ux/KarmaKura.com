@@ -18,6 +18,8 @@ export interface LiveOccasionGreeting {
   timeLabel: string;
   occasionTag: string;
   greetingLine: string;
+  greetingPrimary: string;
+  regionLabel: string;
   blessingNote: string;
 }
 
@@ -365,9 +367,9 @@ export function buildLiveOccasionGreeting(
   const cleanRegion = (profile.region || detectRegionFromTimezone()).trim();
   const timeGreeting = getTimeOfDayGreeting(date.getHours(), lang);
 
-  const greetingLine = cleanName
-    ? `${timeGreeting}, ${cleanName}${cleanRegion ? ` · ${cleanRegion}` : ''}`
-    : `${timeGreeting}${cleanRegion ? ` · ${cleanRegion}` : ''}`;
+  const greetingPrimary = cleanName ? `${timeGreeting}, ${cleanName}` : timeGreeting;
+  const regionLabel = cleanRegion;
+  const greetingLine = regionLabel ? `${greetingPrimary} · ${regionLabel}` : greetingPrimary;
 
   // Priority 1: User's exact birthday
   if (profile.dob && /^\d{4}-\d{2}-\d{2}$/.test(profile.dob)) {
@@ -387,6 +389,8 @@ export function buildLiveOccasionGreeting(
           en: 'Happy Birthday Today',
         }),
         greetingLine,
+        greetingPrimary,
+        regionLabel,
         blessingNote: t(lang, {
           th: 'รอบปีใหม่แห่งชีวิตของคุณเริ่มขึ้นวันนี้ ขอให้ปีนี้เต็มไปด้วยความอุ่นใจ สุขภาพดี และความสำเร็จที่งดงาม',
           ja: '今日から新しい太陽の1年が始まります。心穏やかで実り豊かな一年になりますように。',
@@ -409,6 +413,8 @@ export function buildLiveOccasionGreeting(
       timeLabel,
       occasionTag: holiday.tag,
       greetingLine,
+      greetingPrimary,
+      regionLabel,
       blessingNote: holiday.note,
     };
   }
@@ -430,6 +436,8 @@ export function buildLiveOccasionGreeting(
         en: 'Full Moon Illumination',
       }),
       greetingLine,
+      greetingPrimary,
+      regionLabel,
       blessingNote: t(lang, {
         th: 'แสงจันทร์เต็มดวงช่วยเผยคำตอบที่ชัดขึ้น เหมาะแก่การขอบคุณสิ่งดีๆ และปล่อยความกังวลลง',
         ja: '満月の光が心の霧を晴らしてくれます。これまでの歩みに感謝し、肩の荷を下ろしましょう。',
@@ -458,6 +466,8 @@ export function buildLiveOccasionGreeting(
         en: 'New Moon · Fresh Beginning',
       }),
       greetingLine,
+      greetingPrimary,
+      regionLabel,
       blessingNote: t(lang, {
         th: 'ท้องฟ้าเงียบสงบเหมาะกับการตั้งความตั้งใจใหม่ทีละเรื่อง โดยไม่ต้องรีบร้อน',
         ja: '静かな新月の空は、新しい意図をそっと心に種まくのに最良のタイミングです。',
@@ -478,6 +488,8 @@ export function buildLiveOccasionGreeting(
     timeLabel,
     occasionTag: dateLabel,
     greetingLine,
+    greetingPrimary,
+    regionLabel,
     blessingNote: WEEKDAY_BLESSINGS[weekdayIdx][lang],
   };
 }
