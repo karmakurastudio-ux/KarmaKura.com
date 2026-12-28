@@ -1,4 +1,4 @@
-# Cloudflare Pages HTTP Headers — Karmakura (https://karmakura.com)
+# Cloudflare Pages HTTP Headers — Karmakura (https://www.karmakura.com)
 # Ensures verified search crawlers (Googlebot, Googlebot-Image, Bingbot) are never blocked
 # and static image/media assets receive immutable edge & browser caching.
 
@@ -6,6 +6,7 @@
   X-Robots-Tag: index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate

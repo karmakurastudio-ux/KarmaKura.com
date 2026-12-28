@@ -1,8 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  setPersistence,
+  signInWithCredential,
   signInWithPopup,
   signOut,
   User,
@@ -42,7 +46,16 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
+
+// Persist Google sign-in across reloads and browser restarts
+const persistenceReady: Promise<void> =
+  typeof window !== 'undefined'
+    ? setPersistence(auth, browserLocalPersistence).catch(() =>
+        setPersistence(auth, browserSessionPersistence).catch(() => undefined)
+      )
+    : Promise.resolve();
 
 export enum OperationType {
   CREATE = 'create',
@@ -136,16 +149,125 @@ function sanitizeId(raw: string): string {
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
+  await persistenceReady;
+  try {
+    window.sessionStorage.removeItem('karmakura_manual_signout');
+  } catch {
+    // ignore storage errors
+  }
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signOutGoogle(): Promise<void> {
+  try {
+    window.sessionStorage.setItem('karmakura_manual_signout', '1');
+    const gsi = (window as unknown as {
+      google?: { accounts?: { id?: { disableAutoSelect?: () => void; cancel?: () => void } } };
+    }).google;
+    gsi?.accounts?.id?.disableAutoSelect?.();
+    gsi?.accounts?.id?.cancel?.();
+  } catch {
+    // ignore
+  }
   await signOut(auth);
 }
 
 export function subscribeAuth(callback: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth, callback);
+}
+
+let oneTapInitialized = false;
+
+function loadGoogleGsiScript(): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(false);
+  }
+  const win = window as unknown as {
+    google?: { accounts?: { id?: unknown } };
+  };
+  if (win.google?.accounts?.id) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-google-gsi="1"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.googleGsi = '1';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * Enables automatic Google One Tap / FedCM sign-in for returning visitors
+ * when no active Firebase session exists and the user did not manually sign out.
+ * Fails silently if blocked or unavailable.
+ */
+export async function startGoogleOneTapAutoSignIn(
+  onSignedIn?: (user: User) => void
+): Promise<void> {
+  if (oneTapInitialized || typeof window === 'undefined') return;
+  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+  if (!clientId) return;
+
+  try {
+    if (window.sessionStorage.getItem('karmakura_manual_signout') === '1') return;
+    // Skip inside third-party embedded iframes where One Tap is disallowed
+    if (window.self !== window.top) return;
+  } catch {
+    return;
+  }
+
+  if (auth.currentUser) return;
+  oneTapInitialized = true;
+
+  const loaded = await loadGoogleGsiScript();
+  if (!loaded || auth.currentUser) return;
+
+  type GsiIdApi = {
+    initialize: (cfg: {
+      client_id: string;
+      callback: (resp: { credential?: string }) => void;
+      auto_select?: boolean;
+      cancel_on_tap_outside?: boolean;
+      use_fedcm_for_prompt?: boolean;
+    }) => void;
+    prompt: () => void;
+  };
+  const gsiId = (window as unknown as { google?: { accounts?: { id?: GsiIdApi } } }).google
+    ?.accounts?.id;
+  if (!gsiId) return;
+
+  try {
+    gsiId.initialize({
+      client_id: clientId,
+      auto_select: true,
+      cancel_on_tap_outside: true,
+      use_fedcm_for_prompt: true,
+      callback: async (resp) => {
+        if (!resp?.credential) return;
+        try {
+          await persistenceReady;
+          const cred = GoogleAuthProvider.credential(resp.credential);
+          const result = await signInWithCredential(auth, cred);
+          onSignedIn?.(result.user);
+        } catch {
+          // Silent fallback: user can still click Sign in with Google manually
+        }
+      },
+    });
+    gsiId.prompt();
+  } catch {
+    // Silent fallback
+  }
 }
 
 export interface CloudSanctuarySyncData {

@@ -34,7 +34,7 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 const USER_COLUMNS = 'id, email, name, avatar_url, auth_provider, tier, ai_credits_remaining';
 
-const ALLOWED_PROD_ORIGINS = new Set(['https://karmakura.com', 'https://www.karmakura.com']);
+const ALLOWED_PROD_ORIGINS = new Set(['https://www.karmakura.com', 'https://karmakura.com']);
 
 function publicOrigin(request: Request, env: Env): string {
   const reqOrigin = new URL(request.url).origin.replace(/\/$/, '');
@@ -251,7 +251,6 @@ async function googleStart(request: Request, env: Env): Promise<Response> {
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    prompt: 'select_account',
   });
   const cookie = serializeCookie(
     OAUTH_COOKIE,

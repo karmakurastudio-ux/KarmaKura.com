@@ -135,7 +135,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     e.preventDefault();
     onSaveProfile({
       ...profile,
-      signedIn: true,
+      signedIn: Boolean(isGoogleAuth && googleUserEmail),
       name: name.trim() || defaultDisplayName,
       nickname: nickname.trim().slice(0, 40),
       email: (googleUserEmail || email).trim(),

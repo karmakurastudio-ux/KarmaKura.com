@@ -57,6 +57,7 @@ import {
   saveCloudReading,
   signInWithGooglePopup,
   signOutGoogle,
+  startGoogleOneTapAutoSignIn,
   subscribeAuth,
   syncCloudArchetypeState,
   syncCloudUserProfile,
@@ -614,12 +615,28 @@ export function App() {
     });
   }, [oracleSearch, lang]);
 
+  // Keep production sessions unified on https://www.karmakura.com so browser auth storage is never split
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'karmakura.com' && !document.referrer.toLowerCase().startsWith('https://www.karmakura.com')) {
+      const target = `https://www.karmakura.com${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.replace(target);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     const unsubscribe = subscribeAuth(async (user) => {
       if (!active) return;
       setGoogleUser(user);
-      if (!user) return;
+      if (!user) {
+        setProfile((prev) =>
+          prev.signedIn ? { ...prev, signedIn: false, email: '', photoURL: '' } : prev
+        );
+        void startGoogleOneTapAutoSignIn();
+        return;
+      }
 
       try {
         const bundle = await loadCloudUserProfileWithSync(user.uid);
@@ -958,7 +975,33 @@ export function App() {
       navigatePortal('home');
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          t(lang, {
+            th: 'โดเมน www.karmakura.com ยังไม่ได้รับอนุญาตใน Firebase Authentication กรุณาเพิ่ม www.karmakura.com ใน Authorized domains',
+            ja: 'www.karmakura.com は Firebase Authentication の承認済みドメインに未登録です。Authorized domains に追加してください。',
+            ko: 'www.karmakura.com이 Firebase Authentication의 승인된 도메인에 없습니다. Authorized domains에 추가해 주세요.',
+            zh: 'www.karmakura.com 尚未加入 Firebase Authentication 授權網域，請於 Authorized domains 中新增。',
+            vi: 'Tên miền www.karmakura.com chưa được cấp phép trong Firebase Authentication. Hãy thêm vào Authorized domains.',
+            hi: 'www.karmakura.com अभी Firebase Authentication के Authorized domains में नहीं जुड़ा है। कृपया इसे जोड़ें।',
+            es: 'www.karmakura.com aún no está autorizado en Firebase Authentication. Agrégalo en Authorized domains.',
+            en: 'www.karmakura.com is not yet authorized in Firebase Authentication. Add www.karmakura.com under Authorized domains.',
+          })
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          t(lang, {
+            th: 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ Google กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง',
+            ja: 'Google ログインのポップアップがブロックされました。www.karmakura.com のポップアップを許可して再試行してください。',
+            ko: '브라우저가 Google 로그인 팝업을 차단했습니다. www.karmakura.com의 팝업을 허용한 뒤 다시 시도해 주세요.',
+            zh: '瀏覽器封鎖了 Google 登入視窗，請允許 www.karmakura.com 的彈出視窗後再試。',
+            vi: 'Trình duyệt đã chặn cửa sổ đăng nhập Google. Vui lòng cho phép popup cho www.karmakura.com và thử lại.',
+            hi: 'ब्राउज़र ने Google साइन-इन पॉपअप रोक दिया है। कृपया www.karmakura.com के लिए पॉपअप की अनुमति दें और फिर प्रयास करें।',
+            es: 'Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes en www.karmakura.com e inténtalo de nuevo.',
+            en: 'Your browser blocked the Google Sign-In popup. Please allow popups for www.karmakura.com and try again.',
+          })
+        );
+      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         setAuthError(
           t(lang, {
             th: 'ไม่สามารถเชื่อมต่อบัญชี Google ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
@@ -2113,7 +2156,11 @@ export function App() {
             onGoogleSignOut={handleGoogleSignOut}
             onClose={() => setProfileModalOpen(false)}
             onSaveProfile={(next) => {
-              const sanitized: UserProfile = { ...next, voiceAutoRead: false };
+              const sanitized: UserProfile = {
+                ...next,
+                signedIn: Boolean(googleUser && next.signedIn && googleUser.email),
+                voiceAutoRead: false,
+              };
               const wasSignedIn = profile.signedIn;
               persistProfileUpdate(() => sanitized);
               if ((sanitized.nickname || sanitized.name) && sanitized.dob) {

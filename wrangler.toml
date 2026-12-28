@@ -27,7 +27,7 @@ enabled = true
 
 # Public, non-secret settings.
 [vars]
-PUBLIC_ORIGIN = "https://karmakura.com"
+PUBLIC_ORIGIN = "https://www.karmakura.com"
 MAIL_FROM = "Karmakura <login@karmakura.com>"
 
 # Static Vite build. Only /api/* runs the Worker; everything else is served straight
