@@ -6,6 +6,7 @@ import {
   Cloud,
   Globe,
   Loader2,
+  Mail,
   Moon,
   Sun,
   User,
@@ -33,6 +34,8 @@ interface StepOnboardingGateProps {
   onSelectLanguage: (lang: Language) => void;
   onToggleDarkMode: () => void;
   onGoogleSignIn?: () => Promise<void>;
+  onRequestEmailOtp?: (email: string) => Promise<{ ok: boolean; message?: string }>;
+  onVerifyEmailOtp?: (email: string, code: string) => Promise<{ ok: boolean; message?: string }>;
   onContinueAsGuest?: () => void;
   onComplete: (payload: { name: string; dob: string; gender: GenderOption }) => void;
 }
@@ -111,6 +114,8 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
   onSelectLanguage,
   onToggleDarkMode,
   onGoogleSignIn,
+  onRequestEmailOtp,
+  onVerifyEmailOtp,
   onContinueAsGuest,
   onComplete,
 }) => {
@@ -120,6 +125,11 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
   const [gender, setGender] = useState<GenderOption>(initialGender);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [visualLoadError, setVisualLoadError] = useState(false);
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpFeedback, setOtpFeedback] = useState<string | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const prevSignedInRef = useRef(signedIn);
 
@@ -545,35 +555,205 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
               ) : (
                 onGoogleSignIn && (
                   <div className="space-y-2">
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void onGoogleSignIn()}
-                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-black/15 dark:border-[#D4AF6A]/40 bg-[#FAF7F1] hover:bg-[#F2ECE0] dark:bg-[#171C2E] dark:hover:bg-[#1E253D] text-[#141210] dark:text-[#FAF6EE] text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]"
-                    >
-                      {authBusy ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-[#D4AF6A] shrink-0" />
-                      ) : (
-                        <GoogleMark className="w-4 h-4 shrink-0" />
+                    <div className="flex items-stretch gap-2">
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => void onGoogleSignIn()}
+                        className="flex-1 min-h-[42px] px-4 py-2 rounded-xl border border-black/15 dark:border-[#C9A25E]/40 bg-[#FAF7F1] hover:bg-[#F2ECE0] dark:bg-[#171310]/90 dark:hover:bg-[#211B16] text-[#141210] dark:text-[#F3ECE0] text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A25E]"
+                      >
+                        {authBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-[#C9A25E] shrink-0" />
+                        ) : (
+                          <GoogleMark className="w-4 h-4 shrink-0" />
+                        )}
+                        <span className="whitespace-nowrap">
+                          {t(lang, {
+                            th: 'ดำเนินการต่อด้วย Google',
+                            ja: 'Google で続行',
+                            ko: 'Google로 계속하기',
+                            zh: '使用 Google 繼續',
+                            vi: 'Tiếp tục với Google',
+                            hi: 'Google के साथ जारी रखें',
+                            es: 'Continuar con Google',
+                            en: 'Continue with Google',
+                          })}
+                        </span>
+                      </button>
+
+                      {onRequestEmailOtp && onVerifyEmailOtp && (
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          onClick={() => {
+                            setOtpOpen((v) => !v);
+                            setOtpFeedback(null);
+                          }}
+                          aria-expanded={otpOpen}
+                          className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A25E] ${
+                            otpOpen
+                              ? 'border-[#C9A25E]/55 bg-[#C9A25E]/14 text-[#8A6D3B] dark:text-[#EAD5A7]'
+                              : 'border-black/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.04] text-[#4E5366] dark:text-[#C5BEB2] hover:text-[#141210] dark:hover:text-[#F3ECE0]'
+                          }`}
+                        >
+                          <Mail className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {t(lang, {
+                              th: 'รหัสอีเมล',
+                              ja: 'メール認証',
+                              ko: '이메일 코드',
+                              zh: '信箱驗證',
+                              vi: 'Mã Email',
+                              hi: 'ईमेल कोड',
+                              es: 'Código',
+                              en: 'Email OTP',
+                            })}
+                          </span>
+                        </button>
                       )}
-                      <span className="whitespace-nowrap">
-                        {t(lang, {
-                          th: 'ดำเนินการต่อด้วย Google',
-                          ja: 'Google で続行',
-                          ko: 'Google로 계속하기',
-                          zh: '使用 Google 繼續',
-                          vi: 'Tiếp tục với Google',
-                          hi: 'Google के साथ जारी रखें',
-                          es: 'Continuar con Google',
-                          en: 'Continue with Google',
-                        })}
-                      </span>
-                    </button>
+                    </div>
 
                     {authError && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300 text-center leading-snug" role="status">
-                        {authError}
-                      </p>
+                      <div
+                        role="status"
+                        className="rounded-xl px-3 py-2 bg-amber-950/35 border border-[#C9A25E]/30 text-[11.5px] text-amber-800 dark:text-[#EAD5A7] flex flex-wrap items-center justify-between gap-2 leading-snug"
+                      >
+                        <span className="min-w-0 flex-1">{authError}</span>
+                        {onContinueAsGuest && (
+                          <button
+                            type="button"
+                            onClick={onContinueAsGuest}
+                            className="shrink-0 underline underline-offset-2 font-semibold text-[#8A6D3B] dark:text-[#F3DFB6] hover:opacity-85"
+                          >
+                            {t(lang, {
+                              th: 'เข้าแบบผู้เยี่ยมชม',
+                              ja: 'ゲストで入る',
+                              ko: '게스트로 입장',
+                              zh: '訪客進入',
+                              vi: 'Vào dạng Khách',
+                              hi: 'अतिथि प्रवेश',
+                              es: 'Entrar como invitado',
+                              en: 'Continue as Guest',
+                            })}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {otpOpen && onRequestEmailOtp && onVerifyEmailOtp && (
+                      <div className="rounded-xl p-2.5 bg-[#FAF7F1] dark:bg-[#12100E]/85 border border-black/10 dark:border-[#C9A25E]/28 space-y-2">
+                        {!otpSent ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="email"
+                              inputMode="email"
+                              autoComplete="email"
+                              value={otpEmail}
+                              onChange={(e) => {
+                                setOtpEmail(e.target.value);
+                                setOtpFeedback(null);
+                              }}
+                              placeholder="name@example.com"
+                              aria-label="Email address"
+                              className="flex-1 min-w-0 h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-[#1A1512] border border-black/12 dark:border-[#C9A25E]/25 text-[#141210] dark:text-[#F3ECE0] placeholder:text-[#7A7E8F] dark:placeholder:text-[#8E867B] focus:outline-none focus:border-[#C9A25E]"
+                            />
+                            <button
+                              type="button"
+                              disabled={authBusy || !otpEmail.trim()}
+                              onClick={async () => {
+                                const res = await onRequestEmailOtp(otpEmail);
+                                if (res.ok) {
+                                  setOtpSent(true);
+                                  setOtpFeedback(null);
+                                } else {
+                                  setOtpFeedback(res.message || null);
+                                }
+                              }}
+                              className="h-9 px-3 rounded-lg bg-[#C9A25E]/20 hover:bg-[#C9A25E]/30 border border-[#C9A25E]/40 text-[11.5px] font-semibold text-[#6F511A] dark:text-[#EAD5A7] disabled:opacity-50 whitespace-nowrap transition-colors"
+                            >
+                              {t(lang, {
+                                th: 'ส่งรหัส',
+                                ja: '送信',
+                                ko: '코드 전송',
+                                zh: '寄送驗證碼',
+                                vi: 'Gửi mã',
+                                hi: 'कोड भेजें',
+                                es: 'Enviar',
+                                en: 'Send Code',
+                              })}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              maxLength={6}
+                              value={otpCode}
+                              onChange={(e) => {
+                                setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6));
+                                setOtpFeedback(null);
+                              }}
+                              placeholder="6-digit code"
+                              aria-label="6-digit verification code"
+                              className="flex-1 min-w-0 h-9 px-3 rounded-lg text-xs font-mono-tabular tracking-[0.2em] font-semibold bg-white dark:bg-[#1A1512] border border-black/12 dark:border-[#C9A25E]/25 text-[#141210] dark:text-[#F3ECE0] placeholder:tracking-normal placeholder:font-sans placeholder:text-[#7A7E8F] dark:placeholder:text-[#8E867B] focus:outline-none focus:border-[#C9A25E]"
+                            />
+                            <button
+                              type="button"
+                              disabled={authBusy || otpCode.length !== 6}
+                              onClick={async () => {
+                                const res = await onVerifyEmailOtp(otpEmail, otpCode);
+                                if (res.ok) {
+                                  setOtpOpen(false);
+                                  setOtpSent(false);
+                                  setOtpCode('');
+                                  setOtpFeedback(null);
+                                } else {
+                                  setOtpFeedback(res.message || null);
+                                }
+                              }}
+                              className="h-9 px-3 rounded-lg bg-[#C9A25E] text-[#12100E] text-[11.5px] font-bold disabled:opacity-50 whitespace-nowrap transition-opacity"
+                            >
+                              {t(lang, {
+                                th: 'ยืนยัน',
+                                ja: '確認',
+                                ko: '확인',
+                                zh: '驗證',
+                                vi: 'Xác nhận',
+                                hi: 'सत्यापित करें',
+                                es: 'Verificar',
+                                en: 'Verify',
+                              })}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOtpSent(false);
+                                setOtpCode('');
+                                setOtpFeedback(null);
+                              }}
+                              className="h-9 px-2 text-[11px] text-[#6B6F82] dark:text-[#9FA5B8] hover:text-[#141210] dark:hover:text-[#F3ECE0]"
+                            >
+                              {t(lang, {
+                                th: 'เปลี่ยน',
+                                ja: '戻る',
+                                ko: '변경',
+                                zh: '返回',
+                                vi: 'Đổi',
+                                hi: 'बदलें',
+                                es: 'Atrás',
+                                en: 'Back',
+                              })}
+                            </button>
+                          </div>
+                        )}
+                        {otpFeedback && (
+                          <p className="text-[11px] text-amber-700 dark:text-[#EAD5A7] leading-snug" role="status">
+                            {otpFeedback}
+                          </p>
+                        )}
+                      </div>
                     )}
 
                     <div className="flex items-center gap-3" aria-hidden="true">

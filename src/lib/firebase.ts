@@ -29,6 +29,7 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { t } from './i18n';
 import type { ArchetypeResult } from '../data/archetype64Data';
 import {
   ElementAffinity,
@@ -146,6 +147,85 @@ function clampInt(val: number | undefined, min: number, max: number): number {
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   return cleaned || `entry_${Date.now()}`;
+}
+
+export function getFirebaseAuthErrorCode(error: unknown): string {
+  if (!error || typeof error !== 'object') return '';
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : '';
+}
+
+export function isUnauthorizedDomainError(error: unknown): boolean {
+  const code = getFirebaseAuthErrorCode(error);
+  if (code === 'auth/unauthorized-domain') return true;
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return msg.includes('auth/unauthorized-domain');
+}
+
+/**
+ * Maps Firebase Authentication errors to calm, user-facing localized copy.
+ * Raw Firebase error codes and setup instructions are NEVER exposed in UI copy
+ * and are logged via `console.warn` only in development builds.
+ */
+export function mapFirebaseAuthError(error: unknown, lang: Language): string | null {
+  const code = getFirebaseAuthErrorCode(error);
+  if (import.meta.env.DEV) {
+    console.warn('[Karmakura Auth] Firebase sign-in error:', code || 'unknown', error);
+  }
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return null;
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return t(lang, {
+      th: 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาตป๊อปอัปหรือดำเนินการต่อแบบผู้เยี่ยมชม',
+      ja: 'サインイン画面がブロックされました。ポップアップを許可するか、ゲストとしてお進みください。',
+      ko: '로그인 창이 차단되었습니다. 팝업을 허용하거나 게스트로 계속 진행해 주세요.',
+      zh: '瀏覽器封鎖了登入視窗，請允許彈出視窗或先以訪客身分繼續。',
+      vi: 'Trình duyệt đã chặn cửa sổ đăng nhập. Vui lòng cho phép popup hoặc tiếp tục dạng Khách.',
+      hi: 'ब्राउज़र ने साइन-इन विंडो रोक दी है। पॉपअप की अनुमति दें या अतिथि के रूप में जारी रखें।',
+      es: 'Tu navegador bloqueó la ventana de acceso. Permite ventanas emergentes o continúa como invitado.',
+      en: 'Your browser blocked the sign-in window. Allow popups or continue as Guest.',
+    });
+  }
+
+  if (isUnauthorizedDomainError(error)) {
+    return t(lang, {
+      th: 'การเข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานบนโดเมนนี้ชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+      ja: 'このドメインでは現在 Google サインインをご利用いただけません。ゲストとして続けるか、しばらくしてからお試しください。',
+      ko: '이 도메인에서는 현재 Google 로그인을 사용할 수 없습니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+      zh: '此網域暫時無法使用 Google 登入，請先以訪客身分繼續或稍後再試。',
+      vi: 'Đăng nhập Google tạm thời không khả dụng trên tên miền này. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+      hi: 'इस डोमेन पर Google साइन-इन अस्थायी रूप से अनुपलब्ध है। अतिथि के रूप में जारी रखें या कुछ समय बाद पुनः प्रयास करें।',
+      es: 'El acceso con Google no está disponible temporalmente en este dominio. Continúa como invitado o inténtalo más tarde.',
+      en: 'Google Sign-In is temporarily unavailable on this domain. Continue as Guest or try again shortly.',
+    });
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return t(lang, {
+      th: 'การเชื่อมต่อขัดข้องชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่อีกครั้ง',
+      ja: '通信が不安定です。ゲストとして続けるか、しばらくしてからもう一度お試しください。',
+      ko: '네트워크 연결이 불안정합니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+      zh: '網路連線暫時不穩定，請先以訪客身分繼續或稍後重試。',
+      vi: 'Kết nối mạng tạm gián đoạn. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+      hi: 'नेटवर्क कनेक्शन अस्थायी रूप से बाधित है। अतिथि के रूप में जारी रखें या पुनः प्रयास करें।',
+      es: 'Error temporal de conexión. Continúa como invitado o inténtalo de nuevo.',
+      en: 'Connection interrupted. Continue as Guest or try again shortly.',
+    });
+  }
+
+  return t(lang, {
+    th: 'การเข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+    ja: 'Google サインインは一時的にご利用いただけません。ゲストとして続けるか、しばらくしてからお試しください。',
+    ko: 'Google 로그인이 일시적으로 제한됩니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+    zh: 'Google 登入暫時無法使用，請先以訪客身分繼續或稍後再試。',
+    vi: 'Đăng nhập Google tạm thời không khả dụng. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+    hi: 'Google साइन-इन अस्थायी रूप से अनुपलब्ध है। अतिथि के रूप में जारी रखें या कुछ समय बाद पुनः प्रयास करें।',
+    es: 'El acceso con Google no está disponible temporalmente. Continúa como invitado o inténtalo más tarde.',
+    en: 'Google Sign-In is temporarily unavailable. Continue as Guest or try again shortly.',
+  });
 }
 
 export async function signInWithGooglePopup(): Promise<User> {
@@ -317,8 +397,11 @@ export async function startGoogleOneTapAutoSignIn(
           if (result.user) {
             onSignedIn?.(result.user);
           }
-        } catch {
-          // Silently ignore One Tap credential failures — user can still click Google Sign-In or Guest
+        } catch (err) {
+          if (import.meta.env.DEV) {
+            console.warn('[Karmakura Auth] Google One Tap credential fallback:', getFirebaseAuthErrorCode(err) || 'unknown', err);
+          }
+          // Silently ignore One Tap credential failures — user can still click Google Sign-In, Email OTP, or Guest
         }
       },
     });
@@ -326,8 +409,11 @@ export async function startGoogleOneTapAutoSignIn(
     gsi.prompt(() => {
       // Silently ignore dismissed / suppressed states without showing any error
     });
-  } catch {
-    // Silent fallback — never surface console or UI errors for opportunistic auto-login
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.warn('[Karmakura Auth] Google One Tap unavailable:', err);
+    }
+    // Silent fallback — never surface UI errors for opportunistic auto-login
   }
 }
 

@@ -38,8 +38,13 @@ const USER_COLUMNS = 'id, email, name, avatar_url, auth_provider, tier, ai_credi
 
 function publicOrigin(request: Request, env: Env): string {
   const reqOrigin = new URL(request.url).origin.replace(/\/$/, '');
-  if (ALLOWED_ORIGINS.has(reqOrigin)) return reqOrigin;
-  return (env.PUBLIC_ORIGIN || reqOrigin).replace(/\/$/, '');
+  const configured = (env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
+  // On production apex or www hosts, always anchor OAuth callbacks to the canonical
+  // PUBLIC_ORIGIN (https://www.karmakura.com) while sharing Domain=.karmakura.com cookies.
+  if (ALLOWED_ORIGINS.has(reqOrigin)) {
+    return ALLOWED_ORIGINS.has(configured) ? configured : reqOrigin;
+  }
+  return configured || reqOrigin;
 }
 
 function publicUser(user: SessionUser, env: Env) {

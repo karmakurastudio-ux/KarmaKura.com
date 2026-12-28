@@ -52,9 +52,11 @@ import {
   deleteCloudReading,
   deriveDisplayNameFromGoogleUser,
   EmpowermentLogEntry,
+  isUnauthorizedDomainError,
   loadCloudEmpowermentLogs,
   loadCloudReadings,
   loadCloudUserProfileWithSync,
+  mapFirebaseAuthError,
   saveCloudEmpowermentLog,
   saveCloudReading,
   signInWithGooglePopup,
@@ -458,6 +460,8 @@ export function App() {
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const [isAuthResolved, setIsAuthResolved] = useState(false);
   const authInitGuardRef = useRef(false);
+  const oneTapGuardRef = useRef(false);
+  const workerSessionGuardRef = useRef(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -714,6 +718,52 @@ export function App() {
         authInitGuardRef.current = true;
 
         if (!user) {
+          // One-time check for an existing Worker Email OTP / server session (never loops or retries)
+          let workerEmail = '';
+          let workerName = '';
+          let workerAvatar = '';
+          if (!workerSessionGuardRef.current && typeof window !== 'undefined') {
+            workerSessionGuardRef.current = true;
+            try {
+              const controller = new AbortController();
+              const timer = window.setTimeout(() => controller.abort(), 2500);
+              const resp = await fetch('/api/auth/me', {
+                method: 'GET',
+                credentials: 'include',
+                signal: controller.signal,
+              });
+              window.clearTimeout(timer);
+              if (resp.ok) {
+                const payload = (await resp.json().catch(() => null)) as {
+                  user?: { email?: string; name?: string | null; avatarUrl?: string | null };
+                } | null;
+                if (payload?.user?.email) {
+                  workerEmail = payload.user.email.trim();
+                  workerName = (payload.user.name || '').trim();
+                  workerAvatar = (payload.user.avatarUrl || '').trim();
+                }
+              }
+            } catch {
+              // Silent fallback to Guest Sanctuary on network error, 401/403, or timeout
+            }
+          }
+
+          if (!active) return;
+
+          if (workerEmail) {
+            setGoogleUser(null);
+            setProfile((prev) => ({
+              ...prev,
+              signedIn: true,
+              email: workerEmail,
+              name: prev.name || workerName,
+              nickname: prev.nickname || workerName || prev.name,
+              photoURL: workerAvatar || prev.photoURL,
+            }));
+            setIsAuthResolved(true);
+            return;
+          }
+
           // Clear stale local auth state BEFORE updating React state so no loop can re-read it.
           clearStaleLocalAuthState();
           cancelGoogleAutoSelect();
@@ -800,7 +850,9 @@ export function App() {
             setEmpowermentLogs(logsResult.value);
           }
         } catch (err) {
-          console.warn('Cloud sanctuary sync fallback:', err);
+          if (import.meta.env.DEV) {
+            console.warn('[Karmakura Auth] Cloud sanctuary sync fallback:', err);
+          }
           const errMsg = err instanceof Error ? err.message : String(err);
           // Only drop auth state on genuine token invalidation, never on transient Firestore hiccups
           if (errMsg.includes('unauthenticated')) {
@@ -815,7 +867,9 @@ export function App() {
         }
       });
     } catch (err) {
-      console.error('Auth initialization failed; falling back to Guest Sanctuary:', err);
+      if (import.meta.env.DEV) {
+        console.warn('[Karmakura Auth] Auth init failed; falling back to Guest Sanctuary:', err);
+      }
       authInitGuardRef.current = true;
       clearStaleLocalAuthState();
       setGoogleUser(null);
@@ -982,12 +1036,14 @@ export function App() {
     }
   };
 
-  // Opportunistic one-time Google One Tap auto-login on first-time landing (strictly guarded against loops & errors)
+  // Opportunistic strictly one-time Google One Tap auto-login on first-time landing
   useEffect(() => {
-    if (!isAuthResolved || onboardingComplete || googleUser) return;
+    if (oneTapGuardRef.current) return;
+    if (!isAuthResolved || onboardingComplete || googleUser || (profile.signedIn && profile.email)) return;
     if (isAuthRouteOrErrorCallback()) return;
+    oneTapGuardRef.current = true;
     void startGoogleOneTapAutoSignIn();
-  }, [isAuthResolved, onboardingComplete, googleUser]);
+  }, [isAuthResolved, onboardingComplete, googleUser, profile.signedIn, profile.email]);
 
   const handleCompleteOnboarding = useCallback(
     (payload: { name: string; dob: string; gender: UserProfile['gender'] }) => {
@@ -1131,40 +1187,177 @@ export function App() {
         navigatePortal('home');
       }
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
+      if (isUnauthorizedDomainError(err)) {
+        // Latch guards and clear any stale local auth flags so unauthorized-domain never loops or retries
+        oneTapGuardRef.current = true;
+        authInitGuardRef.current = true;
+        cancelGoogleAutoSelect();
+        if (!googleUser) {
+          clearStaleLocalAuthState();
+        }
+        setIsAuthResolved(true);
+      }
+      const friendlyMessage = mapFirebaseAuthError(err, lang);
+      if (friendlyMessage) {
+        setAuthError(friendlyMessage);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleRequestEmailOtp = async (rawEmail: string): Promise<{ ok: boolean; message?: string }> => {
+    const email = rawEmail.trim().toLowerCase();
+    if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(email)) {
+      return {
+        ok: false,
+        message: t(lang, {
+          th: 'กรุณากรอกอีเมลให้ถูกต้อง',
+          ja: '有効なメールアドレスを入力してください。',
+          ko: '올바른 이메일 주소를 입력해 주세요.',
+          zh: '請輸入有效的電子郵件地址。',
+          vi: 'Vui lòng nhập địa chỉ email hợp lệ.',
+          hi: 'कृपया एक मान्य ईमेल पता दर्ज करें।',
+          es: 'Introduce un correo electrónico válido.',
+          en: 'Please enter a valid email address.',
+        }),
+      };
+    }
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const resp = await fetch('/api/auth/otp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email }),
+      });
+      if (!resp.ok) {
+        if (import.meta.env.DEV) {
+          console.warn('[Karmakura Auth] Email OTP request failed:', resp.status);
+        }
+        return {
+          ok: false,
+          message: t(lang, {
+            th: 'ไม่สามารถส่งรหัสยืนยันได้ในขณะนี้ ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+            ja: '現在確認コードを送信できません。ゲストとして続けるか、しばらくしてからお試しください。',
+            ko: '지금은 인증 코드를 보낼 수 없습니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+            zh: '暫時無法寄送驗證碼，請先以訪客身分繼續或稍後再試。',
+            vi: 'Hiện không thể gửi mã xác nhận. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+            hi: 'इस समय सत्यापन कोड नहीं भेजा जा सका। अतिथि के रूप में जारी रखें या बाद में प्रयास करें।',
+            es: 'No pudimos enviar el código ahora. Continúa como invitado o inténtalo más tarde.',
+            en: 'Email code is temporarily unavailable. Continue as Guest or try again shortly.',
+          }),
+        };
+      }
+      return { ok: true };
+    } catch (err) {
       if (import.meta.env.DEV) {
-        console.warn('[Karmakura Auth] Google Sign-In error:', code || 'unknown', err);
+        console.warn('[Karmakura Auth] Email OTP request error:', err);
       }
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        // User dismissed the popup — keep UI calm with no error banner
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError(
-          t(lang, {
-            th: 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาตป๊อปอัปหรือดำเนินการต่อแบบผู้เยี่ยมชม',
-            ja: 'サインイン画面がブロックされました。ポップアップを許可するか、ゲストとしてお進みください。',
-            ko: '로그인 창이 차단되었습니다. 팝업을 허용하거나 게스트로 계속 진행해 주세요.',
-            zh: '瀏覽器封鎖了登入視窗，請允許彈出視窗或先以訪客身分繼續。',
-            vi: 'Trình duyệt đã chặn cửa sổ đăng nhập. Vui lòng cho phép popup hoặc tiếp tục dạng Khách.',
-            hi: 'ब्राउज़र ने साइन-इन विंडो रोक दी है। पॉपअप की अनुमति दें या अतिथि के रूप में जारी रखें।',
-            es: 'Tu navegador bloqueó la ventana de acceso. Permite ventanas emergentes o continúa como invitado.',
-            en: 'Your browser blocked the sign-in window. Allow popups or continue as Guest.',
-          })
-        );
-      } else {
-        // Map auth/unauthorized-domain and all other technical auth errors to a calm user-facing message
-        setAuthError(
-          t(lang, {
-            th: 'การเข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
-            ja: 'Google サインインは一時的にご利用いただけません。ゲストとして続けるか、しばらくしてからお試しください。',
-            ko: 'Google 로그인이 일시적으로 제한됩니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
-            zh: 'Google 登入暫時無法使用，請先以訪客身分繼續或稍後再試。',
-            vi: 'Đăng nhập Google tạm thời không khả dụng. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
-            hi: 'Google साइन-इन अस्थायी रूप से अनुपलब्ध है। अतिथि के रूप में जारी रखें या कुछ समय बाद पुनः प्रयास करें।',
-            es: 'El acceso con Google no está disponible temporalmente. Continúa como invitado o inténtalo más tarde.',
-            en: 'Google Sign-In is temporarily unavailable. Continue as Guest or try again shortly.',
-          })
-        );
+      return {
+        ok: false,
+        message: t(lang, {
+          th: 'การเชื่อมต่อขัดข้องชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+          ja: '通信が不安定です。ゲストとして続けるか、しばらくしてからお試しください。',
+          ko: '네트워크 연결이 불안정합니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+          zh: '網路連線暫時中斷，請先以訪客身分繼續或稍後再試。',
+          vi: 'Kết nối tạm gián đoạn. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+          hi: 'कनेक्शन अस्थायी रूप से बाधित है। अतिथि के रूप में जारी रखें या बाद में प्रयास करें।',
+          es: 'Conexión interrumpida. Continúa como invitado o inténtalo más tarde.',
+          en: 'Connection interrupted. Continue as Guest or try again shortly.',
+        }),
+      };
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (
+    rawEmail: string,
+    rawCode: string
+  ): Promise<{ ok: boolean; message?: string }> => {
+    const email = rawEmail.trim().toLowerCase();
+    const code = rawCode.replace(/\D+/g, '').slice(0, 6);
+    if (code.length !== 6) {
+      return {
+        ok: false,
+        message: t(lang, {
+          th: 'กรุณากรอกรหัส 6 หลักที่ได้รับทางอีเมล',
+          ja: 'メールに届いた6桁のコードを入力してください。',
+          ko: '이메일로 받은 6자리 코드를 입력해 주세요.',
+          zh: '請輸入信箱收到的 6 位數驗證碼。',
+          vi: 'Vui lòng nhập mã 6 chữ số đã gửi qua email.',
+          hi: 'कृपया ईमेल पर प्राप्त 6 अंकों का कोड दर्ज करें।',
+          es: 'Introduce el código de 6 dígitos enviado a tu correo.',
+          en: 'Enter the 6-digit code sent to your email.',
+        }),
+      };
+    }
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const resp = await fetch('/api/auth/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, code }),
+      });
+      if (!resp.ok) {
+        if (import.meta.env.DEV) {
+          console.warn('[Karmakura Auth] Email OTP verify failed:', resp.status);
+        }
+        return {
+          ok: false,
+          message: t(lang, {
+            th: 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว กรุณาลองใหม่หรือดำเนินการต่อแบบผู้เยี่ยมชม',
+            ja: 'コードが無効または期限切れです。もう一度お試しいただくかゲストとして続行してください。',
+            ko: '코드가 올바르지 않거나 만료되었습니다. 다시 시도하거나 게스트로 계속하세요.',
+            zh: '驗證碼無效或已過期，請重新輸入或以訪客身分繼續。',
+            vi: 'Mã không hợp lệ hoặc đã hết hạn. Vui lòng thử lại hoặc tiếp tục dạng Khách.',
+            hi: 'कोड अमान्य या समाप्त हो गया है। पुनः प्रयास करें या अतिथि के रूप में जारी रखें।',
+            es: 'Código inválido o caducado. Inténtalo de nuevo o continúa como invitado.',
+            en: 'That code is invalid or expired. Try again or continue as Guest.',
+          }),
+        };
       }
+      const data = (await resp.json().catch(() => null)) as {
+        user?: { email?: string; name?: string | null; avatarUrl?: string | null };
+      } | null;
+      const verifiedEmail = (data?.user?.email || email).trim();
+      const verifiedName = (data?.user?.name || '').trim();
+      const verifiedAvatar = (data?.user?.avatarUrl || '').trim();
+      setProfile((prev) => ({
+        ...prev,
+        signedIn: true,
+        email: verifiedEmail,
+        name: prev.name || verifiedName,
+        nickname: prev.nickname || verifiedName || prev.name,
+        photoURL: verifiedAvatar || prev.photoURL,
+        preferredLang: lang,
+        voiceAutoRead: false,
+      }));
+      handleDismissFirstVisit();
+      setJustLoggedIn(true);
+      setProfileModalOpen(false);
+      return { ok: true };
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.warn('[Karmakura Auth] Email OTP verify error:', err);
+      }
+      return {
+        ok: false,
+        message: t(lang, {
+          th: 'ไม่สามารถยืนยันรหัสได้ในขณะนี้ ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+          ja: '現在コードを確認できません。ゲストとして続けるか、しばらくしてからお試しください。',
+          ko: '지금은 코드를 확인할 수 없습니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+          zh: '暫時無法驗證代碼，請先以訪客身分繼續或稍後再試。',
+          vi: 'Hiện không thể xác minh mã. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+          hi: 'इस समय कोड सत्यापित नहीं हो सका। अतिथि के रूप में जारी रखें या बाद में प्रयास करें।',
+          es: 'No pudimos verificar el código ahora. Continúa como invitado o inténtalo más tarde.',
+          en: 'Could not verify code right now. Continue as Guest or try again shortly.',
+        }),
+      };
     } finally {
       setAuthBusy(false);
     }
@@ -1175,7 +1368,10 @@ export function App() {
     setAuthError(null);
     try {
       clearStaleLocalAuthState();
-      await signOutGoogle();
+      await Promise.allSettled([
+        signOutGoogle(),
+        fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }),
+      ]);
       setGoogleUser(null);
       setJustLoggedIn(false);
       setProfile((prev) => ({
@@ -1574,7 +1770,10 @@ export function App() {
         onSelectLanguage={handleSelectLanguage}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onGoogleSignIn={handleGoogleSignIn}
+        onRequestEmailOtp={handleRequestEmailOtp}
+        onVerifyEmailOtp={handleVerifyEmailOtp}
         onContinueAsGuest={() => {
+          setAuthError(null);
           saveOnboardingState({
             name: profile.nickname || profile.name || '',
             dob: profile.dob || '',
