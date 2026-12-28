@@ -1251,7 +1251,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </button>
               </div>
 
-              {/* Sanctuary Themes (Obsidian Blood Default + 9 Atmospheric Themes with Preview Aura) */}
+              {/* Sanctuary Themes (4 Handcrafted Bespoke Worlds) */}
               <div className="space-y-2.5 pt-1" onMouseLeave={() => setPreviewTheme(null)}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4AF6A]">
@@ -1273,19 +1273,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         key={id}
                         onMouseEnter={() => setPreviewTheme(id)}
                         className="relative overflow-hidden rounded-xl border transition-all flex items-center gap-2 p-2.5"
-                        style={
-                          selected || previewing
-                            ? {
-                                borderColor: selected ? `${item.ledHex}99` : `${item.ledHex}55`,
-                                background: selected
-                                  ? `linear-gradient(135deg, ${item.ledHex}24 0%, rgba(16, 13, 18, 0.72) 100%)`
-                                  : `linear-gradient(135deg, ${item.ledHex}14 0%, rgba(255, 255, 255, 0.04) 100%)`,
-                              }
-                            : {
-                                borderColor: 'rgba(255,255,255,0.1)',
-                                background: 'rgba(255,255,255,0.03)',
-                              }
-                        }
+                        style={{
+                          borderColor: selected
+                            ? item.borderHex
+                            : previewing
+                              ? `${item.borderHex}AA`
+                              : `${item.borderHex}55`,
+                          background: item.isLight
+                            ? 'linear-gradient(135deg, #FAF8F6 0%, #F4E9ED 100%)'
+                            : `linear-gradient(135deg, ${item.surfaceSecondaryHex} 0%, ${item.surfaceHex} 100%)`,
+                        }}
                       >
                         {(selected || previewing) && (
                           <span
@@ -1308,22 +1305,31 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         >
                           <span
                             aria-hidden="true"
-                            className="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center ring-1 ring-white/20 shadow-inner"
-                            style={{ background: item.swatch }}
+                            className="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center shadow-inner"
+                            style={{
+                              background: item.swatch,
+                              boxShadow: `inset 0 0 0 1px ${item.borderHex}66`,
+                            }}
                           >
                             <KarmakuraLogoMark themeId={id} className="w-6 h-6" />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold text-[#F5ECE6] leading-tight flex items-center justify-between gap-1">
+                            <div
+                              className="text-xs font-semibold leading-tight flex items-center justify-between gap-1"
+                              style={{ color: item.inkHex }}
+                            >
                               <span className="truncate">{item.name}</span>
                               {selected && (
                                 <Check
                                   className="w-3.5 h-3.5 shrink-0"
-                                  style={{ color: item.ledSecondaryHex }}
+                                  style={{ color: item.isLight ? '#C45B82' : item.ledSecondaryHex }}
                                 />
                               )}
                             </div>
-                            <div className="text-[10.5px] text-[#B8A3A8] leading-snug line-clamp-1 mt-0.5">
+                            <div
+                              className="text-[10.5px] leading-snug line-clamp-1 mt-0.5"
+                              style={{ color: item.inkMutedHex }}
+                            >
                               {item.tagline[lang] || item.tagline.en}
                             </div>
                           </div>

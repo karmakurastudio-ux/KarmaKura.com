@@ -380,6 +380,8 @@ class CompanionRigGuard extends React.Component<
 export interface LivingSanctuaryAnimalsProps {
   animalKind: LivingAnimalKind;
   birdKind: LivingBirdKind;
+  groundSquad?: LivingAnimalKind[];
+  birdSquad?: LivingBirdKind[];
   activePortal?: string;
   lang?: Language;
   reducedMotion?: boolean;
@@ -501,12 +503,15 @@ interface BirdFlightSim {
  * - Environmental awareness: safe viewport rails clear of active dock/buttons & clean tab-change transitions
  * - Failure guard: cleanly hides a companion if any rig fails rather than showing a cropped square photo
  */
-export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
+const SingleLivingSanctuaryPair: React.FC<
+  LivingSanctuaryAnimalsProps & { slotIndex?: number }
+> = ({
   animalKind,
   birdKind,
   activePortal,
   lang = 'en',
   reducedMotion = false,
+  slotIndex = 0,
 }) => {
   const uiCopy = COMPANION_UI_COPY[lang] || COMPANION_UI_COPY.en;
   const spec =
@@ -626,7 +631,11 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
     const { spans, hasClearLedge: clearLedge } = computeSafeGroundRails(spec.widthPx);
     setHasClearLedge(clearLedge);
     if (spans.length > 0) {
-      s.x = clampToNearestRail(s.x, spans);
+      // Stagger Active Squad companions across left & right safe ledges so they roam simultaneously without stacking
+      const targetSpan = spans[slotIndex % spans.length] || spans[0];
+      const spanWidth = Math.max(8, targetSpan.maxX - targetSpan.minX);
+      const frac = slotIndex === 0 ? 0.15 : slotIndex === 1 ? 0.82 : 0.48;
+      s.x = Math.max(targetSpan.minX, Math.min(targetSpan.maxX, targetSpan.minX + spanWidth * frac));
       s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
     }
 
@@ -1020,12 +1029,18 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
       const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 1024;
       const s = birdSimRef.current;
       // Upper sky corridor strictly along the top rim / outer margins — never blocks search bar, buttons, or nav labels
-      const skyStops = [
-        { id: 'sky-left-edge', x: Math.max(18, vw * 0.14), y: 2 },
-        { id: 'sky-mid-left', x: Math.max(18, vw * 0.25), y: 4 },
-        { id: 'sky-mid-right', x: Math.min(vw - 68, vw * 0.64), y: 4 },
-        { id: 'sky-right-edge', x: Math.min(vw - 68, vw * 0.94), y: 2 },
-      ];
+      const skyStops =
+        slotIndex % 2 === 0
+          ? [
+              { id: `sky-left-edge-${slotIndex}`, x: Math.max(18, vw * 0.12), y: 2 },
+              { id: `sky-mid-left-${slotIndex}`, x: Math.max(18, vw * 0.27), y: 5 },
+              { id: `sky-center-left-${slotIndex}`, x: Math.max(18, vw * 0.40), y: 3 },
+            ]
+          : [
+              { id: `sky-mid-right-${slotIndex}`, x: Math.min(vw - 68, vw * 0.62), y: 4 },
+              { id: `sky-far-right-${slotIndex}`, x: Math.min(vw - 68, vw * 0.78), y: 2 },
+              { id: `sky-right-edge-${slotIndex}`, x: Math.min(vw - 68, vw * 0.92), y: 6 },
+            ];
       const pool = skyStops.length > 1 ? skyStops.filter((st) => st.id !== s.targetTabId) : skyStops;
       const chosenStop = pool[Math.floor(Math.random() * pool.length)] || skyStops[0];
       const nextId = chosenStop.id;
@@ -1087,14 +1102,14 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
     const initTimer = window.setTimeout(() => {
       launchBirdFlight(activePortal || null);
-    }, 320);
+    }, 320 + slotIndex * 650);
 
     const wanderInterval = window.setInterval(() => {
       if (isReduced) return;
       if (birdSimRef.current.phase === 'perched') {
         launchBirdFlight(null);
       }
-    }, 12500);
+    }, 12500 + slotIndex * 3100);
 
     let disposed = false;
     let rafId = 0;
@@ -1512,4 +1527,56 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
   if (typeof document === 'undefined') return null;
   return createPortal(companionNodes, document.body);
+};
+
+/**
+ * Multi-Slot Active Squad wrapper:
+ * Renders multiple ground companions (up to 3) AND multiple sky birds (up to 2)
+ * simultaneously in parallel across unobstructed safe ledges and upper sky corridors.
+ */
+export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
+  animalKind,
+  birdKind,
+  groundSquad,
+  birdSquad,
+  activePortal,
+  lang = 'en',
+  reducedMotion = false,
+}) => {
+  const effectiveGround: LivingAnimalKind[] =
+    groundSquad !== undefined
+      ? groundSquad.filter((id) => id !== 'none')
+      : animalKind !== 'none'
+        ? [animalKind]
+        : [];
+
+  const effectiveBirds: LivingBirdKind[] =
+    birdSquad !== undefined
+      ? birdSquad.filter((id) => id !== 'none')
+      : birdKind !== 'none'
+        ? [birdKind]
+        : [];
+
+  const slotCount = Math.max(effectiveGround.length, effectiveBirds.length);
+  if (slotCount === 0) return null;
+
+  return (
+    <>
+      {Array.from({ length: slotCount }).map((_, idx) => {
+        const g = effectiveGround[idx] ?? 'none';
+        const b = effectiveBirds[idx] ?? 'none';
+        return (
+          <SingleLivingSanctuaryPair
+            key={`squad-slot-${idx}-${g}-${b}`}
+            slotIndex={idx}
+            animalKind={g}
+            birdKind={b}
+            activePortal={activePortal}
+            lang={lang}
+            reducedMotion={reducedMotion}
+          />
+        );
+      })}
+    </>
+  );
 };

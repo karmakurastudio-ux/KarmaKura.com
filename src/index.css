@@ -1438,109 +1438,205 @@ html[data-text-scale='large'] .sanctuary-prose {
   animation: gothicCandleFlicker 6.5s ease-in-out infinite;
 }
 
-/* Gothic Horror / Haunted House */
-html[data-sanctuary-theme='cloister_veil'] .gothic-velvet-canvas {
-  background-color: #090407;
+/* ============================================================================
+   BESPOKE SANCTUARY THEME PACKS (4 Distinct Handcrafted Worlds)
+   ============================================================================ */
+
+/* 1. OLIVE DOVE — Light Porcelain Cotton Paper + Blush-Pink Outlines + Charcoal Ink */
+html[data-sanctuary-theme='olive_dove'] body,
+html[data-sanctuary-theme='olive_dove'] .gothic-velvet-canvas {
+  background-color: #FAF8F6;
   background-image:
-    radial-gradient(ellipse 68% 58% at 14% 12%, rgba(92, 14, 34, 0.42) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 52% at 86% 18%, rgba(44, 24, 34, 0.55) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 48% at 80% 90%, rgba(168, 98, 42, 0.18) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 50% at 18% 88%, rgba(112, 16, 38, 0.28) 0%, transparent 62%),
-    linear-gradient(160deg, #070306 0%, #140810 48%, #0c0609 100%);
+    radial-gradient(ellipse 64% 52% at 14% 10%, rgba(242, 167, 195, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 48% at 88% 88%, rgba(122, 154, 104, 0.14) 0%, transparent 62%),
+    radial-gradient(rgba(165, 134, 146, 0.08) 0.7px, transparent 0.7px),
+    linear-gradient(160deg, #FAF8F6 0%, #FDFBFA 52%, #F6EFF1 100%);
+  background-size: auto, auto, 14px 14px, auto;
+  color: #231F20;
 }
 
-html[data-sanctuary-theme='cloister_veil'] .liquid-glass-island,
-html[data-sanctuary-theme='cloister_veil'] .liquid-glass {
+html[data-sanctuary-theme='olive_dove'] .liquid-glass-island,
+html[data-sanctuary-theme='olive_dove'] .liquid-glass {
   background: linear-gradient(
     165deg,
-    rgba(64, 18, 32, 0.24) 0%,
-    rgba(16, 8, 12, 0.58) 100%
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(250, 246, 245, 0.78) 100%
   );
-  border-color: rgba(201, 150, 82, 0.24);
+  border-color: rgba(242, 167, 195, 0.78);
   box-shadow:
-    inset 0 1px 0 0 rgba(232, 188, 122, 0.18),
-    0 22px 54px rgba(0, 0, 0, 0.62);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 12px 30px rgba(82, 54, 64, 0.09);
+  color: #231F20;
 }
 
-html[data-sanctuary-theme='cloister_veil'] .liquid-glass-sheet {
+html[data-sanctuary-theme='olive_dove'] .liquid-glass-sheet {
   background: linear-gradient(
     165deg,
-    rgba(52, 14, 26, 0.86) 0%,
-    rgba(14, 7, 11, 0.92) 100%
+    rgba(255, 253, 252, 0.95) 0%,
+    rgba(250, 244, 246, 0.93) 100%
   );
-  border-color: rgba(201, 150, 82, 0.30);
+  border-color: rgba(242, 167, 195, 0.85);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
+    0 18px 44px rgba(82, 54, 64, 0.14);
+  color: #231F20;
 }
 
-html[data-sanctuary-theme='cloister_veil'] .font-wordmark {
-  filter: drop-shadow(0 0 12px rgba(209, 30, 63, 0.45));
+/* High-contrast charcoal ink polarity overrides inside Olive Dove light theme */
+html[data-sanctuary-theme='olive_dove'] .text-white,
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F5ECE6\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F3ECE0\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#EFE6D5\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#E6D9DC\] {
+  color: #231F20 !important;
 }
 
-/* Escape Room / Enigma Thriller */
-html[data-sanctuary-theme='enigma_room'] .gothic-velvet-canvas {
-  background-color: #070c11;
+html[data-sanctuary-theme='olive_dove'] .text-white\/90,
+html[data-sanctuary-theme='olive_dove'] .text-white\/85,
+html[data-sanctuary-theme='olive_dove'] .text-white\/80,
+html[data-sanctuary-theme='olive_dove'] .text-white\/75,
+html[data-sanctuary-theme='olive_dove'] .text-white\/70 {
+  color: #342D2F !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .text-white\/65,
+html[data-sanctuary-theme='olive_dove'] .text-white\/60,
+html[data-sanctuary-theme='olive_dove'] .text-white\/55,
+html[data-sanctuary-theme='olive_dove'] .text-white\/50,
+html[data-sanctuary-theme='olive_dove'] .text-\[\#B8A3A8\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#C8B5B8\] {
+  color: #61565A !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .text-\[\#F3DFB6\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#D4AF6A\],
+html[data-sanctuary-theme='olive_dove'] .text-\[\#EAD5A7\] {
+  color: #5E794E !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.03\],
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.04\],
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.05\],
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.06\],
+html[data-sanctuary-theme='olive_dove'] .bg-white\/\[0\.07\] {
+  background-color: rgba(242, 167, 195, 0.14) !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .border-white\/\[0\.08\],
+html[data-sanctuary-theme='olive_dove'] .border-white\/\[0\.09\],
+html[data-sanctuary-theme='olive_dove'] .border-white\/10,
+html[data-sanctuary-theme='olive_dove'] .border-white\/15 {
+  border-color: rgba(242, 167, 195, 0.56) !important;
+}
+
+html[data-sanctuary-theme='olive_dove'] .font-wordmark {
+  color: #231F20 !important;
+  filter: none;
+}
+
+/* 2. MIDNIGHT TRENCH — Deep Obsidian Black & Rich Navy Blue Glass */
+html[data-sanctuary-theme='midnight_trench'] .gothic-velvet-canvas {
+  background-color: #07090F;
   background-image:
-    radial-gradient(ellipse 68% 58% at 15% 12%, rgba(44, 78, 102, 0.36) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 52% at 88% 18%, rgba(28, 44, 58, 0.52) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 48% at 78% 88%, rgba(198, 160, 90, 0.16) 0%, transparent 60%),
-    linear-gradient(160deg, #060a0e 0%, #0d161f 52%, #080d12 100%);
+    radial-gradient(ellipse 68% 58% at 16% 14%, rgba(59, 108, 183, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 62% 52% at 84% 84%, rgba(14, 29, 58, 0.62) 0%, transparent 64%),
+    linear-gradient(160deg, #05070C 0%, #0A1428 52%, #07090F 100%);
 }
 
-html[data-sanctuary-theme='enigma_room'] .liquid-glass-island,
-html[data-sanctuary-theme='enigma_room'] .liquid-glass {
+html[data-sanctuary-theme='midnight_trench'] .liquid-glass-island,
+html[data-sanctuary-theme='midnight_trench'] .liquid-glass {
   background: linear-gradient(
     165deg,
-    rgba(30, 48, 64, 0.30) 0%,
-    rgba(10, 16, 22, 0.58) 100%
+    rgba(14, 29, 58, 0.56) 0%,
+    rgba(7, 11, 22, 0.72) 100%
   );
-  border-color: rgba(198, 160, 90, 0.22);
+  border-color: rgba(59, 108, 183, 0.34);
   box-shadow:
-    inset 0 1px 0 0 rgba(198, 160, 90, 0.16),
-    0 20px 52px rgba(0, 0, 0, 0.58);
+    inset 0 1px 0 0 rgba(167, 200, 247, 0.16),
+    0 20px 52px rgba(2, 5, 14, 0.64);
 }
 
-html[data-sanctuary-theme='enigma_room'] .liquid-glass-sheet {
+html[data-sanctuary-theme='midnight_trench'] .liquid-glass-sheet {
   background: linear-gradient(
     165deg,
-    rgba(18, 30, 40, 0.90) 0%,
-    rgba(9, 14, 20, 0.94) 100%
+    rgba(14, 29, 58, 0.90) 0%,
+    rgba(7, 10, 20, 0.95) 100%
   );
-  border-color: rgba(198, 160, 90, 0.32);
+  border-color: rgba(59, 108, 183, 0.42);
 }
 
-html[data-sanctuary-theme='enigma_room'] .font-wordmark {
-  filter: drop-shadow(0 0 10px rgba(148, 184, 206, 0.42));
+html[data-sanctuary-theme='midnight_trench'] .font-wordmark {
+  filter: drop-shadow(0 0 12px rgba(59, 108, 183, 0.52));
 }
 
-/* Secret Easter-Egg Unlocked Theme: Astral Velvet */
-html[data-sanctuary-theme='astral_velvet'] .gothic-velvet-canvas {
-  background-color: #06040f;
+/* 3. MOSS & TIMBER — Warm Walnut Brown & Deep Forest Green + Aged Brass */
+html[data-sanctuary-theme='moss_timber'] .gothic-velvet-canvas {
+  background-color: #261C15;
   background-image:
-    radial-gradient(ellipse 66% 56% at 16% 12%, rgba(98, 62, 204, 0.38) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 50% at 84% 18%, rgba(44, 128, 168, 0.28) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 48% at 72% 88%, rgba(232, 198, 118, 0.22) 0%, transparent 62%),
-    linear-gradient(155deg, #05030c 0%, #0e0a20 50%, #070512 100%);
+    radial-gradient(ellipse 66% 56% at 14% 86%, rgba(196, 176, 138, 0.16) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 52% at 86% 16%, rgba(27, 51, 40, 0.68) 0%, transparent 62%),
+    linear-gradient(155deg, #1F1610 0%, #1B3328 52%, #241A13 100%);
 }
 
-html[data-sanctuary-theme='astral_velvet'] .liquid-glass-island,
-html[data-sanctuary-theme='astral_velvet'] .liquid-glass {
+html[data-sanctuary-theme='moss_timber'] .liquid-glass-island,
+html[data-sanctuary-theme='moss_timber'] .liquid-glass {
   background: linear-gradient(
     165deg,
-    rgba(92, 68, 168, 0.20) 0%,
-    rgba(12, 9, 26, 0.56) 100%
+    rgba(27, 51, 40, 0.48) 0%,
+    rgba(30, 22, 16, 0.66) 100%
   );
-  border-color: rgba(232, 198, 118, 0.26);
+  border-color: rgba(196, 176, 138, 0.30);
   box-shadow:
-    inset 0 1px 0 0 rgba(212, 224, 255, 0.22),
-    0 22px 54px rgba(0, 0, 0, 0.62);
+    inset 0 1px 0 0 rgba(226, 210, 178, 0.16),
+    0 20px 52px rgba(10, 7, 5, 0.60);
 }
 
-html[data-sanctuary-theme='astral_velvet'] .liquid-glass-sheet {
+html[data-sanctuary-theme='moss_timber'] .liquid-glass-sheet {
   background: linear-gradient(
     165deg,
-    rgba(24, 16, 48, 0.90) 0%,
-    rgba(9, 7, 20, 0.94) 100%
+    rgba(27, 48, 38, 0.90) 0%,
+    rgba(30, 22, 16, 0.94) 100%
   );
-  border-color: rgba(232, 198, 118, 0.34);
+  border-color: rgba(196, 176, 138, 0.38);
+}
+
+html[data-sanctuary-theme='moss_timber'] .font-wordmark {
+  filter: drop-shadow(0 0 10px rgba(196, 176, 138, 0.42));
+}
+
+/* 4. OSSUARY CANDLELIGHT — Charred Umber, Bone Ivory & Molten Wax Gold */
+html[data-sanctuary-theme='ossuary_candlelight'] .gothic-velvet-canvas {
+  background-color: #0F0B0A;
+  background-image:
+    radial-gradient(ellipse 58% 48% at 10% 90%, rgba(212, 155, 75, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 90% 90%, rgba(212, 155, 75, 0.20) 0%, transparent 62%),
+    linear-gradient(160deg, #0A0706 0%, #19120F 52%, #0D0908 100%);
+}
+
+html[data-sanctuary-theme='ossuary_candlelight'] .liquid-glass-island,
+html[data-sanctuary-theme='ossuary_candlelight'] .liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(34, 24, 18, 0.56) 0%,
+    rgba(13, 9, 8, 0.72) 100%
+  );
+  border-color: rgba(232, 222, 200, 0.24);
+  box-shadow:
+    inset 0 1px 0 0 rgba(212, 155, 75, 0.22),
+    0 22px 54px rgba(0, 0, 0, 0.68);
+}
+
+html[data-sanctuary-theme='ossuary_candlelight'] .liquid-glass-sheet {
+  background: linear-gradient(
+    165deg,
+    rgba(28, 20, 16, 0.92) 0%,
+    rgba(12, 8, 7, 0.96) 100%
+  );
+  border-color: rgba(212, 155, 75, 0.34);
+}
+
+html[data-sanctuary-theme='ossuary_candlelight'] .font-wordmark {
+  filter: drop-shadow(0 0 12px rgba(212, 155, 75, 0.45));
 }
 
 /* Smooth theme cross-fade transition */
@@ -1646,105 +1742,145 @@ html[data-sanctuary-theme='astral_velvet'] .liquid-glass-sheet {
 }
 
 /* ============================================================================
-   EXTENDED SANCTUARY THEME PACKS + GPU-COMPOSITED REACTIVE MICRO-ACCENTS
+   HANDCRAFTED THEME AMBIENT MOTION KEYFRAMES (GPU-Composited)
    ============================================================================ */
 
-/* Harvest Midnight — Warm lantern amber & hearth velvet */
-html[data-sanctuary-theme='harvest_midnight'] .gothic-velvet-canvas {
-  background-color: #0b0604;
-  background-image:
-    radial-gradient(ellipse 66% 56% at 16% 86%, rgba(180, 83, 18, 0.34) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 50% at 84% 16%, rgba(124, 45, 18, 0.28) 0%, transparent 62%),
-    linear-gradient(160deg, #090503 0%, #170c07 52%, #0c0705 100%);
+@keyframes oliveDoveHover {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1deg);
+  }
+  50% {
+    transform: translate3d(-4px, 7px, 0) rotate(1.2deg);
+  }
 }
 
-html[data-sanctuary-theme='harvest_midnight'] .liquid-glass-island,
-html[data-sanctuary-theme='harvest_midnight'] .liquid-glass {
-  border-color: rgba(245, 158, 11, 0.24);
+.olive-dove-hover {
+  animation: oliveDoveHover 6.8s ease-in-out infinite;
+  will-change: transform;
 }
 
-/* Ghostline '96 — Cold CRT phosphor slate */
-html[data-sanctuary-theme='ghostline_96'] .gothic-velvet-canvas {
-  background-color: #06090d;
-  background-image:
-    radial-gradient(ellipse 64% 52% at 20% 18%, rgba(56, 102, 112, 0.28) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 48% at 84% 84%, rgba(34, 118, 76, 0.18) 0%, transparent 62%),
-    linear-gradient(160deg, #05080b 0%, #0b1218 52%, #070b0f 100%);
+@keyframes oliveDoveGlide {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, -8px, 0) rotate(-2deg);
+  }
 }
 
-html[data-sanctuary-theme='ghostline_96'] .liquid-glass-island,
-html[data-sanctuary-theme='ghostline_96'] .liquid-glass {
-  border-color: rgba(74, 222, 128, 0.22);
+.olive-dove-glide {
+  animation: oliveDoveGlide 9.4s ease-in-out infinite;
+  will-change: transform;
 }
 
-/* Manor Cellar — Antique sepia timber & chiaroscuro */
-html[data-sanctuary-theme='manor_cellar'] .gothic-velvet-canvas {
-  background-color: #0b0806;
-  background-image:
-    radial-gradient(ellipse 66% 54% at 18% 18%, rgba(126, 88, 52, 0.30) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 48% at 84% 86%, rgba(92, 62, 36, 0.24) 0%, transparent 62%),
-    linear-gradient(160deg, #080604 0%, #150f0a 52%, #0a0705 100%);
+@keyframes olivePetalFall {
+  0% {
+    transform: translate3d(0, -4vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  55% {
+    transform: translate3d(26px, 52vh, 0) rotate(160deg);
+    opacity: 0.56;
+  }
+  100% {
+    transform: translate3d(-16px, 108vh, 0) rotate(320deg);
+    opacity: 0;
+  }
 }
 
-html[data-sanctuary-theme='manor_cellar'] .liquid-glass-island,
-html[data-sanctuary-theme='manor_cellar'] .liquid-glass {
-  border-color: rgba(197, 158, 112, 0.24);
+.olive-petal-fall {
+  animation: olivePetalFall 18s linear infinite;
+  will-change: transform, opacity;
 }
 
-/* Static Well — Deep submerged cyan */
-html[data-sanctuary-theme='static_well'] .gothic-velvet-canvas {
-  background-color: #040a0d;
-  background-image:
-    radial-gradient(ellipse 66% 54% at 20% 84%, rgba(28, 92, 110, 0.34) 0%, transparent 62%),
-    radial-gradient(ellipse 54% 44% at 82% 18%, rgba(56, 189, 248, 0.16) 0%, transparent 62%),
-    linear-gradient(160deg, #03080a 0%, #09151b 52%, #050b0e 100%);
+@keyframes ossuaryFlameFlicker {
+  0%, 100% {
+    transform: scaleY(1) scaleX(1) skewX(0deg);
+    opacity: 0.96;
+  }
+  20% {
+    transform: scaleY(1.07) scaleX(0.95) skewX(2.5deg);
+    opacity: 1;
+  }
+  42% {
+    transform: scaleY(0.94) scaleX(1.03) skewX(-2deg);
+    opacity: 0.88;
+  }
+  65% {
+    transform: scaleY(1.05) scaleX(0.97) skewX(1.8deg);
+    opacity: 0.98;
+  }
+  84% {
+    transform: scaleY(0.97) scaleX(1.02) skewX(-1.4deg);
+    opacity: 0.91;
+  }
 }
 
-html[data-sanctuary-theme='static_well'] .liquid-glass-island,
-html[data-sanctuary-theme='static_well'] .liquid-glass {
-  border-color: rgba(56, 189, 248, 0.24);
+.ossuary-flame-flicker {
+  animation: ossuaryFlameFlicker 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
-/* Stitched Toybox — Rust & antique teal */
-html[data-sanctuary-theme='stitched_toybox'] .gothic-velvet-canvas {
-  background-color: #0a0708;
-  background-image:
-    radial-gradient(ellipse 64% 52% at 16% 84%, rgba(146, 62, 42, 0.28) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 48% at 84% 18%, rgba(36, 116, 112, 0.24) 0%, transparent 62%),
-    linear-gradient(160deg, #080607 0%, #130e10 52%, #080b0c 100%);
+.ossuary-flame-flicker-delayed {
+  animation: ossuaryFlameFlicker 3.4s ease-in-out infinite;
+  animation-delay: 0.9s;
+  will-change: transform, opacity;
 }
 
-html[data-sanctuary-theme='stitched_toybox'] .liquid-glass-island,
-html[data-sanctuary-theme='stitched_toybox'] .liquid-glass {
-  border-color: rgba(45, 212, 191, 0.22);
+@keyframes ossuaryHaloPulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
 }
 
-/* Camp Fog — Moonlit pine steel blue */
-html[data-sanctuary-theme='camp_fog'] .gothic-velvet-canvas {
-  background-color: #060a0f;
-  background-image:
-    radial-gradient(ellipse 68% 52% at 50% 94%, rgba(64, 102, 140, 0.30) 0%, transparent 68%),
-    radial-gradient(ellipse 54% 44% at 84% 14%, rgba(122, 167, 212, 0.16) 0%, transparent 62%),
-    linear-gradient(160deg, #05080d 0%, #0c141e 52%, #060b11 100%);
+.ossuary-halo-pulse {
+  animation: ossuaryHaloPulse 4.6s ease-in-out infinite;
+  transform-origin: 152px 58px;
+  will-change: transform, opacity;
 }
 
-html[data-sanctuary-theme='camp_fog'] .liquid-glass-island,
-html[data-sanctuary-theme='camp_fog'] .liquid-glass {
-  border-color: rgba(122, 167, 212, 0.24);
+@keyframes ossuarySmokeRise {
+  0% {
+    transform: translate3d(0, 6px, 0) scaleX(0.9);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(4px, -24px, 0) scaleX(1.2);
+    opacity: 0;
+  }
 }
 
-/* Suburban Shadow — Stark monochrome eclipse */
-html[data-sanctuary-theme='suburban_shadow'] .gothic-velvet-canvas {
-  background-color: #070708;
-  background-image:
-    radial-gradient(ellipse 64% 52% at 22% 16%, rgba(148, 152, 164, 0.16) 0%, transparent 62%),
-    radial-gradient(ellipse 60% 48% at 78% 88%, rgba(92, 96, 108, 0.18) 0%, transparent 66%),
-    linear-gradient(160deg, #050506 0%, #101114 52%, #070709 100%);
+.ossuary-smoke-rise {
+  animation: ossuarySmokeRise 5.2s ease-out infinite;
+  will-change: transform, opacity;
 }
 
-html[data-sanctuary-theme='suburban_shadow'] .liquid-glass-island,
-html[data-sanctuary-theme='suburban_shadow'] .liquid-glass {
-  border-color: rgba(203, 213, 225, 0.22);
+@media (prefers-reduced-motion: reduce) {
+  .olive-dove-hover,
+  .olive-dove-glide,
+  .olive-petal-fall,
+  .ossuary-flame-flicker,
+  .ossuary-flame-flicker-delayed,
+  .ossuary-halo-pulse,
+  .ossuary-smoke-rise,
+  .theme-ripple-pulse,
+  .theme-ember-rise,
+  .theme-ambient-breathe,
+  .theme-snow-fall,
+  .theme-rain-fall {
+    animation: none !important;
+  }
 }
 
 /* GPU-composited one-shot emblem lock-in pulse */

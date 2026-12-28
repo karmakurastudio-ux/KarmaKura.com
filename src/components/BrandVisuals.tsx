@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { AVATARS } from '../lib/i18n';
 import {
+  DEFAULT_SANCTUARY_THEME_ID,
   SANCTUARY_THEMES,
   SanctuaryThemeId,
   subscribeThemeSwitchEvent,
@@ -11,129 +12,82 @@ import {
 function renderThemeEmblemGlyph(
   variant: ThemeEmblemVariant,
   primaryFill: string,
-  highlight: string
+  highlight: string,
+  isLight: boolean
 ) {
   switch (variant) {
-    case 'crimson_sigil':
+    case 'olive_dove':
       return (
         <>
-          <polygon
-            points="32,12 45,32 32,52 19,32"
-            stroke={primaryFill}
-            strokeWidth="1.9"
-            fill={primaryFill}
-            fillOpacity="0.16"
-          />
+          {/* Olive sprig curve */}
           <path
-            d="M32 17C35.8 23.5 39 27.6 39 33C39 37.2 35.9 40.5 32 40.5C28.1 40.5 25 37.2 25 33C25 27.6 28.2 23.5 32 17Z"
-            fill={primaryFill}
+            d="M19 39C24 38 30 35 37 30"
+            stroke="#6F8B5F"
+            strokeWidth="1.6"
+            strokeLinecap="round"
           />
-          <circle cx="32" cy="33" r="2.6" fill={highlight} />
-        </>
-      );
-    case 'cipher_gear':
-      return (
-        <>
-          <circle cx="32" cy="32" r="15.5" stroke={primaryFill} strokeWidth="1.8" strokeDasharray="4 3" />
-          <circle cx="32" cy="32" r="10.5" stroke={highlight} strokeWidth="1.1" strokeOpacity="0.7" />
-          <circle cx="32" cy="28.5" r="4" fill={primaryFill} />
-          <path d="M29.6 31.5H34.4L36 42.5H28L29.6 31.5Z" fill={primaryFill} />
-          <circle cx="32" cy="28.5" r="1.4" fill="#0B131A" />
-        </>
-      );
-    case 'crt_ring':
-      return (
-        <>
-          <rect
-            x="16"
-            y="18"
-            width="32"
-            height="28"
-            rx="7"
-            stroke={primaryFill}
-            strokeWidth="1.8"
-            fill={primaryFill}
-            fillOpacity="0.1"
-          />
-          <line x1="18" y1="26" x2="46" y2="26" stroke={highlight} strokeWidth="0.9" strokeOpacity="0.45" />
-          <line x1="18" y1="32" x2="46" y2="32" stroke={primaryFill} strokeWidth="1.2" strokeOpacity="0.7" />
-          <line x1="18" y1="38" x2="46" y2="38" stroke={highlight} strokeWidth="0.9" strokeOpacity="0.45" />
-          <circle cx="32" cy="32" r="5" stroke={highlight} strokeWidth="1.6" />
-          <circle cx="32" cy="32" r="2" fill={highlight} />
-        </>
-      );
-    case 'lantern_seal':
-      return (
-        <>
-          <path d="M25 20H39L42 26V40L37 45H27L22 40V26L25 20Z" stroke={primaryFill} strokeWidth="1.7" fill={primaryFill} fillOpacity="0.14" />
-          <path d="M28 16H36M32 13V16" stroke={highlight} strokeWidth="1.5" strokeLinecap="round" />
+          <ellipse cx="22" cy="36.5" rx="2.8" ry="1.4" transform="rotate(-34 22 36.5)" fill="#7A9A68" />
+          <ellipse cx="26.5" cy="39.5" rx="2.6" ry="1.3" transform="rotate(20 26.5 39.5)" fill="#6F8B5F" />
+          <ellipse cx="30" cy="33" rx="2.4" ry="1.2" transform="rotate(-48 30 33)" fill="#7A9A68" />
+          {/* Graceful white dove silhouette */}
           <path
-            d="M32 24.5C34.8 28.4 36.2 31.2 36.2 34.1C36.2 36.7 34.3 38.8 32 38.8C29.7 38.8 27.8 36.7 27.8 34.1C27.8 31.2 29.2 28.4 32 24.5Z"
-            fill={highlight}
+            d="M44 26C41 25.5 39 27 37.5 29C35.5 24 31.5 18 25.5 16.5C27.5 21 28 24.5 26 27.5C22.5 26.5 18.5 25 15.5 23.5C17 28 19.5 31.5 23.5 33.5C26 37 30.5 38.5 34.5 37.5C38 36.5 40.8 33.2 42 29.8L46 28.4L44 26Z"
+            fill={isLight ? '#FFFFFF' : '#FBF9F6'}
+            stroke={isLight ? '#D985A7' : primaryFill}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
           />
+          <circle cx="40.5" cy="27.8" r="1" fill="#231F20" />
+          <circle cx="32" cy="32" r="0" fill={highlight} />
         </>
       );
-    case 'manor_key':
+    case 'abyssal_sonar':
       return (
         <>
-          <circle cx="32" cy="23.5" r="7" stroke={primaryFill} strokeWidth="2" />
-          <circle cx="32" cy="23.5" r="2.6" fill={highlight} />
-          <path d="M32 30.5V47M32 39H38.5M32 43.5H36.5" stroke={primaryFill} strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="32" cy="32" r="16" stroke={primaryFill} strokeWidth="1.3" strokeOpacity="0.6" />
+          <circle cx="32" cy="32" r="10.5" stroke={highlight} strokeWidth="1.2" strokeDasharray="3 3" />
+          <circle cx="32" cy="32" r="5" fill={primaryFill} fillOpacity="0.28" stroke={highlight} strokeWidth="1.5" />
+          <path d="M32 32L44.5 20.5" stroke={highlight} strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="32" cy="32" r="2.2" fill="#EEF3FB" />
+          <circle cx="41.5" cy="23.2" r="1.7" fill="#A7C8F7" />
         </>
       );
-    case 'ripple_well':
+    case 'fern_crest':
       return (
         <>
-          <ellipse cx="32" cy="39" rx="15" ry="5.5" stroke={primaryFill} strokeWidth="1.4" strokeOpacity="0.85" />
-          <ellipse cx="32" cy="39" rx="9" ry="3.1" stroke={highlight} strokeWidth="1.2" strokeOpacity="0.7" />
-          <path
-            d="M32 16.5C35.2 21.8 37.2 25 37.2 28C37.2 31 34.9 33.2 32 33.2C29.1 33.2 26.8 31 26.8 28C26.8 25 28.8 21.8 32 16.5Z"
-            fill={primaryFill}
-          />
+          <path d="M32 49C32 37 32.8 25 35.5 14" stroke={primaryFill} strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M32.4 41L23 36.5M32.6 35.5L22.5 30.2M33 29.8L24.5 24.5M33.8 24.2L27.2 19.5" stroke={highlight} strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M32.4 41L41.5 36.5M32.6 35.5L42.5 30.2M33 29.8L41.5 24.5M33.8 24.2L39.8 19.5" stroke={primaryFill} strokeWidth="1.6" strokeLinecap="round" />
+          <ellipse cx="23.5" cy="36.2" rx="3.2" ry="1.4" transform="rotate(24 23.5 36.2)" fill={highlight} fillOpacity="0.6" />
+          <ellipse cx="41" cy="36.2" rx="3.2" ry="1.4" transform="rotate(-24 41 36.2)" fill={primaryFill} fillOpacity="0.6" />
+          <ellipse cx="24" cy="30" rx="2.9" ry="1.3" transform="rotate(28 24 30)" fill={highlight} fillOpacity="0.55" />
+          <ellipse cx="41.2" cy="30" rx="2.9" ry="1.3" transform="rotate(-28 41.2 30)" fill={primaryFill} fillOpacity="0.55" />
         </>
       );
-    case 'stitched_crest':
-      return (
-        <>
-          <circle cx="32" cy="32" r="14.5" stroke={primaryFill} strokeWidth="1.7" strokeDasharray="3.2 2.4" />
-          <circle cx="26.5" cy="26.5" r="2.4" fill={primaryFill} />
-          <circle cx="37.5" cy="26.5" r="2.4" fill={primaryFill} />
-          <circle cx="26.5" cy="37.5" r="2.4" fill={primaryFill} />
-          <circle cx="37.5" cy="37.5" r="2.4" fill={primaryFill} />
-          <path d="M26.5 26.5L37.5 37.5M37.5 26.5L26.5 37.5" stroke={highlight} strokeWidth="1.9" strokeLinecap="round" />
-        </>
-      );
-    case 'pine_moon':
-      return (
-        <>
-          <path
-            d="M41.5 16.5C36.6 18 33.5 21.8 33.5 26.2C33.5 30.6 36.6 34.4 41.5 35.8C35.6 35.6 31 31.4 31 26.2C31 21 35.6 16.8 41.5 16.5Z"
-            fill={highlight}
-          />
-          <path d="M26 24L33 38H19L26 24Z" fill={primaryFill} />
-          <path d="M26 31L35 45H17L26 31Z" fill={primaryFill} fillOpacity="0.85" />
-        </>
-      );
-    case 'eclipse_monochrome':
-      return (
-        <>
-          <circle cx="32" cy="32" r="14.5" stroke={highlight} strokeWidth="1.9" />
-          <circle cx="35.5" cy="31" r="11.5" fill="#0B0B0D" />
-          <path d="M16 32H11M53 32H48M32 16V11M32 53V48" stroke={primaryFill} strokeWidth="1.4" strokeLinecap="round" />
-        </>
-      );
-    case 'astrolabe':
+    case 'ossuary_seal':
     default:
       return (
         <>
+          {/* Delicate bone-ivory skull silhouette */}
           <path
-            d="M36.8 15.2C28.8 17.6 23.6 24.1 23.6 32C23.6 39.9 28.8 46.4 36.8 48.8C26.4 48.1 18.2 40.9 18.2 32C18.2 23.1 26.4 15.9 36.8 15.2Z"
+            d="M32 16C24.5 16 19.5 21 19.5 27.6C19.5 31.8 21.8 35.4 24.8 37.3V42.2C24.8 43.3 25.7 44.2 26.8 44.2H37.2C38.3 44.2 39.2 43.3 39.2 42.2V37.3C42.2 35.4 44.5 31.8 44.5 27.6C44.5 21 39.5 16 32 16Z"
+            fill="#E8DEC8"
+            fillOpacity="0.92"
+            stroke={primaryFill}
+            strokeWidth="1.3"
+          />
+          <ellipse cx="27.3" cy="28.6" rx="3.1" ry="3.6" fill="#181210" />
+          <ellipse cx="36.7" cy="28.6" rx="3.1" ry="3.6" fill="#181210" />
+          <path d="M32 31.8L30 36H34L32 31.8Z" fill="#181210" />
+          <line x1="28.5" y1="39.5" x2="28.5" y2="43" stroke="#181210" strokeWidth="1.3" />
+          <line x1="32" y1="39.5" x2="32" y2="43" stroke="#181210" strokeWidth="1.3" />
+          <line x1="35.5" y1="39.5" x2="35.5" y2="43" stroke="#181210" strokeWidth="1.3" />
+          {/* Molten wax candle flame crown */}
+          <path
+            d="M32 9.5C33.8 12.2 34.4 13.7 34.4 15.1C34.4 16.5 33.3 17.5 32 17.5C30.7 17.5 29.6 16.5 29.6 15.1C29.6 13.7 30.2 12.2 32 9.5Z"
             fill={primaryFill}
           />
-          <path
-            d="M39 21.5L41.1 28.3L47.5 30.8L41.1 33.3L39 40.1L36.9 33.3L30.5 30.8L36.9 28.3L39 21.5Z"
-            fill={highlight}
-          />
+          <circle cx="32" cy="15.2" r="1.2" fill="#FFF3CE" />
         </>
       );
   }
@@ -155,8 +109,9 @@ export const KarmakuraLogoMark: React.FC<{
     });
   }, [reactive]);
 
-  const resolvedThemeId = explicitThemeId || (reactive ? effectiveThemeId : 'obsidian_blood');
-  const themeCfg = SANCTUARY_THEMES[resolvedThemeId] || SANCTUARY_THEMES.obsidian_blood;
+  const resolvedThemeId = explicitThemeId || (reactive ? effectiveThemeId : DEFAULT_SANCTUARY_THEME_ID);
+  const themeCfg = SANCTUARY_THEMES[resolvedThemeId] || SANCTUARY_THEMES[DEFAULT_SANCTUARY_THEME_ID];
+  const isLight = themeCfg.isLight;
 
   const strokeGradId = `kk-stroke-${uid}`;
   const bgId = `kk-bg-${uid}`;
@@ -193,9 +148,19 @@ export const KarmakuraLogoMark: React.FC<{
             <stop offset="100%" stopColor={themeCfg.accentHex} />
           </linearGradient>
           <radialGradient id={bgId} cx="32" cy="24" r="34" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#261E18" />
-            <stop offset="68%" stopColor="#14100D" />
-            <stop offset="100%" stopColor="#0A0807" />
+            {isLight ? (
+              <>
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="68%" stopColor="#FAF3F5" />
+                <stop offset="100%" stopColor="#F3E4EA" />
+              </>
+            ) : (
+              <>
+                <stop offset="0%" stopColor={themeCfg.surfaceSecondaryHex} />
+                <stop offset="68%" stopColor={themeCfg.surfaceHex} />
+                <stop offset="100%" stopColor="#070607" />
+              </>
+            )}
           </radialGradient>
         </defs>
         <circle
@@ -214,7 +179,7 @@ export const KarmakuraLogoMark: React.FC<{
           strokeWidth="1"
           strokeOpacity="0.48"
         />
-        {renderThemeEmblemGlyph(themeCfg.emblemVariant, `url(#${strokeGradId})`, highlightColor)}
+        {renderThemeEmblemGlyph(themeCfg.emblemVariant, `url(#${strokeGradId})`, highlightColor, isLight)}
       </svg>
     </span>
   );

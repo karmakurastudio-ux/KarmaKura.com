@@ -42,6 +42,11 @@ import {
   LivingBirdKind,
 } from './LivingSanctuaryAnimals';
 import {
+  ActiveBirdSpecies,
+  ActiveGroundSpecies,
+  useCompanionSquad,
+} from '../lib/companionSquadStore';
+import {
   AMBIENT_SOUNDSCAPES,
   AmbientSoundscapeId,
   formatSleepRemaining,
@@ -187,6 +192,15 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   const [unlockedThemes, setUnlockedThemes] = useState<SanctuaryThemeId[]>(() =>
     getUnlockedSanctuaryThemes()
   );
+  const {
+    squad: companionSquad,
+    maxGround,
+    maxBird,
+    toggleGround,
+    toggleBird,
+    clearGround,
+    clearBirds,
+  } = useCompanionSquad();
   const [openMenu, setOpenMenu] = useState<DockMenuId>('none');
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const [audioState, setAudioState] = useState<JungleAudioState>(() => jungleAudioEngine.getState());
@@ -553,6 +567,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         const isPreviewing = Boolean(previewThemeId && previewThemeId !== activeSanctuaryThemeId);
         const unlockedCount = unlockedThemes.length;
         const totalThemes = SANCTUARY_THEME_ORDER.length;
+        const isLightPanel = activeSanctuaryTheme.isLight;
 
         const handleSelectTheme = (id: SanctuaryThemeId) => {
           const item = SANCTUARY_THEMES[id];
@@ -564,12 +579,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
 
         return (
           <div className="space-y-2.5">
-            {/* Header + Attuned Collection Progress */}
+            {/* Header + Collection Progress */}
             <div className="px-0.5 flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold tracking-[-0.015em] text-white">
+              <span className={`text-[13px] font-semibold tracking-[-0.015em] ${isLightPanel ? 'text-[#231F20]' : 'text-white'}`}>
                 {getSanctuaryThemesTitle(lang)}
               </span>
-              <span className="font-mono-tabular text-[11px] font-normal text-white/60 whitespace-nowrap">
+              <span className={`font-mono-tabular text-[11px] font-normal whitespace-nowrap ${isLightPanel ? 'text-[#61565A]' : 'text-white/60'}`}>
                 {unlockedCount}/{totalThemes} attuned
               </span>
             </div>
@@ -578,8 +593,10 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
             <div
               className="relative overflow-hidden rounded-2xl px-3 py-2.5 border transition-colors duration-200"
               style={{
-                background: `linear-gradient(135deg, rgba(16, 13, 18, 0.88) 0%, ${inspectedTheme.ledHex}18 100%)`,
-                borderColor: `${inspectedTheme.ledHex}52`,
+                background: inspectedTheme.isLight
+                  ? `linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 167, 195, 0.24) 100%)`
+                  : `linear-gradient(135deg, rgba(16, 13, 18, 0.88) 0%, ${inspectedTheme.ledHex}24 100%)`,
+                borderColor: `${inspectedTheme.borderHex}88`,
                 boxShadow: `inset 0 1px 0 ${inspectedTheme.ledSecondaryHex}33`,
               }}
             >
@@ -595,17 +612,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 <KarmakuraLogoMark themeId={inspectedTheme.id} className="w-8 h-8 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-xs font-semibold text-white truncate">
+                    <span className={`text-xs font-semibold truncate ${inspectedTheme.isLight ? 'text-[#231F20]' : 'text-white'}`}>
                       {inspectedTheme.name}
                     </span>
                     <span
                       className="text-[10px] font-medium shrink-0"
-                      style={{ color: inspectedTheme.ledSecondaryHex }}
+                      style={{ color: inspectedTheme.isLight ? '#C45B82' : inspectedTheme.ledSecondaryHex }}
                     >
-                      · {isPreviewing ? 'Preview Aura' : 'Active Aura'}
+                      · {isPreviewing ? 'Preview' : inspectedTheme.badgeLabel}
                     </span>
                   </div>
-                  <div className="text-[10.5px] text-white/65 truncate mt-0.5">
+                  <div className={`text-[10.5px] truncate mt-0.5 ${inspectedTheme.isLight ? 'text-[#61565A]' : 'text-white/65'}`}>
                     {inspectedTheme.auraMood}
                   </div>
                 </div>
@@ -625,63 +642,49 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                   style={{
                     background: `${inspectedTheme.ledHex}24`,
                     borderColor: `${inspectedTheme.ledHex}66`,
-                    color: inspectedTheme.ledSecondaryHex,
+                    color: inspectedTheme.isLight ? '#231F20' : inspectedTheme.ledSecondaryHex,
                   }}
                 >
                   <Eye className="w-3 h-3 shrink-0" />
-                  <span>{isPreviewing ? 'Apply' : 'Preview Aura'}</span>
+                  <span>{isPreviewing ? 'Apply' : 'Preview'}</span>
                 </button>
-              </div>
-              {/* Razor LED Swatch Ribbon */}
-              <div className="mt-2 h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.round((unlockedCount / totalThemes) * 100)}%`,
-                    background: `linear-gradient(90deg, ${inspectedTheme.ledHex}, ${inspectedTheme.ledSecondaryHex})`,
-                    boxShadow: `0 0 8px ${inspectedTheme.ledGlowRgba}`,
-                  }}
-                />
               </div>
             </div>
 
-            {/* Reactive Theme Grid */}
+            {/* 4 Handcrafted Bespoke Theme Cards (2x2 Grid) */}
             <div
-              className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[38vh] overflow-y-auto no-scrollbar pr-0.5"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2"
               onMouseLeave={() => setPreviewTheme(null)}
             >
               {SANCTUARY_THEME_ORDER.map((id) => {
                 const item = SANCTUARY_THEMES[id];
                 const selected = activeSanctuaryThemeId === id;
                 const isHoveredPreview = previewThemeId === id;
-                const isUnlocked = unlockedThemes.includes(id);
                 return (
-                  <div
+                  <button
                     key={id}
+                    type="button"
                     onMouseEnter={() => setPreviewTheme(id)}
                     onFocus={() => setPreviewTheme(id)}
-                    className={`group relative overflow-hidden flex items-center gap-2 px-2.5 py-2 rounded-2xl border transition-all duration-200 ${
-                      selected
-                        ? 'text-white'
+                    onClick={() => handleSelectTheme(id)}
+                    className="liquid-press group relative overflow-hidden flex items-center gap-2.5 px-2.5 py-2.5 rounded-2xl border transition-all duration-200 text-left"
+                    style={{
+                      background: item.isLight
+                        ? 'linear-gradient(135deg, #FAF8F6 0%, #F4E9ED 100%)'
+                        : selected
+                          ? `linear-gradient(135deg, ${item.surfaceSecondaryHex} 0%, ${item.surfaceHex} 100%)`
+                          : `linear-gradient(135deg, ${item.surfaceSecondaryHex}CC 0%, ${item.surfaceHex}E6 100%)`,
+                      borderColor: selected
+                        ? item.borderHex
                         : isHoveredPreview
-                          ? 'text-white'
-                          : 'bg-white/[0.04] border-white/[0.09] text-white/80 hover:text-white'
-                    }`}
-                    style={
-                      selected || isHoveredPreview
-                        ? {
-                            background: selected
-                              ? `linear-gradient(135deg, ${item.ledHex}24 0%, rgba(16, 13, 18, 0.72) 100%)`
-                              : `linear-gradient(135deg, ${item.ledHex}14 0%, rgba(255, 255, 255, 0.06) 100%)`,
-                            borderColor: selected ? `${item.ledHex}88` : `${item.ledHex}4A`,
-                            boxShadow: selected
-                              ? `inset 0 1px 0 ${item.ledSecondaryHex}38, 0 6px 18px rgba(0,0,0,0.34)`
-                              : 'none',
-                          }
-                        : undefined
-                    }
+                          ? `${item.borderHex}AA`
+                          : `${item.borderHex}55`,
+                      boxShadow: selected
+                        ? `0 0 0 1px ${item.borderHex}55, 0 8px 20px rgba(0,0,0,0.24)`
+                        : 'none',
+                    }}
                   >
-                    {(selected || isHoveredPreview) && (
+                    {selected && (
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px]"
@@ -690,57 +693,43 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                         }}
                       />
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTheme(id)}
-                      className="liquid-press flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                    <span
+                      aria-hidden="true"
+                      className="relative w-8 h-8 rounded-xl shrink-0 flex items-center justify-center shadow-inner"
+                      style={{
+                        background: item.swatch,
+                        boxShadow: `inset 0 0 0 1px ${item.borderHex}66`,
+                      }}
                     >
+                      <KarmakuraLogoMark themeId={id} className="w-7 h-7" />
+                    </span>
+                    <span className="min-w-0 flex-1">
                       <span
-                        aria-hidden="true"
-                        className="relative w-7 h-7 rounded-xl shrink-0 flex items-center justify-center ring-1 ring-white/20 shadow-inner"
-                        style={{ background: item.swatch }}
+                        className="flex items-center justify-between gap-1 text-xs font-semibold leading-tight"
+                        style={{ color: item.inkHex }}
                       >
-                        <KarmakuraLogoMark themeId={id} className="w-6 h-6" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[-0.01em] leading-tight text-white truncate">
-                          <span className="truncate">{item.name}</span>
-                          {!isUnlocked && (
-                            <span
-                              className="text-[9.5px] font-normal opacity-75 shrink-0"
-                              style={{ color: item.ledSecondaryHex }}
-                            >
-                              New
-                            </span>
-                          )}
-                        </span>
-                        <span className="block text-[10.5px] font-normal text-white/60 truncate mt-0.5">
-                          {item.tagline[lang] || item.tagline.en}
+                        <span className="truncate">{item.name}</span>
+                        <span
+                          className="text-[9.5px] font-semibold shrink-0"
+                          style={{
+                            color: selected
+                              ? item.isLight
+                                ? '#C45B82'
+                                : item.ledSecondaryHex
+                              : item.inkMutedHex,
+                          }}
+                        >
+                          {selected ? 'Active' : item.badgeLabel}
                         </span>
                       </span>
-                    </button>
-                    {selected ? (
                       <span
-                        className="text-[10px] font-semibold shrink-0 pr-0.5"
-                        style={{ color: item.ledSecondaryHex }}
+                        className="block text-[10.5px] leading-snug line-clamp-1 mt-0.5"
+                        style={{ color: item.inkMutedHex }}
                       >
-                        On
+                        {item.tagline[lang] || item.tagline.en}
                       </span>
-                    ) : (
-                      <button
-                        type="button"
-                        aria-label={`Preview ${item.name} aura`}
-                        title={`Preview ${item.name} aura`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPreviewTheme(isHoveredPreview ? null : id);
-                        }}
-                        className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -748,54 +737,125 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         );
       }
 
-      case 'animals':
+      case 'animals': {
+        const groundCount = companionSquad.groundIds.length;
+        const birdCount = companionSquad.birdIds.length;
+
+        const handleToggleGround = (id: ActiveGroundSpecies, companionId: string) => {
+          toggleGround(id);
+          // Keep legacy single-slot prop synced for any secondary listeners
+          const willExist = !companionSquad.groundIds.includes(id);
+          if (willExist) {
+            onSelectAnimal(id, companionId);
+          } else {
+            const nextFirst = companionSquad.groundIds.find((g) => g !== id);
+            if (!nextFirst) onSelectAnimal('none', 'none');
+          }
+        };
+
+        const handleToggleBird = (id: ActiveBirdSpecies) => {
+          toggleBird(id);
+          const willExist = !companionSquad.birdIds.includes(id);
+          if (willExist) {
+            onSelectBird(id);
+          } else {
+            const nextFirst = companionSquad.birdIds.find((b) => b !== id);
+            onSelectBird(nextFirst || 'none');
+          }
+        };
+
         return (
           <div className="space-y-3">
-            <div className="px-0.5 flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
-              <span>{labels.animals}</span>
-              <span className="text-[11px] font-normal text-[#B8A3A8]">{activeAnimal}</span>
+            <div className="px-0.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#F3DFB6]">
+                  Active Squad
+                </div>
+                <div className="text-[10px] text-[#B8A3A8] font-mono-tabular">
+                  {groundCount}/{maxGround} Ground · {birdCount}/{maxBird} Sky
+                </div>
+              </div>
+              {groundCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearGround();
+                    onSelectAnimal('none', 'none');
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-[#B8A3A8] hover:text-[#F5ECE6] bg-white/[0.04] hover:bg-white/[0.1] transition-colors"
+                >
+                  <EyeOff className="w-3 h-3" />
+                  <span>{labels.rest}</span>
+                </button>
+              )}
             </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {LIVING_ANIMAL_ROSTER.map((pet) => {
-                const selected = activeAnimal === pet.id;
+                const slotIdx = companionSquad.groundIds.indexOf(pet.id as ActiveGroundSpecies);
+                const selected = slotIdx !== -1;
                 return (
                   <button
                     key={pet.id}
                     type="button"
-                    onClick={() => onSelectAnimal(pet.id, pet.companionId)}
-                    className={`flex items-center gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
+                    aria-pressed={selected}
+                    onClick={() => handleToggleGround(pet.id as ActiveGroundSpecies, pet.companionId)}
+                    className={`relative flex items-center justify-between gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
                       selected
                         ? 'bg-[#9E0B22]/38 ring-1 ring-inset ring-[#D4AF6A]/70 text-[#F5ECE6]'
                         : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#E6D9DC] hover:bg-white/[0.08]'
                     }`}
                   >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: pet.swatch }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-xs font-semibold leading-snug">{pet.labels[lang]}</span>
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: pet.swatch }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-semibold leading-snug truncate">
+                        {pet.labels[lang]}
+                      </span>
+                    </span>
+                    {selected && (
+                      <span className="text-[9.5px] font-mono-tabular font-bold text-[#F3DFB6] shrink-0">
+                        #{slotIdx + 1}
+                      </span>
+                    )}
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => onSelectAnimal('none', 'none')}
-                className={`flex items-center gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl text-left transition-colors ${
-                  activeAnimal === 'none'
-                    ? 'bg-white/14 ring-1 ring-inset ring-[#D4AF6A]/60 text-[#F5ECE6]'
-                    : 'bg-white/[0.03] ring-1 ring-inset ring-white/[0.06] text-[#B8A3A8] hover:text-[#F5ECE6]'
-                }`}
-              >
-                <EyeOff className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-xs font-semibold leading-snug">{labels.rest}</span>
-              </button>
             </div>
+
             <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6D9DC]">
-                <Bird className="w-3.5 h-3.5 text-[#D4AF6A]" />
-                <span>{t(lang, { th: 'นกและสัตว์บิน', ja: '飛翔する鳥', ko: '하늘의 새', zh: '飛翔靈鳥', vi: 'Loài chim trời', hi: 'उड़ने वाले पक्षी', es: 'Aves del cielo', en: 'Sky Birds' })}</span>
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6D9DC]">
+                  <Bird className="w-3.5 h-3.5 text-[#D4AF6A]" />
+                  <span>
+                    {t(lang, {
+                      th: 'นกและสัตว์บิน',
+                      ja: '飛翔する鳥',
+                      ko: '하늘의 새',
+                      zh: '飛翔靈鳥',
+                      vi: 'Loài chim trời',
+                      hi: 'उड़ने वाले पक्षी',
+                      es: 'Aves del cielo',
+                      en: 'Sky Birds',
+                    })}
+                  </span>
+                </span>
+                {birdCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearBirds();
+                      onSelectBird('none');
+                    }}
+                    className="text-[10px] font-semibold text-[#B8A3A8] hover:text-[#F5ECE6]"
+                  >
+                    {labels.off}
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-1">
                 {(
                   [
@@ -804,26 +864,36 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     { id: 'owl', label: 'Owl' },
                     { id: 'robin', label: labels.robin },
                     { id: 'mystic_bird', label: labels.mysticBird },
-                    { id: 'none', label: labels.off },
-                  ] as { id: LivingBirdKind; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onSelectBird(opt.id)}
-                    className={`px-2 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
-                      birdKind === opt.id
-                        ? 'bg-[#9E0B22]/40 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
-                        : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                  ] as { id: ActiveBirdSpecies; label: string }[]
+                ).map((opt) => {
+                  const slotIdx = companionSquad.birdIds.indexOf(opt.id);
+                  const selected = slotIdx !== -1;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleToggleBird(opt.id)}
+                      className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
+                        selected
+                          ? 'bg-[#9E0B22]/40 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
+                          : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      {selected && (
+                        <span className="text-[9px] font-mono-tabular text-[#F3DFB6]">
+                          {slotIdx + 1}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
         );
+      }
 
       case 'ambience':
         return (
@@ -1302,7 +1372,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     mobilePrimary?: boolean;
   }[] = [
     { id: 'traditions', title: labels.traditionsHeader, active: openMenu === 'traditions', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes' || activeSanctuaryTheme.isHorror, icon: <Palette className="w-4 h-4" />, badge: activeSanctuaryTheme.isHorror ? 'gold' : undefined, mobilePrimary: true },
+    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes', icon: <Palette className="w-4 h-4" />, badge: activeSanctuaryTheme.id !== 'midnight_trench' ? 'gold' : undefined, mobilePrimary: true },
     { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-4 h-4" /> },
     { id: 'ambience', title: labels.rainforest, active: openMenu === 'ambience' || audioState.asmrPlaying, icon: <SoundscapeIcon id={audioState.activeSoundscape === 'mute' ? 'night_rain' : audioState.activeSoundscape} className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined },
     { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined, mobilePrimary: true },

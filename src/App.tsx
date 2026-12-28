@@ -77,6 +77,7 @@ import {
   LivingSanctuaryAnimals,
   mapCompanionIdToLivingAnimal,
 } from './components/LivingSanctuaryAnimals';
+import { useCompanionSquad } from './lib/companionSquadStore';
 import {
   isVerifiedAdminUser,
   subscribeCompanions,
@@ -427,6 +428,7 @@ export function App() {
     return 'golden';
   });
 
+  const { squad: companionSquad } = useCompanionSquad();
   const [birdKind, setBirdKind] = useState<LivingBirdKind>(() => {
     if (typeof window === 'undefined') return 'raven';
     try {
@@ -2759,6 +2761,8 @@ export function App() {
             activePortal={portal}
             animalKind={activeLivingAnimal}
             birdKind={birdKind}
+            groundSquad={companionSquad.groundIds}
+            birdSquad={companionSquad.birdIds}
             reducedMotion={reducedMotionOverride}
           />
         </div>
