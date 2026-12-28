@@ -189,29 +189,30 @@ const ELEMENT_CRYSTAL: Record<string, number[]> = {
 };
 
 const VERSES = [
-  'A river does not argue with the stone; it learns its shape and keeps moving.',
-  'What you water with patience will bloom in its own season.',
-  'The lantern does not light the whole road, only the next step\u2014and that is enough.',
-  'Rest is not the opposite of progress; it is where progress takes root.',
-  'You are not behind. You are walking your own path at your own pace.',
-  'Let go of the branch that cannot hold you, and trust the wind that can.',
-  'Even the moon is only ever whole in the eyes of those who keep looking.',
-  'Small kindnesses, repeated, build a life that feels like home.',
-  'The question you carry is already half of the answer.',
-  'Stillness is a doorway; step through it without hurry.',
-  'What ends in you is making room for what begins through you.',
-  'Courage is a quiet word whispered at the edge of the unknown.',
+  'Water does not debate the stone; it studies every fracture until the passage yields.',
+  'Measure twice in silence; haste mistakes the length of a shadow for the height of the tower.',
+  'An instrument out of tune does not need louder hands\u2014it needs one string adjusted by a fraction.',
+  'What repeats in your days is not misfortune; it is an equation waiting to be read plainly.',
+  'Observe where your energy leaks before asking for a larger vessel.',
+  'Cut away the ornament that hides the joint; only what bears weight deserves to stay.',
+  'The lens reveals nothing until the hand holding it stops trembling.',
+  'Every shadow preserves the exact angle of the light you refuse to face.',
+  'The question you avoid is already drafting the terms of your next season.',
+  'Stillness is not retreat; it is the calibration before the decisive stroke.',
+  'Endings rarely destroy what is sound\u2014they only strip away what was already hollow.',
+  'Precision is the quietest form of courage.',
 ];
 
 const CHAMBER_FOCUS: Array<{ re: RegExp; label: string; focus: string }> = [
-  { re: /tarot/i, label: 'Tarot', focus: 'the cards speak most clearly about the choice in front of you' },
-  { re: /dream/i, label: 'Dream', focus: 'your dreams are carrying messages worth writing down at dawn' },
-  { re: /love|heart|relat|couple|match/i, label: 'Heart', focus: 'matters of the heart ask for honesty before intensity' },
-  { re: /career|work|wealth|money|fortune/i, label: 'Path & Prosperity', focus: 'your work and finances respond best to steady, visible effort' },
-  { re: /health|well|heal|body/i, label: 'Wellbeing', focus: 'your body is asking for rhythm, water and rest' },
-  { re: /crystal|stone/i, label: 'Crystal', focus: 'stones and stillness help you hear yourself' },
-  { re: /astro|zodiac|star|chart|horoscope/i, label: 'Stars', focus: 'the sky mirrors your timing more than your destiny' },
-  { re: /numer|number/i, label: 'Numbers', focus: 'the numbers of your life are patterns, not verdicts' },
+  { re: /ouija|spirit|board/i, label: 'Spirit Board', focus: 'the planchette traces what your own observation already suspected beneath the noise' },
+  { re: /tarot/i, label: 'Tarot', focus: 'the drawn plate isolates the single leverage point in front of you' },
+  { re: /dream/i, label: 'Dream', focus: 'night imagery compresses truths your waking habits keep editing out' },
+  { re: /love|heart|relat|couple|match/i, label: 'Heart', focus: 'affection endures only where clarity outlasts performance' },
+  { re: /career|work|wealth|money|fortune/i, label: 'Path & Craft', focus: 'your craft answers to discipline, proportion, and verifiable work' },
+  { re: /health|well|heal|body|meridian/i, label: 'Mortal Clock', focus: 'time is finite currency; spend it where the counterweight is real' },
+  { re: /crystal|stone/i, label: 'Mineral Study', focus: 'weight and stillness reveal which thoughts are merely passing friction' },
+  { re: /astro|zodiac|star|chart|horoscope/i, label: 'Celestial Chart', focus: 'the sky measures timing and angle rather than excusing inaction' },
+  { re: /numer|number|lottery/i, label: 'Cipher', focus: 'numbers expose recurring symmetry, never blind guarantees' },
 ];
 
 // ------------------------------------------------------------------ helpers

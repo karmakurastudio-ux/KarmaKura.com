@@ -1132,43 +1132,36 @@ export function App() {
       }
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          t(lang, {
-            th: 'โดเมน www.karmakura.com ยังไม่ได้รับอนุญาตใน Firebase Authentication กรุณาเพิ่ม www.karmakura.com ใน Authorized domains',
-            ja: 'www.karmakura.com は Firebase Authentication の承認済みドメインに未登録です。Authorized domains に追加してください。',
-            ko: 'www.karmakura.com이 Firebase Authentication의 승인된 도메인에 없습니다. Authorized domains에 추가해 주세요.',
-            zh: 'www.karmakura.com 尚未加入 Firebase Authentication 授權網域，請於 Authorized domains 中新增。',
-            vi: 'Tên miền www.karmakura.com chưa được cấp phép trong Firebase Authentication. Hãy thêm vào Authorized domains.',
-            hi: 'www.karmakura.com अभी Firebase Authentication के Authorized domains में नहीं जुड़ा है। कृपया इसे जोड़ें।',
-            es: 'www.karmakura.com aún no está autorizado en Firebase Authentication. Agrégalo en Authorized domains.',
-            en: 'www.karmakura.com is not yet authorized in Firebase Authentication. Add www.karmakura.com under Authorized domains.',
-          })
-        );
+      if (import.meta.env.DEV) {
+        console.warn('[Karmakura Auth] Google Sign-In error:', code || 'unknown', err);
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        // User dismissed the popup — keep UI calm with no error banner
       } else if (code === 'auth/popup-blocked') {
         setAuthError(
           t(lang, {
-            th: 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ Google กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง',
-            ja: 'Google ログインのポップアップがブロックされました。www.karmakura.com のポップアップを許可して再試行してください。',
-            ko: '브라우저가 Google 로그인 팝업을 차단했습니다. www.karmakura.com의 팝업을 허용한 뒤 다시 시도해 주세요.',
-            zh: '瀏覽器封鎖了 Google 登入視窗，請允許 www.karmakura.com 的彈出視窗後再試。',
-            vi: 'Trình duyệt đã chặn cửa sổ đăng nhập Google. Vui lòng cho phép popup cho www.karmakura.com và thử lại.',
-            hi: 'ब्राउज़र ने Google साइन-इन पॉपअप रोक दिया है। कृपया www.karmakura.com के लिए पॉपअप की अनुमति दें और फिर प्रयास करें।',
-            es: 'Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes en www.karmakura.com e inténtalo de nuevo.',
-            en: 'Your browser blocked the Google Sign-In popup. Please allow popups for www.karmakura.com and try again.',
+            th: 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาตป๊อปอัปหรือดำเนินการต่อแบบผู้เยี่ยมชม',
+            ja: 'サインイン画面がブロックされました。ポップアップを許可するか、ゲストとしてお進みください。',
+            ko: '로그인 창이 차단되었습니다. 팝업을 허용하거나 게스트로 계속 진행해 주세요.',
+            zh: '瀏覽器封鎖了登入視窗，請允許彈出視窗或先以訪客身分繼續。',
+            vi: 'Trình duyệt đã chặn cửa sổ đăng nhập. Vui lòng cho phép popup hoặc tiếp tục dạng Khách.',
+            hi: 'ब्राउज़र ने साइन-इन विंडो रोक दी है। पॉपअप की अनुमति दें या अतिथि के रूप में जारी रखें।',
+            es: 'Tu navegador bloqueó la ventana de acceso. Permite ventanas emergentes o continúa como invitado.',
+            en: 'Your browser blocked the sign-in window. Allow popups or continue as Guest.',
           })
         );
-      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      } else {
+        // Map auth/unauthorized-domain and all other technical auth errors to a calm user-facing message
         setAuthError(
           t(lang, {
-            th: 'ไม่สามารถเชื่อมต่อบัญชี Google ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
-            ja: 'Google ログインを完了できませんでした。もう一度お試しください。',
-            ko: 'Google 로그인을 완료하지 못했습니다. 다시 시도해 주세요.',
-            zh: '暫時無法完成 Google 登入，請稍後再試。',
-            vi: 'Không thể đăng nhập Google lúc này. Vui lòng thử lại.',
-            hi: 'अभी Google साइन इन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।',
-            es: 'No pudimos completar el acceso con Google. Inténtalo de nuevo.',
-            en: 'Could not complete Google Sign-In right now. Please try again.',
+            th: 'การเข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานชั่วคราว ดำเนินการต่อแบบผู้เยี่ยมชมหรือลองใหม่ภายหลัง',
+            ja: 'Google サインインは一時的にご利用いただけません。ゲストとして続けるか、しばらくしてからお試しください。',
+            ko: 'Google 로그인이 일시적으로 제한됩니다. 게스트로 계속하거나 잠시 후 다시 시도해 주세요.',
+            zh: 'Google 登入暫時無法使用，請先以訪客身分繼續或稍後再試。',
+            vi: 'Đăng nhập Google tạm thời không khả dụng. Hãy tiếp tục dạng Khách hoặc thử lại sau.',
+            hi: 'Google साइन-इन अस्थायी रूप से अनुपलब्ध है। अतिथि के रूप में जारी रखें या कुछ समय बाद पुनः प्रयास करें।',
+            es: 'El acceso con Google no está disponible temporalmente. Continúa como invitado o inténtalo más tarde.',
+            en: 'Google Sign-In is temporarily unavailable. Continue as Guest or try again shortly.',
           })
         );
       }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Hand,
@@ -91,84 +91,84 @@ const RESPONSES: OuijaResponse[] = [
     sequence: ['YES', 'S', 'O', 'O', 'N'],
     codeLabel: 'YES · SOON',
     interpretation: {
-      th: 'กระดานชี้ไปที่ "YES · SOON" — สิ่งที่คุณตั้งจิตถามมีแนวโน้มเปิดทางในเร็ววัน ขอให้รักษาความนิ่งและเตรียมพร้อมรับสัญญาณแรก',
-      ja: '盤面は「YES · SOON」を示しました。問いかけたことは近いうちに静かに動き出します。焦らず受け取る準備を。',
-      ko: '보드가 “YES · SOON”을 가리켰습니다. 마음에 품은 일이 머지않아 열릴 징조입니다. 차분히 맞이할 준비를 하세요.',
-      zh: '碟仙指針滑向「YES · SOON」——你心中牽掛之事即將迎來溫柔轉機，請保持平靜並留意第一個契機。',
-      vi: 'Con trỏ lướt tới "YES · SOON" — Điều bạn hỏi đang âm thầm chín muồi và sắp mở lối; hãy giữ tâm tĩnh để đón tín hiệu đầu tiên.',
-      hi: 'सूचक "YES · SOON" की ओर बढ़ा है — आपने जो प्रश्न पूछा है उसका शुभ द्वार शीघ्र खुलने वाला है, शांत रहकर पहले संकेत का स्वागत करें।',
-      es: 'La plancheta se desliza hacia YES · SOON. Lo que preguntas está madurando en silencio; mantente atento a la primera señal.',
-      en: 'The planchette glides to YES · SOON. What you asked is ripening quietly—stay attentive to the first subtle opening.',
+      th: 'เข็มชี้หยุดที่ "YES · SOON" — กลไกเบื้องหลังเริ่มขยับแล้วก่อนที่คุณจะมองเห็น จงสังเกตสัญญาณแรกที่เกิดขึ้นจริง มิใช่คำสัญญาที่ลอยลม แล้วลงมือเมื่อจังหวะบรรจบ',
+      ja: '指針は「YES · SOON」に留まった。目に見える変化の前から、構造はすでに動き始めている。言葉ではなく最初の確かな兆候を観察し、均衡が整う瞬間に動け。',
+      ko: '플랑셰트가 “YES · SOON”에 멈췄습니다. 눈에 드러나기 전부터 축은 이미 기울고 있습니다. 막연한 기대가 아니라 처음 나타나는 실제 징후를 관찰하고 때를 잡으세요.',
+      zh: '指針定於「YES · SOON」——在表象鬆動之前，底層的齒輪早已開始轉動。留心第一個真實出現的縫隙，而非空泛的許諾，時機將在轉瞬之間合攏。',
+      vi: 'Con trỏ dừng ở "YES · SOON" — Bánh răng bên dưới đã chuyển động trước khi mắt thường kịp thấy. Hãy quan sát dấu hiệu thực tế đầu tiên thay vì lời hứa suông, rồi hành động khi tỷ lệ vừa khít.',
+      hi: 'सूचक "YES · SOON" पर ठहरा है — सतह पर दिखने से पहले ही भीतर का चक्र घूम चुका है। कोरे आश्वासनों के बजाय पहले ठोस संकेत को परखें और सही क्षण पर कदम उठाएँ।',
+      es: 'La plancheta se detiene en YES · SOON. El mecanismo ya gira bajo la superficie antes de hacerse visible; observa la primera señal concreta, no las promesas, y actúa cuando el ángulo se abra.',
+      en: 'The planchette arrests at YES · SOON. The mechanism is already turning beneath the surface; watch for the first verifiable opening, not pleasant assurances, and move when the proportion aligns.',
     },
   },
   {
     sequence: ['W', 'A', 'I', 'T', '7'],
     codeLabel: 'WAIT · 7',
     interpretation: {
-      th: 'กระดานสะกดคำว่า "WAIT · 7" — ยังไม่ใช่จังหวะรีบร้อน รออีก 7 วันหรือรอข้อมูลอีกชิ้นให้ครบ แล้วทางเลือกจะชัดขึ้นมาก',
-      ja: '「WAIT · 7」と綴られました。今は急ぐより7日ほど様子を見ると、隠れていた条件が自然に整います。',
-      ko: '“WAIT · 7”이 새겨졌습니다. 서두르기보다 약 7일 정도 흐름을 지켜보면 부족했던 조각이 맞춰집니다.',
-      zh: '盤面拼出「WAIT · 7」——現在不必操之過急，靜候 7 天或等待最後一塊關鍵訊息到位，答案會自然明朗。',
-      vi: 'Bảng ghép nên "WAIT · 7" — Chưa cần vội vàng lúc này; hãy chờ khoảng 7 ngày để mảnh ghép còn thiếu tự xuất hiện.',
-      hi: 'बोर्ड ने "WAIT · 7" दर्शाया है — जल्दबाज़ी न करें; सात दिन प्रतीक्षा करने पर एक महत्वपूर्ण जानकारी स्वतः स्पष्ट हो जाएगी।',
-      es: 'El tablero deletrea WAIT · 7. Dale siete días a esta situación para asentarse; un detalle clave está en camino.',
-      en: 'The board spells WAIT · 7. Give this question seven days to settle—one missing detail is still arriving.',
+      th: 'กระดานจารึก "WAIT · 7" — การตัดสินใจก่อนแสงตกกระทบครบมุมย่อมเห็นเพียงเงาลวง จงรอเจ็ดวันให้ข้อเท็จจริงอีกด้านปรากฏชัด ความล่าช้าครั้งนี้คือเครื่องมือแห่งความแม่นยำ',
+      ja: '盤面は「WAIT · 7」と刻んだ。光が全角度に届く前に測れば、影を実体と見誤る。七日待ち、欠けている事実が揃うのを確かめよ。この間合いは迷いではなく精度である。',
+      ko: '보드가 “WAIT · 7”을 새겼습니다. 빛이 모든 면에 닿기 전에 재단하면 그림자를 실체로 착각합니다. 이레를 기다려 빠져 있는 사실 하나가 드러날 때 판단하세요.',
+      zh: '盤面刻下「WAIT · 7」——在光線尚未照亮全部切面之前急於丈量，只會將陰影誤認作實體。靜候七日，待缺失的那一項事實浮現，這段停頓正是精準的代價。',
+      vi: 'Bảng khắc chữ "WAIT · 7" — Đo đạc trước khi ánh sáng chiếu đủ góc sẽ khiến bạn nhầm bóng tối với hình khối. Hãy chờ bảy ngày để mảnh sự thật còn thiếu lộ diện; sự chậm lại này là kỷ luật của độ chính xác.',
+      hi: 'बोर्ड ने "WAIT · 7" अंकित किया है — प्रकाश के सभी कोण स्पष्ट होने से पहले निर्णय लेना छाया को सत्य मानने जैसा है। सात दिन प्रतीक्षा करें ताकि छिपा हुआ तथ्य सामने आ सके।',
+      es: 'El tablero traza WAIT · 7. Medir antes de que la luz toque todos los planos confunde la sombra con la forma; espera siete días hasta que emerja el dato que falta.',
+      en: 'The board inscribes WAIT · 7. Measuring before light strikes every plane mistakes shadow for form; hold seven days until the missing variable surfaces. Delay here is precision, not hesitation.',
     },
   },
   {
     sequence: ['T', 'R', 'U', 'S', 'T'],
     codeLabel: 'TRUST',
     interpretation: {
-      th: 'กระดานสะกดคำว่า "TRUST" — คำตอบแรกที่แวบขึ้นในใจคุณนั้นถูกต้องแล้ว อย่าให้ความลังเลจากภายนอกมาบดบัง',
-      ja: '「TRUST」と示されました。最初に胸に浮かんだ直感こそが答えです。自分を信じて一歩を選んで。',
-      ko: '“TRUST”를 가리켰습니다. 처음 마음속에 떠오른 직감이 옳습니다. 바깥 소음보다 내면을 믿으세요.',
-      zh: '指針拼出「TRUST」——你心裡浮現的第一道平靜直覺早已給出答案，請溫柔相信自己。',
-      vi: 'Con trỏ ghép thành "TRUST" — Trực giác bình tĩnh đầu tiên trong lòng bạn đã đúng rồi; đừng để tiếng ồn bên ngoài làm lung lay.',
-      hi: 'सूचक ने "TRUST" लिखा है — आपके मन में जो पहला शांत विचार आया था वही सही उत्तर है, अपने अंतर्मन पर भरोसा रखें।',
-      es: 'La plancheta deletrea TRUST. Tu primer instinto sereno ya guarda la respuesta; confía en tu voz interior.',
-      en: 'The planchette spells TRUST. Your very first calm instinct already holds the answer—do not second-guess it.',
+      th: 'เข็มชี้สะกด "TRUST" — ดวงตาแรกของคุณมองเห็นสัดส่วนที่แท้จริงตั้งแต่วินาทีแรกแล้ว มีเพียงเสียงรบกวนภายหลังที่ทำให้เส้นร่างพร่าเลือน จงยึดมั่นในสิ่งที่คุณสังเกตเห็นด้วยตนเอง',
+      ja: '指針は「TRUST」を綴った。最初に捉えた輪郭こそが正確な観察であり、後から生じた迷いは外からの雑音に過ぎない。自らの目で確かめた線を手放すな。',
+      ko: '플랑셰트가 “TRUST”를 적었습니다. 처음 포착한 윤곽이 이미 정확한 관찰이었고, 뒤따른 망설임은 바깥 소음이 덧칠한 흔적일 뿐입니다. 스스로 본 선을 믿으세요.',
+      zh: '指針拼出「TRUST」——你最初一眼便已看清真實的比例，後來的反覆猶疑不過是旁人雜音的疊影。信守你親眼校準過的那道線條，勿再自我推翻。',
+      vi: 'Con trỏ ghép chữ "TRUST" — Cái nhìn đầu tiên của bạn đã đo đúng tỷ lệ thực; mọi do dự đến sau chỉ là nhiễu loạn từ bên ngoài. Hãy giữ vững đường nét mà chính mắt bạn đã kiểm chứng.',
+      hi: 'सूचक ने "TRUST" लिखा है — आपकी पहली स्पष्ट दृष्टि ने सत्य का अनुपात पहचान लिया था; बाद का संदेह केवल बाहरी शोर है। अपने प्रत्यक्ष अवलोकन पर अडिग रहें।',
+      es: 'La plancheta deletrea TRUST. Tu primera observación ya midió la proporción real; la duda posterior es solo ruido ajeno. Sostén la línea que viste con claridad.',
+      en: 'The planchette spells TRUST. Your first unhurried observation already measured the true proportion; everything after it was borrowed noise. Hold the line your own eyes verified.',
     },
   },
   {
     sequence: ['N', 'O', 'L', 'E', 'T', 'G', 'O'],
     codeLabel: 'NO · LET GO',
     interpretation: {
-      th: 'กระดานชี้ "NO · LET GO" — ทางนี้ยังไม่เหมาะกับพลังงานของคุณในตอนนี้ การปล่อยวางจะเปิดพื้นที่ให้สิ่งที่ดีกว่าเข้ามาแทน',
-      ja: '「NO · LET GO」と示されました。今は執着を手放すことで、よりふさわしい新しい流れが舞い込みます。',
-      ko: '“NO · LET GO”가 나타났습니다. 지금은 억지로 붙잡기보다 내려놓을 때 더 좋은 길이 열립니다.',
-      zh: '指針停在「NO · LET GO」——放下眼前的勉強與執著，就能替更適合你的好運與新局騰出空間。',
-      vi: 'Con trỏ dừng ở "NO · LET GO" — Buông bỏ áp lực này sẽ mở ra khoảng trống cho một con đường tốt đẹp hơn ngay phía sau.',
-      hi: 'सूचक "NO · LET GO" पर ठहरा है — इस दबाव को छोड़ने से आपके लिए एक बेहतर और अधिक शांतिपूर्ण मार्ग खुल जाएगा।',
-      es: 'La plancheta se detiene en NO · LET GO. Soltar esta presión abrirá espacio para un camino mucho más sabio.',
-      en: 'The planchette settles on NO · LET GO. Releasing this pressure frees room for a wiser path waiting right behind it.',
+      th: 'เข็มชี้หยุดนิ่งที่ "NO · LET GO" — โครงสร้างนี้แบกรับน้ำหนักไม่ได้ตั้งแต่วันวางรากฐาน ยิ่งฝืนค้ำจุนยิ่งสูญเสียแรงเปล่า จงถอนมือออกอย่างเด็ดขาดเพื่อเปิดพื้นที่ให้แบบร่างใหม่ที่มั่นคงกว่า',
+      ja: '指針は「NO · LET GO」で静止した。基礎の均衡を欠いた構造を支え続ければ、消耗するだけである。潔く手を離し、より堅牢な設計のための余白を取り戻せ。',
+      ko: '플랑셰트가 “NO · LET GO”에 멎었습니다. 애초에 하중을 견디지 못하는 구조를 억지로 붙들수록 힘만 소진됩니다. 미련 없이 손을 떼야 더 단단한 설계의 자리가 열립니다.',
+      zh: '指針止於「NO · LET GO」——這座結構自根基便失衡，愈是勉強支撐，愈只是消耗自身心力。乾脆鬆手，才能替更經得起考驗的藍圖騰出位置。',
+      vi: 'Con trỏ dừng tại "NO · LET GO" — Kết cấu này vốn mất cân bằng từ nền móng; càng gắng chống đỡ chỉ càng hao mòn lực. Hãy buông dứt khoát để dành chỗ cho một bản vẽ vững chãi hơn.',
+      hi: 'सूचक "NO · LET GO" पर रुक गया है — जिसकी नींव ही असंतुलित हो, उसे थामे रखना केवल ऊर्जा का क्षय है। इसे स्पष्ट रूप से छोड़ें ताकि अधिक सुदृढ़ मार्ग के लिए स्थान बने।',
+      es: 'La plancheta se detiene en NO · LET GO. Esta estructura no sostiene su propio peso; insistir solo agota tu pulso. Suelta con limpieza para despejar un diseño más sólido.',
+      en: 'The planchette halts at NO · LET GO. This structure cannot bear the weight you ask of it; propping it up drains what belongs to better work. Release it cleanly and reclaim the table.',
     },
   },
   {
     sequence: ['YES', 'L', 'U', 'C', 'K', '9'],
     codeLabel: 'YES · LUCK 9',
     interpretation: {
-      th: 'กระดานชี้ "YES · LUCK 9" — กระแสโชคและผู้เกื้อหนุนอยู่ข้างคุณ เลข 9 เป็นสัญญาณแห่งความสำเร็จและการคุ้มครอง',
-      ja: '「YES · LUCK 9」の暗示。追い風と良縁が働いています。数字9が節目と幸運の鍵です。',
-      ko: '“YES · LUCK 9”를 가리켰습니다. 긍정적인 순풍과 귀인의 기운이 따릅니다. 숫자 9가 행운의 열쇠입니다.',
-      zh: '盤面肯定「YES · LUCK 9」——貴人與順風正站在你這邊，數字 9 象徵圓滿吉兆與守護。',
-      vi: 'Con trỏ khẳng định "YES · LUCK 9" — Luồng cát khí và quý nhân đang ủng hộ bạn; số 9 báo hiệu viên mãn và may mắn.',
-      hi: 'सूचक "YES · LUCK 9" की पुष्टि करता है — शुभ ऊर्जा और सहयोगी लोग आपके पक्ष में हैं, अंक 9 पूर्णता व सौभाग्य का प्रतीक है।',
-      es: 'La plancheta afirma YES · LUCK 9. Corrientes favorables rodean tu pregunta y el 9 anuncia plenitud y fortuna.',
-      en: 'The planchette affirms YES · LUCK 9. Favorable currents surround your question, with 9 marking completion and luck.',
+      th: 'กระดานยืนยัน "YES · LUCK 9" — แรงลม องศา และจังหวะเวลาโคจรมาซ้อนทับกันอย่างหายาก เลข 9 คือจุดบรรจบของวัฏจักร จงใช้ความได้เปรียบนี้สร้างผลงานที่จับต้องได้ก่อนกระแสเปลี่ยนทิศ',
+      ja: '盤面は「YES · LUCK 9」を告げた。風向きと角度と時が稀に見る一点で交差している。九は循環の完成を示す印。追い風が吹くうちに、形ある一手を刻み込め。',
+      ko: '보드가 “YES · LUCK 9”를 확언합니다. 바람과 각도와 시기가 드물게 한 점에서 맞물렸습니다. 숫자 9는 순환의 완성을 뜻하니, 흐름이 열려 있을 때 확실한 결과를 새기세요.',
+      zh: '盤面印證「YES · LUCK 9」——風向、角度與時序罕見地匯聚於同一支點。九為週期完滿之數，趁勢頭未轉之前，將此刻的順風鑄成可長存的實績。',
+      vi: 'Bảng xác nhận "YES · LUCK 9" — Gió, góc độ và thời điểm đang hội tụ hiếm thấy tại cùng một trục. Số 9 đánh dấu điểm tròn đầy của chu kỳ; hãy khắc thành quả hữu hình trước khi dòng chảy đổi hướng.',
+      hi: 'बोर्ड "YES · LUCK 9" की पुष्टि करता है — हवा, दिशा और समय का दुर्लभ संगम बना है। अंक 9 चक्र की पूर्णता का प्रतीक है; धारा बदलने से पहले ठोस परिणाम गढ़ लें।',
+      es: 'El tablero confirma YES · LUCK 9. Corriente, ángulo y momento convergen en un punto poco común; el 9 sella la culminación del ciclo. Aprovecha el impulso mientras dura.',
+      en: 'The planchette confirms YES · LUCK 9. Wind, angle, and timing rarely intersect on the same meridian; 9 marks the seal of a completed cycle. Convert this momentum into durable form before the tide shifts.',
     },
   },
   {
     sequence: ['A', 'S', 'K', 'C', 'A', 'L', 'M'],
     codeLabel: 'ASK CALM',
     interpretation: {
-      th: 'กระดานสะกดคำว่า "ASK CALM" — ลองหายใจช้าๆ และมองเรื่องนี้ด้วยใจที่เป็นกลาง คำตอบที่อ่อนโยนกว่าเดิมซ่อนอยู่ตรงหน้า',
-      ja: '「ASK CALM」と示されました。一息ついて穏やかな視点で見直すと、優しい解決策がすぐ近くに見つかります。',
-      ko: '“ASK CALM”이 나타났습니다. 숨을 고르고 차분히 바라보면 생각보다 부드러운 해답이 가까이 있습니다.',
-      zh: '盤面拼出「ASK CALM」——先深呼吸放慢腳步，用平和的心重新看這件事，一個更溫柔的解法就在眼前。',
-      vi: 'Bảng ghép chữ "ASK CALM" — Hãy hít thở chậm lại một nhịp; giải pháp nhẹ nhàng hơn đang ở rất gần ngay trước mắt bạn.',
-      hi: 'बोर्ड ने "ASK CALM" लिखा है — एक शांत गहरी साँस लें; चिंता के पार एक सरल और कोमल समाधान आपके बहुत करीब है।',
-      es: 'El tablero deletrea ASK CALM. Toma una respiración serena; una solución más amable está más cerca de lo que crees.',
-      en: 'The board spells ASK CALM. Step back for one quiet breath—a gentler solution sits closer than worry admits.',
+      th: 'กระดานจารึก "ASK CALM" — น้ำที่ขุ่นย่อมสะท้อนเงาเพี้ยน อย่าถามคำตอบในยามที่อารมณ์ยังสั่นไหว จงวางปากกาลงหนึ่งอึดใจ แล้วคำถามที่แท้จริงซึ่งซ่อนอยู่เบื้องหลังจะปรากฏชัดเจนเอง',
+      ja: '盤面は「ASK CALM」を示した。波立つ水面は正しい輪郭を映さない。感情が揺れているうちに答えを急ぐな。一拍置いて視線を静めれば、本当に問うべき核心が浮かび上がる。',
+      ko: '보드가 “ASK CALM”을 새겼습니다. 일렁이는 수면은 결코 사물의 윤곽을 바르게 비추지 못합니다. 한 호흡 멈춰 시선을 고요히 가라앉히면, 진짜 물어야 할 핵심이 드러납니다.',
+      zh: '盤面寫下「ASK CALM」——翻湧的水面映不出準確的輪廓。莫在心緒未定時急索定論，停筆片刻，藏在焦慮背後的真正問題自會顯形。',
+      vi: 'Bảng viết "ASK CALM" — Mặt nước xao động không bao giờ phản chiếu đúng đường nét. Đừng ép câu trả lời khi tâm trí còn nhiễu; lùi một nhịp để câu hỏi thật sự bên dưới tự lộ diện.',
+      hi: 'बोर्ड ने "ASK CALM" लिखा है — चंचल जल कभी सही प्रतिबिंब नहीं दिखाता। व्याकुल मन से उत्तर न टटोलें; एक क्षण ठहरें, तब भीतर छिपा वास्तविक प्रश्न स्पष्ट हो उठेगा।',
+      es: 'El tablero deletrea ASK CALM. El agua agitada nunca refleja una línea exacta; detén el pulso un instante y la verdadera pregunta saldrá a la superficie sin distorsión.',
+      en: 'The board spells ASK CALM. Disturbed water never reflects a true line; stop forcing an answer while the surface trembles. Step back one breath and the real question beneath the noise will sharpen.',
     },
   },
 ];
@@ -224,6 +224,57 @@ const QUICK_QUESTIONS: Record<Language, string[]> = {
   ],
 };
 
+const TRENDING_QUESTIONS: Record<Language, string[]> = {
+  th: [
+    'ใครหรือสิ่งใดกำลังจะเข้ามาเปลี่ยนทิศทางของฉันเร็วๆ นี้?',
+    'ความจริงข้อไหนที่ฉันควรยอมรับในวันนี้?',
+    'เส้นทางที่ฉันเลือกอยู่ตอนนี้ตรงกับโชคชะตาไหม?',
+    'มีข้อความเงียบงันอะไรที่อยากฝากถึงฉันคืนนี้?',
+  ],
+  ja: [
+    '近いうちに私の流れを変える存在や出来事はありますか？',
+    '今日、私が受け入れるべき静かな真実とは何ですか？',
+    '今の選択は本来の運命と響き合っていますか？',
+    '今夜、私に届いている無言のメッセージは何ですか？',
+  ],
+  ko: [
+    '곧 나의 흐름을 바꿀 인연이나 전환점이 다가오고 있나요?',
+    '오늘 내가 마주해야 할 조용한 진실은 무엇인가요?',
+    '지금 선택한 길이 나의 운명과 맞닿아 있나요?',
+    '오늘 밤 내게 전해지는 침묵의 메시지는 무엇인가요?',
+  ],
+  zh: [
+    '近期會有什麼人或轉折改變我的方向？',
+    '今天有哪一個真相是我該靜心接受的？',
+    '我目前所選的道路是否與命運契合？',
+    '今晚有什麼無聲的訊息想傳遞給我？',
+  ],
+  vi: [
+    'Ai hoặc bước ngoặt nào sắp thay đổi hướng đi của tôi?',
+    'Sự thật thầm lặng nào tôi nên đón nhận hôm nay?',
+    'Con đường tôi đang chọn có hòa hợp với vận mệnh không?',
+    'Có thông điệp lặng lẽ nào gửi đến tôi đêm nay không?',
+  ],
+  hi: [
+    'कौन सा मोड़ या संकेत जल्द मेरी दिशा बदलने वाला है?',
+    'आज मुझे कौन-सा शांत सत्य स्वीकार करना चाहिए?',
+    'क्या मेरा चुना हुआ मार्ग मेरे भाग्य से मेल खाता है?',
+    'आज रात मेरे लिए कौन-सा मौन संदेश है?',
+  ],
+  es: [
+    '¿Qué giro o encuentro cambiará pronto mi camino?',
+    '¿Qué verdad silenciosa necesito aceptar hoy?',
+    '¿Está alineada mi elección actual con mi destino?',
+    '¿Qué mensaje callado me aguarda esta noche?',
+  ],
+  en: [
+    'What turning point is quietly approaching my path?',
+    'What unspoken truth should I face today?',
+    'Is my current choice aligned with my fate?',
+    'What hidden message waits for me tonight?',
+  ],
+};
+
 export const OuijaPortal: React.FC<OuijaPortalProps> = ({
   lang,
   profile,
@@ -245,7 +296,47 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
   const [isDeepUnlocked, setIsDeepUnlocked] = useState(false);
   const [isStageFocused, setIsStageFocused] = useState(false);
   const [ouijaCardUrl, setOuijaCardUrl] = useState<string | null>(null);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [trendingSeed] = useState(() => Math.floor(Math.random() * 4));
+  const inputWrapperRef = useRef<HTMLDivElement | null>(null);
   const timeoutsRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (!suggestionsOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (inputWrapperRef.current && !inputWrapperRef.current.contains(e.target as Node)) {
+        setSuggestionsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSuggestionsOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [suggestionsOpen]);
+
+  const dropdownSuggestions = useMemo(() => {
+    const quick = QUICK_QUESTIONS[lang] || QUICK_QUESTIONS.en;
+    const trendingPool = TRENDING_QUESTIONS[lang] || TRENDING_QUESTIONS.en;
+    const trending = [
+      trendingPool[trendingSeed % trendingPool.length],
+      trendingPool[(trendingSeed + 2) % trendingPool.length],
+    ].filter((item) => !quick.includes(item));
+
+    const allItems = [
+      ...quick.map((text) => ({ text, kind: 'quick' as const })),
+      ...trending.map((text) => ({ text, kind: 'trending' as const })),
+    ];
+
+    const q = question.trim().toLowerCase();
+    if (!q) return allItems;
+    const filtered = allItems.filter((item) => item.text.toLowerCase().includes(q));
+    return filtered.length > 0 ? filtered : allItems;
+  }, [lang, question, trendingSeed]);
 
   const clearTimers = () => {
     timeoutsRef.current.forEach((id) => window.clearTimeout(id));
@@ -404,31 +495,109 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
         imageSrc={ouijaBoardImg}
       />
 
-      {/* 1-Tap Question Presets & Ask Form */}
-      <div className="space-y-3 pb-4 border-b border-black/10 dark:border-white/10">
+      {/* Clean Ask Form with Integrated Click/Tap Suggestion Dropdown */}
+      <div className="relative z-30 pb-4 border-b border-black/10 dark:border-white/10">
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setSuggestionsOpen(false);
             askBoard(question);
           }}
           className="flex flex-col sm:flex-row gap-2.5"
         >
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder={t(lang, {
-              th: 'พิมพ์คำถามสั้นๆ หรือแตะเลือกคำถามลัดด้านล่าง...',
-              ja: '短い質問を入力するか、下のクイック質問をタップ...',
-              ko: '짧은 질문을 입력하거나 아래 간편 질문을 탭하세요...',
-              zh: '輸入簡短問題，或輕點下方的快速提問...',
-              vi: 'Nhập câu hỏi ngắn hoặc chạm câu hỏi gợi ý bên dưới...',
-              hi: 'संक्षिप्त प्रश्न लिखें या नीचे दिए त्वरित प्रश्न पर टैप करें...',
-              es: 'Escribe una pregunta breve o toca una pregunta rápida abajo...',
-              en: 'Type a brief question or tap one of the quick questions below...',
-            })}
-            className="flex-1 px-4 py-2.5 text-sm sm:text-base rounded-xl bg-white/90 dark:bg-[#111524] border border-black/12 dark:border-white/14 text-[#181A22] dark:text-[#F2EDE2] placeholder:text-[#7E8294] focus:outline-none focus:border-[#D4AF6A] min-h-[44px]"
-          />
+          <div ref={inputWrapperRef} className="relative flex-1 min-w-0">
+            <input
+              type="text"
+              value={question}
+              autoComplete="off"
+              aria-expanded={suggestionsOpen}
+              aria-haspopup="listbox"
+              aria-controls="ouija-question-suggestions"
+              onFocus={() => setSuggestionsOpen(true)}
+              onClick={() => setSuggestionsOpen(true)}
+              onChange={(e) => {
+                setQuestion(e.target.value);
+                setSuggestionsOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSuggestionsOpen(false);
+                }
+              }}
+              placeholder={t(lang, {
+                th: 'ถามกระดาน...',
+                ja: '盤に問いかける...',
+                ko: '보드에 질문하기...',
+                zh: '向靈盤發問...',
+                vi: 'Hỏi bảng cầu cơ...',
+                hi: 'बोर्ड से पूछें...',
+                es: 'Pregunta al tablero...',
+                en: 'Ask the board...',
+              })}
+              className="w-full px-4 py-2.5 text-sm sm:text-base rounded-xl bg-white/90 dark:bg-[#111524] border border-black/12 dark:border-white/14 text-[#181A22] dark:text-[#F2EDE2] placeholder:text-[#7E8294] focus:outline-none focus:border-[#D4AF6A] min-h-[44px]"
+            />
+
+            {suggestionsOpen && (
+              <div
+                id="ouija-question-suggestions"
+                role="listbox"
+                aria-label={t(lang, {
+                  th: 'คำถามแนะนำสำหรับกระดาน',
+                  ja: 'おすすめの質問',
+                  ko: '추천 질문',
+                  zh: '靈盤提問建議',
+                  vi: 'Câu hỏi gợi ý',
+                  hi: 'सुझाए गए प्रश्न',
+                  es: 'Preguntas sugeridas',
+                  en: 'Suggested questions',
+                })}
+                className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 rounded-2xl overflow-hidden bg-[#FBF8F2]/96 dark:bg-[#110A14]/96 backdrop-blur-2xl border border-black/12 dark:border-[#D4AF6A]/28 shadow-[0_22px_54px_rgba(0,0,0,0.68)] p-1.5"
+              >
+                <div className="px-3 py-1.5 flex items-center justify-between text-[11px] font-medium text-[#666A7C] dark:text-[#C9B799]/80">
+                  <span>
+                    {t(lang, {
+                      th: 'คำถามยอดนิยม · แตะเพื่อถามทันที',
+                      ja: '人気の問いかけ · タップしてすぐ開始',
+                      ko: '인기 질문 · 탭하여 바로 묻기',
+                      zh: '熱門提問 · 輕點立即發問',
+                      vi: 'Gợi ý phổ biến · Chạm để hỏi ngay',
+                      hi: 'लोकप्रिय प्रश्न · तुरंत पूछने के लिए टैप करें',
+                      es: 'Preguntas populares · Toca para consultar',
+                      en: 'Suggested prompts · Tap to ask immediately',
+                    })}
+                  </span>
+                </div>
+                <div className="max-h-64 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+                  {dropdownSuggestions.map((item) => (
+                    <button
+                      key={item.text}
+                      type="button"
+                      role="option"
+                      aria-selected={question === item.text}
+                      disabled={isMoving}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setQuestion(item.text);
+                        setSuggestionsOpen(false);
+                        askBoard(item.text);
+                      }}
+                      className="w-full px-3 py-2.5 text-left text-xs sm:text-sm text-[#1F2230] dark:text-[#F2ECE2] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:bg-[#D4AF6A]/15 rounded-xl flex items-center gap-2.5 transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          item.kind === 'trending'
+                            ? 'text-[#B88A3B] dark:text-[#F3DFB6]'
+                            : 'text-[#8C90A4] dark:text-white/45'
+                        }`}
+                      />
+                      <span className="leading-snug flex-1">{item.text}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="submit"
@@ -459,23 +628,6 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
             </button>
           </div>
         </form>
-
-        <div className="flex flex-wrap gap-2">
-          {QUICK_QUESTIONS[lang].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              disabled={isMoving}
-              onClick={() => {
-                setQuestion(preset);
-                askBoard(preset);
-              }}
-              className="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-black/10 dark:border-white/12 bg-white/80 dark:bg-[#111524] text-[#3F4354] dark:text-[#D5CFC2] hover:border-[#D4AF6A]/60 hover:text-[#181A22] dark:hover:text-[#F2EDE2] transition-colors text-left min-h-[38px]"
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -487,8 +639,8 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
       }`}
     >
       <div className="lg:col-span-8 min-w-0">
-        <div className="neon-trace-box rounded-2xl overflow-hidden border border-[#D4AF6A]/40 bg-[#150E0A] shadow-2xl">
-          {/* UPPER: 100% Unobstructed Carved Walnut Spirit Board + Gliding Planchette */}
+        <div className="neon-trace-box rounded-[26px] overflow-hidden border border-[#C9A25E]/32 bg-[#14110E] shadow-[0_24px_60px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(234,213,167,0.16)]">
+          {/* UPPER: Framed Walnut Spirit Instrument with Soft Sepia-Bronze Edge Blending */}
           <div
             className={`relative w-full select-none overflow-hidden ${
               isStageFocused ? 'aspect-[16/9] max-h-[38vh] lg:max-h-[43vh]' : 'aspect-[16/9]'
@@ -501,11 +653,19 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
               width={1376}
               height={768}
               loading="lazy"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover sepia-[0.14] contrast-[1.04]"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-black/5 via-transparent to-[#150E0A]/55 pointer-events-none"
+              className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_54%,rgba(18,16,14,0.72)_100%)] pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-b from-[#12100E]/28 via-transparent to-[#14110E]/75 pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-2.5 rounded-[18px] border border-[#C9A25E]/22 pointer-events-none"
             />
 
             {/* Animated Brass Planchette Lens gliding across all letters, numbers & GOODBYE */}
@@ -540,8 +700,8 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
             </div>
           </div>
 
-          {/* LOWER APRON (Seamless inside the same board frame — NEVER covers any board letters!) */}
-          <div className={isStageFocused ? 'p-3.5 sm:p-4 bg-gradient-to-b from-[#17110E] to-[#0D101B] border-t border-[#D4AF6A]/30 space-y-2.5' : 'p-4 sm:p-5 bg-gradient-to-b from-[#17110E] to-[#0D101B] border-t border-[#D4AF6A]/30 space-y-3.5'}>
+          {/* LOWER APRON (Seamless Renaissance Smoked-Glass Codex Chamber) */}
+          <div className={isStageFocused ? 'p-3.5 sm:p-4 bg-gradient-to-b from-[#181410] to-[#12100E] border-t border-[#C9A25E]/26 space-y-2.5' : 'p-4 sm:p-5 bg-gradient-to-b from-[#181410] to-[#12100E] border-t border-[#C9A25E]/26 space-y-3.5'}>
             {/* Top Strip: Spelled Sign + Calm Voice Wave + Replay / Auto-Speak Mute */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
               <div className="flex items-center gap-2 min-w-0">
@@ -655,7 +815,7 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
                   observatoryDark
                   hideSkip
                   onSpeechChange={setIsSpeaking}
-                  className="text-[#F2EDE2] text-sm sm:text-base font-medium leading-relaxed"
+                  className="font-codex text-[#F3ECE0] text-[17px] sm:text-[19px] font-medium leading-relaxed"
                 />
               ) : (
                 <p className="text-xs sm:text-sm text-[#B5AEA1] leading-relaxed">
@@ -678,12 +838,12 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
 
       {/* Right: Reflection Card, Save & Deep Synthesis */}
       <div
-        className={`lg:col-span-4 neon-trace-box rounded-2xl bg-white/85 dark:bg-[#111524] border border-black/10 dark:border-white/10 ${
+        className={`lg:col-span-4 neon-trace-box rounded-[26px] liquid-glass bg-[#171310]/88 border border-[#C9A25E]/24 ${
           isStageFocused ? 'p-4 sm:p-5 space-y-4' : 'p-5 sm:p-6 space-y-5'
         }`}
       >
         <div className="space-y-1">
-          <h2 className="text-xl sm:text-2xl font-display font-semibold text-[#181A22] dark:text-[#F2EDE2]">
+          <h2 className="text-2xl sm:text-[26px] font-display font-semibold text-[#F3ECE0] tracking-[-0.01em] leading-snug">
             {currentResponse
               ? currentResponse.codeLabel
               : isMoving
@@ -711,8 +871,8 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
         </div>
 
         {currentResponse && isDeepUnlocked && (
-          <div className="p-3.5 rounded-xl bg-[#F6F2EA] dark:bg-white/5 border border-[#D4AF6A]/35 space-y-1.5">
-            <div className="text-xs font-semibold text-[#8A6D3B] dark:text-[#D4AF6A]">
+          <div className="p-3.5 rounded-2xl bg-[#12100E]/75 border border-[#C9A25E]/30 space-y-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#EAD5A7]/80">
               {copy.deepInsightUnlocked}
             </div>
             <TypewriterText
@@ -722,7 +882,7 @@ export const OuijaPortal: React.FC<OuijaPortalProps> = ({
               speedMs={40}
               autoSpeak={boardAutoVoice}
               steadySlow
-              className="text-xs sm:text-sm leading-relaxed text-[#2C2F3A] dark:text-[#E5DFD3]"
+              className="font-codex text-[15px] sm:text-base leading-relaxed text-[#E5DFD3]"
             />
           </div>
         )}

@@ -340,8 +340,8 @@ function buildCompactMessages(
         {
           role: 'system',
           content:
-            `Calm oracle guide in ${language}. Reply in 2 concise sentences (<=65 words). ` +
-            `Warm, reflective, no medical/legal/financial claims, no AI self-reference.`,
+            `Renaissance Codex oracle in ${language}, inspired by Leonardo da Vinci's notebooks: sharp, contemplative, poetic, grounded in keen observation, proportion, symbolism, and unsentimental truth. ` +
+            `Reply in 2 concise sentences (<=65 words). Never use pastel wellness clichés, generic weather/morning-dew filler, medical/legal/financial claims, or AI self-reference.`,
         },
         {
           role: 'user',
@@ -356,7 +356,7 @@ function buildCompactMessages(
         {
           role: 'system',
           content:
-            `No reasoning. Return ONLY valid compact JSON in ${language}: ` +
+            `No reasoning. Return ONLY valid compact JSON in ${language} in a sharp, contemplative Da Vinci notebook tone: ` +
             `{"category":"water|flight|shadow|home|journey|nature|other","tone":"calm|hopeful|releasing|curious","summary":"<=22 words","symbols":["s1","s2"]}.`,
         },
         {
@@ -397,8 +397,8 @@ function buildCompactMessages(
         {
           role: 'system',
           content:
-            `Karmakura spiritual guide in ${language}. Write a warm personal "${body.chamber}" reading under 95 words. ` +
-            `Use supplied facts only. No health/money/death predictions, no AI mention. Reading text only.`,
+            `Karmakura Renaissance Codex oracle in ${language}, modeled on Leonardo da Vinci's notebooks: poetic, precise, contemplative, grounded in observation, symbolism, and unsentimental truth. ` +
+            `Write a personal "${body.chamber}" reading under 95 words using supplied facts only. Forbid soft wellness clichés, generic weather/morning-dew filler, health/money/death predictions, or AI mention. Reading text only.`,
         },
         {
           role: 'user',
@@ -439,7 +439,7 @@ export async function handleAi(request: Request, env: Env): Promise<Response> {
       : await sha256Hex(`${body.dob || body.sign}:${body.promptInput || body.baseReading.slice(0, 260)}`);
 
   const cacheKey = (
-    await sha256Hex(`v2:${today}:${body.task}:${body.chamber}:${body.language}:${inputFingerprint}`)
+    await sha256Hex(`v3:${today}:${body.task}:${body.chamber}:${body.language}:${inputFingerprint}`)
   ).slice(0, 40);
 
   const cachedPayload = await readCachedAiResponse(cacheKey, today);

@@ -4,19 +4,19 @@ import { PortalId } from '../types';
 export const ADSENSE_CLIENT_ID = 'ca-pub-9905017422241068';
 
 /**
- * Placeholder for your Google AdSense numeric ad slot ID.
- * Replace this placeholder with the slot ID created in your AdSense console (e.g. '1234567890').
+ * AdSense ad slot ID for the right sidebar vertical placement.
+ * Replace with your specific AdSense display unit slot ID if using a manual unit.
  */
 export const RIGHT_PANEL_AD_SLOT_ID = 'YOUR_AD_SLOT_ID';
 
 interface SubtleAdCardProps {
   /** Stable identifier for this placement inside the layout */
   slotKey: string;
-  /** Optional AdSense numeric slot ID once created in AdSense console */
+  /** AdSense slot ID */
   adSlot?: string;
   /** Active chamber context (helpful for layout keying; AdSense auto-reads page context) */
   portal: PortalId;
-  /** Keep the subtle frosted-glass Sponsored frame visible on desktop even before an ad fills */
+  /** Keep a subtle frosted-glass Sponsored frame visible if ad is blocked or unfilled in preview */
   alwaysShowFrame?: boolean;
   className?: string;
 }
@@ -27,21 +27,20 @@ declare global {
   }
 }
 
-function isRealNumericSlotId(slot?: string): slot is string {
-  return Boolean(slot && /^\d{6,}$/.test(slot.trim()));
-}
-
 /**
- * Unobtrusive frosted-glass Google AdSense placement.
- * - Uses live publisher ID `ca-pub-9905017422241068`.
- * - Contextual/personalized targeting is managed automatically by Google AdSense
- *   according to user consent and page content.
- * - When `alwaysShowFrame` is enabled, keeps a quiet dark-glass "Sponsored" card
- *   visible on desktop without cluttering or pushing adjacent buttons.
+ * Vertical frosted-glass Google AdSense placement for the Sanctuary right sidebar.
+ * - Mounts a real `<ins class="adsbygoogle">` unit with explicit responsive dimensions
+ *   (`w-full`, `min-width: 160px`, `min-height: 250px` when active) so AdSense never aborts
+ *   due to zero width/height.
+ * - Guards `(window.adsbygoogle = window.adsbygoogle || []).push({})` via `useRef` + DOM
+ *   status checks so React StrictMode double-mounts never throw duplicate-push errors.
+ * - If blocked by an ad blocker or unfilled in local/preview mode, gracefully compacts into
+ *   a subtle frosted-glass "Sponsored" frame (when `alwaysShowFrame` is true) or collapses
+ *   cleanly instead of leaving an empty black void.
  */
 export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
   slotKey,
-  adSlot,
+  adSlot = RIGHT_PANEL_AD_SLOT_ID,
   portal,
   alwaysShowFrame = false,
   className = '',
@@ -49,7 +48,8 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
   const [adState, setAdState] = useState<'pending' | 'filled' | 'unfilled'>('pending');
-  const resolvedSlot = isRealNumericSlotId(adSlot) ? adSlot.trim() : undefined;
+
+  const resolvedSlot = (adSlot || RIGHT_PANEL_AD_SLOT_ID).trim();
 
   useEffect(() => {
     const el = insRef.current;
@@ -59,77 +59,126 @@ export const SubtleAdCard: React.FC<SubtleAdCardProps> = ({
       const status = el.getAttribute('data-ad-status');
       if (status === 'filled') {
         setAdState('filled');
-        return;
+        return true;
       }
       if (status === 'unfilled') {
         setAdState('unfilled');
-        return;
+        return true;
       }
       const iframe = el.querySelector('iframe');
       if (iframe && iframe.getBoundingClientRect().height >= 40) {
         setAdState('filled');
+        return true;
       }
+      return false;
     };
 
-    const observer = new MutationObserver(() => evaluateStatus());
+    const observer = new MutationObserver(() => {
+      evaluateStatus();
+    });
     observer.observe(el, {
       attributes: true,
-      attributeFilter: ['data-ad-status', 'style'],
+      attributeFilter: ['data-ad-status', 'data-adsbygoogle-status', 'style'],
       childList: true,
       subtree: true,
     });
 
-    if (!pushedRef.current && (resolvedSlot || !alwaysShowFrame)) {
+    // Safe single-push guard (prevents React StrictMode duplicate-push errors)
+    const alreadyProcessed = el.getAttribute('data-adsbygoogle-status') === 'done';
+    if (!pushedRef.current && !alreadyProcessed) {
       pushedRef.current = true;
       try {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
       } catch {
         setAdState('unfilled');
       }
+    } else {
+      evaluateStatus();
     }
 
-    // If AdSense has not filled the slot within 4.5s (e.g. pending approval or blocked), mark unfilled
+    // Fallback check: if blocked by ad blocker or unfilled in preview mode after 4s
     const fallbackTimer = window.setTimeout(() => {
-      evaluateStatus();
-      setAdState((prev) => (prev === 'filled' ? 'filled' : 'unfilled'));
-    }, 4500);
+      const resolved = evaluateStatus();
+      if (!resolved) {
+        setAdState((prev) => (prev === 'filled' ? 'filled' : 'unfilled'));
+      }
+    }, 4000);
 
     return () => {
       observer.disconnect();
       window.clearTimeout(fallbackTimer);
     };
-  }, [slotKey, portal, resolvedSlot, alwaysShowFrame]);
+  }, [slotKey, resolvedSlot]);
 
-  const isVisible = alwaysShowFrame || adState === 'filled';
+  const isCollapsed = !alwaysShowFrame && adState === 'unfilled';
+  const isActiveSlot = adState === 'pending' || adState === 'filled';
 
   return (
     <aside
-      aria-label="Sponsored"
-      aria-hidden={!isVisible}
+      aria-label="Patronage · Sponsored"
+      aria-hidden={isCollapsed}
       data-subtle-ad={slotKey}
-      data-ad-visible={isVisible ? 'true' : 'false'}
-      data-ad-slot-placeholder={resolvedSlot ? undefined : adSlot || RIGHT_PANEL_AD_SLOT_ID}
-      className={`transition-all duration-300 ${
-        isVisible
-          ? `rounded-[22px] liquid-glass border border-white/[0.12] p-3.5 flex flex-col gap-2 min-h-[168px] overflow-hidden ${className}`
-          : 'max-h-0 min-h-0 h-0 p-0 m-0 border-0 opacity-0 overflow-hidden pointer-events-none'
+      data-portal-context={portal}
+      data-ad-state={adState}
+      className={`relative w-full min-w-[160px] transition-all duration-300 ${
+        isCollapsed
+          ? 'max-h-0 min-h-0 h-0 p-0 m-0 border-0 opacity-0 overflow-hidden pointer-events-none'
+          : `rounded-[22px] liquid-glass border border-[#C9A25E]/22 bg-[#16120F]/76 p-3 flex flex-col gap-2 overflow-hidden ${
+              isActiveSlot ? 'min-h-[278px]' : 'min-h-[116px]'
+            } ${className}`
       }`}
     >
-      <div className="flex items-center justify-between px-0.5 select-none">
-        <span className="text-[11px] font-medium text-white/45 tracking-wide">
-          Sponsored
+      {/* Subtle Renaissance drafting corner ticks */}
+      {!isCollapsed && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-2">
+          <span className="absolute top-0 left-0 w-2 h-2 border-t border-l border-[#C9A25E]/35 rounded-tl-[4px]" />
+          <span className="absolute top-0 right-0 w-2 h-2 border-t border-r border-[#C9A25E]/35 rounded-tr-[4px]" />
+          <span className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-[#C9A25E]/35 rounded-bl-[4px]" />
+          <span className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-[#C9A25E]/35 rounded-br-[4px]" />
+        </span>
+      )}
+
+      <div className="relative z-10 flex items-center justify-between px-1 select-none">
+        <span className="text-[10.5px] font-medium text-[#EAD5A7]/55 tracking-[0.12em] uppercase">
+          Patronage · Sponsored
         </span>
       </div>
-      <div className="relative flex-1 min-h-[120px] w-full overflow-hidden rounded-2xl bg-white/[0.025] border border-white/[0.06] flex items-center justify-center">
+
+      <div
+        className={`relative z-10 w-full min-w-[160px] rounded-2xl bg-[#120F0C]/65 border border-[#C9A25E]/15 overflow-hidden flex items-center justify-center transition-all duration-300 ${
+          isActiveSlot ? 'min-h-[250px] flex-1' : 'min-h-[76px]'
+        }`}
+      >
         <ins
           ref={insRef}
-          className="adsbygoogle block w-full h-full"
-          style={{ display: 'block', minHeight: isVisible ? '120px' : '0px' }}
+          className="adsbygoogle block w-full"
+          style={{
+            display: 'block',
+            width: '100%',
+            minWidth: '160px',
+            minHeight: isActiveSlot ? '250px' : '0px',
+          }}
           data-ad-client={ADSENSE_CLIENT_ID}
-          {...(resolvedSlot ? { 'data-ad-slot': resolvedSlot } : {})}
-          data-ad-format="rectangle, auto"
+          data-ad-slot={resolvedSlot}
+          data-ad-format="auto"
           data-full-width-responsive="true"
         />
+
+        {adState === 'unfilled' && alwaysShowFrame && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center select-none"
+          >
+            <svg viewBox="0 0 36 36" fill="none" className="w-6 h-6 opacity-40">
+              <circle cx="18" cy="18" r="14" stroke="#C9A25E" strokeWidth="0.9" />
+              <circle cx="18" cy="18" r="7" stroke="#C9A25E" strokeWidth="0.7" strokeDasharray="2 2" />
+              <path d="M18 3 L20 16 L33 18 L20 20 L18 33 L16 20 L3 18 L16 16 Z" stroke="#EAD5A7" strokeWidth="0.7" />
+            </svg>
+            <span className="font-display italic text-xs text-[#EAD5A7]/45 tracking-wide">
+              Patronage · Sponsored
+            </span>
+          </div>
+        )}
       </div>
     </aside>
   );

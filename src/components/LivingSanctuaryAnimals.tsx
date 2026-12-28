@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Cookie, Droplets, Footprints, Heart, Moon, Sparkles } from 'lucide-react';
 import { Language } from '../types';
 import { jungleAudioEngine } from '../lib/jungleAudioEngine';
@@ -392,56 +393,65 @@ interface SafeRailSpan {
 interface GroundRailLayout {
   spans: SafeRailSpan[];
   liftedAboveDock: boolean;
+  hasClearLedge: boolean;
 }
 
 /**
- * Computes safe horizontal ground rails along the bottom viewport edge,
- * keeping companions clear of the centered floating dock so they never
- * overlap interactive dock buttons or clip past viewport edges.
+ * Computes unobstructed horizontal foreground ledges on BOTH the left and right
+ * sides of the centered floating icon dock (`[data-sanctuary-dock-pill]`).
+ * If the viewport is too narrow to offer a clean unobstructed side ledge,
+ * returns `hasClearLedge: false` so the companion hides cleanly instead of
+ * colliding with or getting clipped under the left/right sidebars.
  */
 function computeSafeGroundRails(companionWidth: number): GroundRailLayout {
   if (typeof window === 'undefined') {
-    return { spans: [{ minX: 16, maxX: 220 }], liftedAboveDock: true };
+    return { spans: [{ minX: 16, maxX: 220 }], liftedAboveDock: false, hasClearLedge: true };
   }
   const vw = window.innerWidth || 1024;
+  const scaleFactor = vw >= 1024 ? 0.68 : 0.62;
+  const effectiveWidth = Math.round(companionWidth * scaleFactor);
   const pad = 16;
-  const maxRight = Math.max(pad, vw - companionWidth - pad);
+  const clearance = 18;
+  const minTravelRoom = 26;
+  const maxRight = Math.max(pad, vw - effectiveWidth - pad);
 
-  const dockEl = document.querySelector('[data-sanctuary-dock]');
-  if (dockEl) {
-    const rect = dockEl.getBoundingClientRect();
-    const isFullWidthDocked =
-      dockEl.getAttribute('data-sanctuary-dock') === 'docked' || rect.width >= vw * 0.72;
-    if (isFullWidthDocked) {
-      // Keep the ambient pet tucked cleanly in the lower-left corner rail above the docked bar
-      const leftCornerMax = Math.min(maxRight, vw >= 1024 ? 210 : Math.min(maxRight, 180));
-      return {
-        spans: [{ minX: pad, maxX: Math.max(pad + 12, leftCornerMax) }],
-        liftedAboveDock: true,
-      };
-    }
+  // Measure the actual centered floating dock pill first so left & right ledges stay open
+  const pillEl = document.querySelector('[data-sanctuary-dock-pill]');
+  if (pillEl) {
+    const rect = pillEl.getBoundingClientRect();
     if (rect.width > 40 && rect.height > 20) {
-      const clearance = 14;
-      const leftSpanMax = Math.floor(rect.left - companionWidth - clearance);
+      const leftSpanMax = Math.floor(rect.left - effectiveWidth - clearance);
       const rightSpanMin = Math.ceil(rect.right + clearance);
       const spans: SafeRailSpan[] = [];
-      if (leftSpanMax - pad >= 24) {
+      if (leftSpanMax - pad >= minTravelRoom) {
         spans.push({ minX: pad, maxX: Math.min(maxRight, leftSpanMax) });
       }
-      if (maxRight - rightSpanMin >= 24) {
+      if (maxRight - rightSpanMin >= minTravelRoom) {
         spans.push({ minX: Math.max(pad, rightSpanMin), maxX: maxRight });
       }
       if (spans.length > 0) {
-        return { spans, liftedAboveDock: false };
+        return { spans, liftedAboveDock: false, hasClearLedge: true };
       }
-      return { spans: [{ minX: pad, maxX: maxRight }], liftedAboveDock: true };
+      return { spans: [], liftedAboveDock: false, hasClearLedge: false };
     }
   }
 
-  return { spans: [{ minX: pad, maxX: Math.min(maxRight, 210) }], liftedAboveDock: true };
+  // Fallback if pill hasn't painted yet (only on desktop viewports wide enough for side ledges)
+  const estimatedPillHalf = vw >= 1024 ? 260 : 185;
+  const center = vw / 2;
+  const leftMax = Math.floor(center - estimatedPillHalf - effectiveWidth - clearance);
+  const rightMin = Math.ceil(center + estimatedPillHalf + clearance);
+  const fallbackSpans: SafeRailSpan[] = [];
+  if (leftMax - pad >= minTravelRoom) fallbackSpans.push({ minX: pad, maxX: Math.min(maxRight, leftMax) });
+  if (maxRight - rightMin >= minTravelRoom) fallbackSpans.push({ minX: Math.max(pad, rightMin), maxX: maxRight });
+  if (fallbackSpans.length > 0) {
+    return { spans: fallbackSpans, liftedAboveDock: false, hasClearLedge: true };
+  }
+  return { spans: [], liftedAboveDock: false, hasClearLedge: false };
 }
 
 function clampToNearestRail(x: number, spans: SafeRailSpan[]): number {
+  if (!spans.length) return 16;
   let best = x;
   let bestDist = Infinity;
   for (const span of spans) {
@@ -553,8 +563,10 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
   const [careMenuPinned, setCareMenuPinned] = useState(false);
   const [birdSparkle, setBirdSparkle] = useState<number | null>(null);
   const [bondState, setBondState] = useState<CompanionBondState>(() => readCompanionBond());
-  const [liftedAboveDock, setLiftedAboveDock] = useState(false);
+  const [hasClearLedge, setHasClearLedge] = useState(true);
   const [actionAlign, setActionAlign] = useState<'left' | 'center' | 'right'>('left');
+  const [ledgeTransitioning, setLedgeTransitioning] = useState(false);
+  const ledgeSwitchTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     return subscribeCompanionBond(setBondState);
@@ -566,6 +578,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
   const pickSafeGroundTarget = useCallback(
     (currentX: number, companionWidth: number, isCat: boolean): number => {
       const { spans } = computeSafeGroundRails(companionWidth);
+      if (!spans.length) return currentX;
       // Keep companion within its active clear rail so it never walks over the centered dock
       const currentSpan =
         spans.find((s) => currentX >= s.minX - 18 && currentX <= s.maxX + 18) || spans[0];
@@ -595,10 +608,12 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
   useEffect(() => {
     if (!spec) return;
     const s = animalSimRef.current;
-    const { spans, liftedAboveDock: lifted } = computeSafeGroundRails(spec.widthPx);
-    setLiftedAboveDock(lifted);
-    s.x = clampToNearestRail(s.x, spans);
-    s.targetX = clampToNearestRail(s.targetX, spans);
+    const { spans, hasClearLedge: clearLedge } = computeSafeGroundRails(spec.widthPx);
+    setHasClearLedge(clearLedge);
+    if (spans.length > 0) {
+      s.x = clampToNearestRail(s.x, spans);
+      s.targetX = clampToNearestRail(s.targetX, spans);
+    }
     if (s.mode === 'roam') {
       s.mode = spec.id === 'cat' ? 'crouch' : 'sit';
       s.modeTimerSec = 2.6 + Math.random() * 2.2;
@@ -608,10 +623,12 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
   useEffect(() => {
     if (!spec) return;
     const s = animalSimRef.current;
-    const { spans, liftedAboveDock: lifted } = computeSafeGroundRails(spec.widthPx);
-    setLiftedAboveDock(lifted);
-    s.x = clampToNearestRail(s.x, spans);
-    s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+    const { spans, hasClearLedge: clearLedge } = computeSafeGroundRails(spec.widthPx);
+    setHasClearLedge(clearLedge);
+    if (spans.length > 0) {
+      s.x = clampToNearestRail(s.x, spans);
+      s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+    }
 
     if (animalNodeRef.current) {
       animalNodeRef.current.style.transform = `translate3d(${Math.round(s.x)}px, 0, 0)`;
@@ -671,6 +688,16 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
       const activeSpan =
         activeSpans.find((sp) => s.x >= sp.minX - 18 && s.x <= sp.maxX + 18) || activeSpans[0];
 
+      if (!railLayout.hasClearLedge || !activeSpan) {
+        uiAccum += dt;
+        if (uiAccum >= 0.12) {
+          uiAccum = 0;
+          setHasClearLedge((prev) => (prev ? false : prev));
+        }
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
       const maxSpeed = window.innerWidth < 640 ? spec.speedPx * 0.78 : spec.speedPx;
 
       if (s.mode === 'roam') {
@@ -719,17 +746,47 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
             s.mode = 'sit';
             s.modeTimerSec = 4.2 + Math.random() * 3.0;
           } else if (s.mode === 'crouch') {
-            s.mode = Math.random() < 0.42 ? 'sleep' : 'roam';
-            s.modeTimerSec = s.mode === 'sleep' ? 8.5 + Math.random() * 4.5 : 0;
+            s.mode = Math.random() < 0.36 ? 'sleep' : 'roam';
+            s.modeTimerSec = s.mode === 'sleep' ? 7.5 + Math.random() * 4.0 : 0;
             if (s.mode === 'roam') {
-              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, true);
+              if (activeSpans.length >= 2 && Math.random() < 0.38 && ledgeSwitchTimeoutRef.current === null) {
+                const otherSpan = activeSpans.find((sp) => sp !== activeSpan) || activeSpans[0];
+                const isMovingRight = otherSpan.minX > activeSpan.minX;
+                setLedgeTransitioning(true);
+                ledgeSwitchTimeoutRef.current = window.setTimeout(() => {
+                  ledgeSwitchTimeoutRef.current = null;
+                  s.x = isMovingRight ? otherSpan.minX + 6 : otherSpan.maxX - 6;
+                  s.targetX = isMovingRight
+                    ? otherSpan.maxX - Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25)
+                    : otherSpan.minX + Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25);
+                  s.vx = 0;
+                  setLedgeTransitioning(false);
+                }, 240);
+              } else {
+                s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, true);
+              }
             }
           } else if (s.mode === 'sit') {
-            if (Math.random() < 0.36) {
+            if (Math.random() < 0.32) {
               s.mode = 'sleep';
-              s.modeTimerSec = 9.0 + Math.random() * 5.0;
+              s.modeTimerSec = 8.0 + Math.random() * 4.5;
             } else {
-              s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+              if (activeSpans.length >= 2 && Math.random() < 0.38 && ledgeSwitchTimeoutRef.current === null) {
+                const otherSpan = activeSpans.find((sp) => sp !== activeSpan) || activeSpans[0];
+                const isMovingRight = otherSpan.minX > activeSpan.minX;
+                setLedgeTransitioning(true);
+                ledgeSwitchTimeoutRef.current = window.setTimeout(() => {
+                  ledgeSwitchTimeoutRef.current = null;
+                  s.x = isMovingRight ? otherSpan.minX + 6 : otherSpan.maxX - 6;
+                  s.targetX = isMovingRight
+                    ? otherSpan.maxX - Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25)
+                    : otherSpan.minX + Math.random() * Math.min(24, (otherSpan.maxX - otherSpan.minX) * 0.25);
+                  s.vx = 0;
+                  setLedgeTransitioning(false);
+                }, 240);
+              } else {
+                s.targetX = pickSafeGroundTarget(s.x, spec.widthPx, spec.id === 'cat');
+              }
               s.mode = 'roam';
             }
           } else if (s.mode === 'sleep') {
@@ -755,8 +812,8 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
         const nextAlign: 'left' | 'center' | 'right' =
           s.x < 120 ? 'left' : s.x + spec.widthPx > vw - 120 ? 'right' : 'center';
         setActionAlign((prev) => (prev === nextAlign ? prev : nextAlign));
-        setLiftedAboveDock((prev) =>
-          prev === railLayout.liftedAboveDock ? prev : railLayout.liftedAboveDock
+        setHasClearLedge((prev) =>
+          prev === railLayout.hasClearLedge ? prev : railLayout.hasClearLedge
         );
         setAnimalPose({
           mode: s.mode,
@@ -776,9 +833,11 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
     const onResize = () => {
       const nextLayout = computeSafeGroundRails(spec.widthPx);
-      setLiftedAboveDock(nextLayout.liftedAboveDock);
-      s.x = clampToNearestRail(s.x, nextLayout.spans);
-      s.targetX = clampToNearestRail(s.targetX, nextLayout.spans);
+      setHasClearLedge(nextLayout.hasClearLedge);
+      if (nextLayout.spans.length > 0) {
+        s.x = clampToNearestRail(s.x, nextLayout.spans);
+        s.targetX = clampToNearestRail(s.targetX, nextLayout.spans);
+      }
       if (animalNodeRef.current) {
         animalNodeRef.current.style.transform = `translate3d(${Math.round(s.x)}px, 0, 0)`;
       }
@@ -787,6 +846,10 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
     return () => {
       disposed = true;
+      if (ledgeSwitchTimeoutRef.current !== null) {
+        window.clearTimeout(ledgeSwitchTimeoutRef.current);
+        ledgeSwitchTimeoutRef.current = null;
+      }
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
     };
@@ -1199,17 +1262,17 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
     launchBirdFlight(null);
   };
 
-  return (
+  const companionNodes = (
     <>
-      {/* 1. ARTICULATED GROUND COMPANION (SAFE VIEWPORT RAILS, GAIT-COUPLED LIMBS) */}
-      {spec && (
+      {/* 1. ARTICULATED GROUND COMPANION (UNCLIPPED DOCUMENT-BODY PORTAL ON OPEN FOREGROUND LEDGES) */}
+      {spec && hasClearLedge && (
         <CompanionRigGuard resetKey={spec.id}>
           <div
             ref={animalNodeRef}
             style={{ willChange: 'transform', transform: 'translate3d(20px, 0, 0)' }}
-            className={`fixed left-0 z-[36] pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
-              liftedAboveDock ? 'bottom-[74px]' : 'bottom-1.5'
-            } opacity-92 hover:opacity-100 scale-[0.84] sm:scale-[0.9] origin-bottom-left`}
+            className={`fixed left-0 bottom-1 z-[55] pointer-events-none select-none group/companion transition-opacity duration-250 ${
+              ledgeTransitioning ? 'opacity-0' : 'opacity-100'
+            } scale-[0.62] lg:scale-[0.68] origin-bottom-left`}
           >
             {/* Compact frosted Care Pill (Pet · Treat · Water + Bond/Mood meter + Pose controls) */}
             <div
@@ -1334,7 +1397,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
                   transform: `scaleX(${animalFacing})`,
                   transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-                className="w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.28)]"
+                className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.48)]"
               >
                 <ArticulatedAnimalRig species={spec.id} pose={animalPose} />
               </div>
@@ -1414,7 +1477,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
               willChange: 'transform',
               transform: `translate3d(${Math.round(birdSimRef.current.x)}px, ${Math.round(birdSimRef.current.y)}px, 0)`,
             }}
-            className="fixed top-0 left-0 z-[41] pointer-events-none select-none opacity-92"
+            className="fixed top-0 left-0 z-[56] pointer-events-none select-none opacity-95"
           >
             <div
               style={{
@@ -1446,4 +1509,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
       )}
     </>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(companionNodes, document.body);
 };

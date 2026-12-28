@@ -150,80 +150,103 @@ export const PortalHeroBanner: React.FC<PortalHeroBannerProps> = ({
   const atmosphere = CHAMBER_ATMOSPHERE[portal];
   const resolvedBanner = atmosphere?.banner || imageSrc || '';
 
+  const suppressPhoto = portal === 'ouija';
+
   return (
     <div
       dir={autoDir}
-      className="relative overflow-visible rounded-[28px] liquid-glass min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
+      className="relative overflow-visible rounded-[28px] liquid-glass border border-[#C9A25E]/22 min-h-[104px] sm:min-h-[126px] lg:min-h-[138px] flex items-center"
     >
-      {/* Clipped contextual atmospheric gothic artwork & scrims */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0">
-        <img
-          src={resolvedBanner}
-          alt={atmosphere?.alt || `${meta.title[lang]} — Karmakura Sanctuary`}
-          width={atmosphere?.width || 1376}
-          height={atmosphere?.height || 768}
-          loading="eager"
-          decoding="async"
-          fetchPriority="high"
-          referrerPolicy="no-referrer"
-          className={`absolute inset-0 w-full h-full object-cover opacity-78 transition-transform duration-700 ${
-            isRtl ? 'object-[22%_45%]' : 'object-[78%_45%]'
-          }`}
-        />
+      {/* Clipped contextual Renaissance Codex backdrop & drafting arcs */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] z-0 bg-gradient-to-br from-[#1A1512] via-[#15110E] to-[#110E0B]">
+        {!suppressPhoto && resolvedBanner ? (
+          <>
+            <img
+              src={resolvedBanner}
+              alt={atmosphere?.alt || `${meta.title[lang]} — Karmakura Sanctuary`}
+              width={atmosphere?.width || 1376}
+              height={atmosphere?.height || 768}
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover opacity-55 sepia-[0.22] saturate-[0.82] transition-transform duration-700 ${
+                isRtl ? 'object-[22%_45%]' : 'object-[78%_45%]'
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 ${
+                isRtl
+                  ? 'bg-gradient-to-l from-[#12100E]/95 via-[#1A1512]/74 via-[58%] to-[#12100E]/32'
+                  : 'bg-gradient-to-r from-[#12100E]/95 via-[#1A1512]/74 via-[58%] to-[#12100E]/32'
+              }`}
+            />
+          </>
+        ) : (
+          /* Clean Renaissance Codex drafting plaque (no duplicated Ouija board image) */
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 640 160"
+            preserveAspectRatio="xMaxYMid slice"
+            fill="none"
+            className="absolute inset-0 w-full h-full opacity-[0.26]"
+          >
+            <circle cx="520" cy="80" r="96" stroke="#C9A25E" strokeWidth="0.7" />
+            <circle cx="520" cy="80" r="68" stroke="#C9A25E" strokeWidth="0.6" strokeDasharray="3 5" />
+            <circle cx="520" cy="80" r="38" stroke="#EAD5A7" strokeWidth="0.55" />
+            <rect x="452" y="12" width="136" height="136" stroke="#C9A25E" strokeWidth="0.45" opacity="0.7" />
+            <line x1="360" y1="80" x2="640" y2="80" stroke="#C9A25E" strokeWidth="0.5" />
+            <line x1="520" y1="0" x2="520" y2="160" stroke="#C9A25E" strokeWidth="0.5" />
+            <line x1="452" y1="12" x2="588" y2="148" stroke="#C9A25E" strokeWidth="0.4" opacity="0.55" />
+            <line x1="588" y1="12" x2="452" y2="148" stroke="#C9A25E" strokeWidth="0.4" opacity="0.55" />
+            <path d="M220 156 Q370 112 520 80" stroke="#EAD5A7" strokeWidth="0.55" strokeDasharray="2 4" opacity="0.7" />
+          </svg>
+        )}
 
-        {/* Soft translucent velvet vignette */}
         <div
           aria-hidden="true"
-          className={`absolute inset-0 ${
-            isRtl
-              ? 'bg-gradient-to-l from-[#0B050B]/92 via-[#220712]/66 via-[56%] to-[#0D050B]/20'
-              : 'bg-gradient-to-r from-[#0B050B]/92 via-[#220712]/66 via-[56%] to-[#0D050B]/20'
-          }`}
+          className="absolute inset-0 bg-gradient-to-t from-[#12100E]/80 via-transparent to-[#12100E]/24"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#0B050B]/74 via-transparent to-[#0B050B]/20"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{ background: atmosphere?.auraGradient }}
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_20%,rgba(201,162,94,0.14),transparent_55%)]"
         />
       </div>
 
-      {/* Midnight / Horror Hero Edge Atmosphere (Unclipped Raven/Crow, Stone-Ledge Lizard, Moss, Fog & Corner Webs at z-[25]) */}
+      {/* Renaissance Codex Fine-Line Hero Draftwork */}
       <ThemeAtmosphereLayer slot="hero-banner" />
 
-      {/* Single Clean Visual Title + Short Poetic Whisper */}
+      {/* Editorial Serif Title + Short Poetic Whisper */}
       <div className="relative z-30 w-full px-5 py-4 sm:px-7 sm:py-5 flex items-center justify-between gap-3">
         <div className="max-w-[84%] sm:max-w-[68%] space-y-1.5 text-start">
           <div className="flex items-center gap-2.5">
             <span
-              className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.10] backdrop-blur-xl ring-1 ring-inset ring-white/[0.22] text-[#F3DFB6] shrink-0"
+              className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#C9A25E]/[0.12] backdrop-blur-xl ring-1 ring-inset ring-[#C9A25E]/[0.32] text-[#EAD5A7] shrink-0"
               aria-hidden="true"
             >
               <PortalVisualIcon portal={portal} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
-            <h1 className="text-xl sm:text-2xl lg:text-[1.75rem] font-bold tracking-[-0.025em] text-white leading-snug whitespace-normal drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+            <h1 className="font-display text-2xl sm:text-[1.85rem] lg:text-[2.05rem] font-semibold tracking-[-0.015em] text-[#F3ECE0] leading-tight whitespace-normal drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
               {meta.shortTitle[lang]}
             </h1>
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0 opacity-90"
-              style={{ background: isMeridian ? '#C91834' : theme.swatchStyle }}
+              style={{ background: isMeridian ? '#B84A39' : theme.swatchStyle }}
               aria-hidden="true"
             />
           </div>
 
-          <p className="text-xs sm:text-[13.5px] font-normal leading-snug whitespace-normal text-white/68">
+          <p className="text-xs sm:text-[13.5px] font-normal leading-snug whitespace-normal text-[#EAD5A7]/72">
             {ATMOSPHERIC_WHISPER[portal][lang]}
           </p>
         </div>
 
         {/* Quiet personalized aura signature pill on wider screens */}
         {displayName && (
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] text-xs font-medium text-white/90 backdrop-blur-xl shrink-0">
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#C9A25E]/[0.09] border border-[#C9A25E]/[0.24] shadow-[inset_0_1px_0_rgba(234,213,167,0.18)] text-xs font-medium text-[#F3ECE0]/90 backdrop-blur-xl shrink-0">
             <span
-              className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#E8C987] shadow-[0_0_8px_rgba(212,175,106,0.9)]"
+              className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#C9A25E] shadow-[0_0_8px_rgba(201,162,94,0.85)]"
               aria-hidden="true"
             />
             <span className="whitespace-normal leading-snug">{displayName}</span>

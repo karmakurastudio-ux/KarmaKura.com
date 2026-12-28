@@ -54,7 +54,7 @@ const GENDER_OPTIONS: { id: GenderOption; label: Record<Language, string> }[] = 
   { id: 'female', label: { th: 'หญิง', ja: '女性', ko: '여성', zh: '女性', vi: 'Nữ', hi: 'महिला', es: 'Mujer', en: 'Female' } },
   { id: 'male', label: { th: 'ชาย', ja: '男性', ko: '남성', zh: '男性', vi: 'Nam', hi: 'पुरुष', es: 'Hombre', en: 'Male' } },
   { id: 'other', label: { th: 'อิสระ', ja: '自由', ko: '자유', zh: '自在', vi: 'Tự do', hi: 'स्वतंत्र', es: 'Libre', en: 'Non-binary' } },
-  { id: 'unspecified', label: { th: 'ไม่ระบุ', ja: '未設定', ko: '비공개', zh: '略過', vi: 'Ẩn', hi: 'निजी', es: 'Omitir', en: 'Skip' } },
+  { id: 'unspecified', label: { th: 'กลาง', ja: '中立', ko: '중립', zh: '中性', vi: 'Trung lập', hi: 'तटस्थ', es: 'Neutral', en: 'Neutral' } },
 ];
 
 const GoogleMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -298,10 +298,10 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
           {/* Desktop Left Column: Raven (Dark) / Olive Dove (Light) Sanctuary Visual */}
           <aside
             aria-label={darkMode ? 'Raven of the Sanctuary' : 'Olive Dove Sanctuary'}
-            className={`hidden lg:flex lg:col-span-5 relative overflow-hidden flex-col justify-between p-7 border-r border-black/10 dark:border-white/[0.08] ${
+            className={`hidden lg:flex lg:col-span-5 relative overflow-hidden flex-col justify-between p-7 ${
               darkMode
-                ? 'bg-gradient-to-b from-[#090B14] via-[#0B0E1A] to-[#06070D]'
-                : 'bg-[#ECE4D6]'
+                ? 'bg-[#101422]'
+                : 'bg-[#ECE4D6] border-r border-black/10'
             }`}
           >
             {!visualLoadError ? (
@@ -309,24 +309,46 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
                 <>
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_54%_44%,rgba(212,175,106,0.22),rgba(122,22,42,0.14)_38%,transparent_72%)]"
-                  />
-                  <img
-                    src={gothicRavenArt}
-                    alt="The Raven of the Sanctuary perched in quiet twilight"
-                    referrerPolicy="no-referrer"
-                    onError={() => setVisualLoadError(true)}
-                    className="absolute inset-0 w-full h-full object-cover object-[58%_42%] mix-blend-screen opacity-95 scale-[1.05] select-none pointer-events-none"
-                    style={{
-                      maskImage:
-                        'radial-gradient(ellipse 84% 78% at 54% 48%, #000 50%, rgba(0,0,0,0.55) 78%, transparent 100%)',
-                      WebkitMaskImage:
-                        'radial-gradient(ellipse 84% 78% at 54% 48%, #000 50%, rgba(0,0,0,0.55) 78%, transparent 100%)',
-                    }}
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_45%_46%,rgba(212,175,106,0.18),rgba(122,22,42,0.10)_40%,transparent_70%)]"
                   />
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070910] via-[#070910]/35 to-[#070910]/40"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      maskImage:
+                        'linear-gradient(to right, rgba(0,0,0,0.85) 0%, #000 18%, #000 58%, rgba(0,0,0,0.28) 82%, transparent 98%)',
+                      WebkitMaskImage:
+                        'linear-gradient(to right, rgba(0,0,0,0.85) 0%, #000 18%, #000 58%, rgba(0,0,0,0.28) 82%, transparent 98%)',
+                    }}
+                  >
+                    <img
+                      src={gothicRavenArt}
+                      alt="The Raven of the Sanctuary perched in quiet twilight"
+                      referrerPolicy="no-referrer"
+                      onError={() => setVisualLoadError(true)}
+                      className="absolute inset-0 w-full h-full object-cover object-[48%_44%] mix-blend-screen opacity-90 scale-[1.03] select-none pointer-events-none"
+                      style={{
+                        maskImage:
+                          'radial-gradient(ellipse 72% 66% at 46% 50%, #000 32%, rgba(0,0,0,0.48) 62%, transparent 92%)',
+                        WebkitMaskImage:
+                          'radial-gradient(ellipse 72% 66% at 46% 50%, #000 32%, rgba(0,0,0,0.48) 62%, transparent 92%)',
+                      }}
+                    />
+                  </div>
+                  {/* Soft obsidian top & bottom vignette dissolving into card frame */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#101422] via-transparent via-28% to-[#0B0E19]/95"
+                  />
+                  {/* Soft obsidian right-edge dissolve eliminating any vertical seam */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#101422] via-[#101422]/60 via-20% to-transparent"
+                  />
+                  {/* Gentle left-edge framing vignette */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C101C]/70 via-transparent via-16% to-transparent"
                   />
                 </>
               ) : (
@@ -682,22 +704,30 @@ export const StepOnboardingGate: React.FC<StepOnboardingGateProps> = ({
                   </div>
                 </div>
 
-                {/* Compact Optional Energy Selector */}
+                {/* Compact Optional Energy Selector (neutral styling; solid gold reserved exclusively for primary CTA) */}
                 <div className="grid grid-cols-4 gap-1.5 pt-0.5" role="group" aria-label="Personal energy">
-                  {GENDER_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setGender(opt.id)}
-                      className={`h-9 px-2 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap ${
-                        gender === opt.id
-                          ? 'bg-[#D4AF6A] text-[#0E111D] border-[#D4AF6A]'
-                          : 'border-black/12 dark:border-white/14 text-[#4E5366] dark:text-[#C5BEB2] hover:border-[#D4AF6A]/60'
-                      }`}
-                    >
-                      {opt.label[lang]}
-                    </button>
-                  ))}
+                  {GENDER_OPTIONS.map((opt) => {
+                    const isSelected = gender === opt.id;
+                    const isNeutral = opt.id === 'unspecified';
+                    const activeClasses = isNeutral
+                      ? 'bg-black/[0.06] dark:bg-white/[0.08] border-black/22 dark:border-white/24 text-[#262936] dark:text-[#DFD8CC]'
+                      : 'bg-[#D4AF6A]/14 dark:bg-[#D4AF6A]/16 border-[#B88A3B]/65 dark:border-[#D4AF6A]/70 text-[#6B4D18] dark:text-[#F5DFA9]';
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setGender(opt.id)}
+                        className={`h-9 px-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/70 ${
+                          isSelected
+                            ? activeClasses
+                            : 'border-black/10 dark:border-white/12 text-[#5B6073] dark:text-[#9FA5B8] hover:border-black/20 dark:hover:border-white/22 hover:text-[#141210] dark:hover:text-[#E5DDD0]'
+                        }`}
+                      >
+                        {opt.label[lang]}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

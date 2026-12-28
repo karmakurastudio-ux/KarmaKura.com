@@ -1149,6 +1149,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
       >
         <ThemeAtmosphereLayer slot="dock-mist" />
         <nav
+          data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
           className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-2 sm:gap-1.5 px-3 sm:px-2.5 py-1.5 rounded-full liquid-glass-island max-w-full overflow-visible"
         >

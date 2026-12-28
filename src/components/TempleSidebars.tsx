@@ -24,7 +24,6 @@ import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
 import { DailyAlmanacModal, WeatherMoodIcon } from './DailyAlmanacModal';
 import { computeDobAstrology } from '../lib/astrology';
 import { LiveOccasionGreeting } from '../lib/occasionEngine';
-import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
 import {
   LocalWeatherData,
   fetchInitialLocalWeather,
@@ -83,17 +82,17 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
             onAfterSelect?.();
           }
         }}
-        className={`group liquid-press relative flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-[#D4AF6A] ${
+        className={`group liquid-press relative flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-[#C9A25E] ${
           isActive
-            ? 'bg-white/[0.14] text-white border border-white/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_24px_rgba(0,0,0,0.35)]'
-            : 'text-white/65 border border-transparent hover:text-white hover:bg-white/[0.07]'
+            ? 'bg-[#C9A25E]/[0.14] text-[#F3ECE0] border border-[#C9A25E]/[0.28] shadow-[inset_0_1px_0_rgba(234,213,167,0.22),0_8px_24px_rgba(0,0,0,0.38)]'
+            : 'text-[#F3ECE0]/65 border border-transparent hover:text-[#F3ECE0] hover:bg-[#C9A25E]/[0.07]'
         }`}
       >
         <span
           className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 transition-transform duration-250 ${
             isActive
-              ? 'bg-white/[0.14] text-[#F3DFB6]'
-              : 'text-white/55 group-hover:text-[#F3DFB6] group-hover:scale-105'
+              ? 'bg-[#C9A25E]/[0.18] text-[#EAD5A7]'
+              : 'text-[#F3ECE0]/55 group-hover:text-[#EAD5A7] group-hover:scale-105'
           }`}
         >
           <PortalVisualIcon portal={id} className="w-4 h-4" />
@@ -102,7 +101,7 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
         {isActive && (
           <span
             aria-hidden="true"
-            className="ml-auto w-1.5 h-1.5 rounded-full bg-[#F3DFB6] shadow-[0_0_8px_rgba(243,223,182,0.9)] shrink-0"
+            className="ml-auto w-1.5 h-1.5 rounded-full bg-[#EAD5A7] shadow-[0_0_8px_rgba(201,162,94,0.85)] shrink-0"
           />
         )}
       </a>
@@ -245,7 +244,6 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
   }, []);
 
   const astro = computeDobAstrology(profile.dob);
-  const activeAtmosphere = CHAMBER_ATMOSPHERE[activePortal];
   const activeLangMeta =
     SUPPORTED_LANGUAGES.find((item) => item.code === lang) || SUPPORTED_LANGUAGES[0];
   const activeSoundscape =
@@ -346,24 +344,30 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
             es: 'Abrir clima, calendario y festivos',
             en: 'Expand weather forecast, calendar, and holidays',
           })}
-          className="group relative w-full text-start overflow-hidden rounded-[22px] liquid-glass transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-[#F3DFB6]"
+          className="group relative w-full text-start overflow-hidden rounded-[22px] liquid-glass border border-[#C9A25E]/22 bg-gradient-to-br from-[#1C1713]/92 via-[#15110E]/92 to-[#100D0B]/96 transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-[#EAD5A7]"
         >
-        <img
-          src={activeAtmosphere.banner}
-          alt={activeAtmosphere.alt}
-          width={activeAtmosphere.width}
-          height={activeAtmosphere.height}
-          loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover opacity-32 transition-transform duration-500 group-hover:scale-[1.04]"
-        />
+        {/* Subtle Renaissance Codex astrolabe & golden-ratio ink watermark (no duplicated room photo) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 180 180"
+          fill="none"
+          className="pointer-events-none absolute -top-8 -right-8 w-36 h-36 opacity-[0.17] transition-transform duration-700 group-hover:rotate-6"
+        >
+          <circle cx="90" cy="90" r="76" stroke="#C9A25E" strokeWidth="0.7" />
+          <circle cx="90" cy="90" r="54" stroke="#C9A25E" strokeWidth="0.6" strokeDasharray="2 4" />
+          <circle cx="90" cy="90" r="30" stroke="#EAD5A7" strokeWidth="0.55" />
+          <line x1="10" y1="90" x2="170" y2="90" stroke="#C9A25E" strokeWidth="0.5" />
+          <line x1="90" y1="10" x2="90" y2="170" stroke="#C9A25E" strokeWidth="0.5" />
+          <path d="M90 14 A76 76 0 0 1 166 90 A47 47 0 0 1 119 137 A29 29 0 0 1 90 108" stroke="#EAD5A7" strokeWidth="0.7" />
+        </svg>
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#0D0712]/90 via-[#150A18]/64 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(201,162,94,0.12),transparent_58%)]"
         />
         <div className="relative z-10 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-white/65">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#EAD5A7]/75">
             <span className="inline-flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-[#C9A25E] shrink-0" />
               <span className="truncate">
                 {t(lang, {
                   th: 'คลื่นพลังงานวันนี้',
@@ -377,11 +381,11 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
                 })}
               </span>
             </span>
-            <ChevronRight className="w-3.5 h-3.5 text-white/45 group-hover:text-[#F3DFB6] group-hover:translate-x-0.5 transition-all shrink-0" />
+            <ChevronRight className="w-3.5 h-3.5 text-[#C9A25E]/60 group-hover:text-[#EAD5A7] group-hover:translate-x-0.5 transition-all shrink-0" />
           </div>
 
           <div className="space-y-0.5 min-w-0">
-            <p className="text-[15px] font-semibold tracking-[-0.02em] text-white leading-snug">
+            <p className="font-display text-[19px] font-semibold tracking-[-0.01em] text-[#F3ECE0] leading-snug">
               {profile.signedIn && profile.email
                 ? occasion.greetingPrimary
                 : t(lang, {
@@ -516,12 +520,13 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
         </div>
       </div>
 
-      {/* Subtle Frosted-Glass Sponsored Card (Desktop xl only, clear spacing above Inbox / Guide) */}
-      <div className="hidden xl:flex flex-col flex-1 justify-center py-2">
+      {/* Vertical Frosted-Glass AdSense Placement (Desktop xl, below ambience pill & above Inbox / Guide) */}
+      <div className="hidden xl:flex flex-col w-full shrink-0 py-1">
         <SubtleAdCard
           slotKey="right-rail-sponsored"
           adSlot={RIGHT_PANEL_AD_SLOT_ID}
           portal={activePortal}
+          alwaysShowFrame
         />
       </div>
 
