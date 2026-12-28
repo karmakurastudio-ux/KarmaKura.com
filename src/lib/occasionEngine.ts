@@ -493,3 +493,297 @@ export function buildLiveOccasionGreeting(
     blessingNote: WEEKDAY_BLESSINGS[weekdayIdx][lang],
   };
 }
+
+export type CalendarEventKind = 'holiday' | 'moon' | 'birthday' | 'personal';
+
+export interface CalendarEventItem {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  kind: CalendarEventKind;
+  title: string;
+  detail?: string;
+}
+
+export function formatDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getWeekdayBlessing(date: Date, lang: Language): string {
+  return WEEKDAY_BLESSINGS[date.getDay()][lang];
+}
+
+function getExactMoonPeak(date: Date): 'full' | 'new' | null {
+  const synodicMonth = 29.53058867;
+  const knownNewMoonMs = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const ageAt = (ms: number) => (((ms - knownNewMoonMs) / 86400000) % synodicMonth + synodicMonth) % synodicMonth;
+  const noonToday = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+  const ageToday = ageAt(noonToday);
+  const ageYesterday = ageAt(noonToday - 86400000);
+  // Detect the single day crossing the New Moon (wrap past synodicMonth) or Full Moon (14.765)
+  if (ageYesterday > ageToday) return 'new';
+  const half = synodicMonth / 2;
+  if (ageYesterday < half && ageToday >= half) return 'full';
+  return null;
+}
+
+export function getMoonPhaseLabel(date: Date, lang: Language): string {
+  const synodicMonth = 29.53058867;
+  const knownNewMoonMs = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const age = (((date.getTime() - knownNewMoonMs) / 86400000) % synodicMonth + synodicMonth) % synodicMonth;
+  if (age < 1.8 || age > 27.7) {
+    return t(lang, { th: 'จันทร์ดับ', ja: '新月', ko: '신월', zh: '新月', vi: 'Trăng non', hi: 'अमावस्या', es: 'Luna nueva', en: 'New moon' });
+  }
+  if (age < 7.4) {
+    return t(lang, { th: 'ข้างขึ้นเสี้ยวแรก', ja: '三日月', ko: '초승달', zh: '眉月', vi: 'Trăng lưỡi liềm', hi: 'शुक्ल पक्ष', es: 'Cuarto creciente', en: 'Waxing crescent' });
+  }
+  if (age < 13.0) {
+    return t(lang, { th: 'ข้างขึ้นค่อนดวง', ja: '上弦〜満月前', ko: '상현달', zh: '盈凸月', vi: 'Trăng khuyết đầu', hi: 'उजला पक्ष', es: 'Gibosa creciente', en: 'Waxing gibbous' });
+  }
+  if (age < 16.6) {
+    return t(lang, { th: 'จันทร์เต็มดวง', ja: '満月', ko: '보름달', zh: '滿月', vi: 'Trăng tròn', hi: 'पूर्णिमा', es: 'Luna llena', en: 'Full moon' });
+  }
+  if (age < 22.1) {
+    return t(lang, { th: 'ข้างแรมค่อนดวง', ja: '下弦へ', ko: '하현달', zh: '虧凸月', vi: 'Trăng khuyết cuối', hi: 'कृष्ण पक्ष', es: 'Gibosa menguante', en: 'Waning gibbous' });
+  }
+  return t(lang, { th: 'ข้างแรมเสี้ยวท้าย', ja: '有明の月', ko: '그믐달', zh: '殘月', vi: 'Trăng tàn', hi: 'घटता चंद्र', es: 'Menguante', en: 'Waning crescent' });
+}
+
+interface FixedHolidayDef {
+  month: number; // 1-12
+  day: number; // 1-31
+  title: LocalizedText;
+  detail: LocalizedText;
+}
+
+const FIXED_HOLIDAYS: FixedHolidayDef[] = [
+  {
+    month: 1,
+    day: 1,
+    title: { th: 'วันขึ้นปีใหม่', ja: '元日', ko: '신정 · 새해 첫날', zh: '元旦新年', vi: 'Tết Dương lịch', hi: 'नव वर्ष दिवस', es: 'Año Nuevo', en: "New Year's Day" },
+    detail: { th: 'เริ่มต้นปีใหม่สากล', ja: '新しい年の始まり', ko: '새해의 첫날', zh: '全新一年的開始', vi: 'Ngày đầu năm mới', hi: 'नए साल की शुरुआत', es: 'Inicio del nuevo año', en: 'First day of the new calendar year.' },
+  },
+  {
+    month: 2,
+    day: 14,
+    title: { th: 'วันวาเลนไทน์', ja: 'バレンタインデー', ko: '발렌타인데이', zh: '情人節', vi: 'Lễ Tình Nhân', hi: 'वैलेंटाइन दिवस', es: 'San Valentín', en: "Valentine's Day" },
+    detail: { th: 'วันแห่งความรักและความปรารถนาดี', ja: '愛と感謝を伝える日', ko: '마음을 나누는 날', zh: '表達愛與溫柔的日子', vi: 'Ngày trao gửi yêu thương', hi: 'प्रेम और स्नेह का दिन', es: 'Día del amor y la amistad', en: 'Celebration of love and warm affection.' },
+  },
+  {
+    month: 3,
+    day: 20,
+    title: { th: 'วันวสันตวิษุวัต', ja: '春分の日', ko: '춘분', zh: '春分', vi: 'Xuân phân', hi: 'वसंत विषुव', es: 'Equinoccio de primavera', en: 'Spring Equinox' },
+    detail: { th: 'กลางวันและกลางคืนยาวเท่ากัน', ja: '昼と夜の長さが等しい節目', ko: '낮과 밤의 길이가 같은 날', zh: '晝夜平分的季節轉折', vi: 'Ngày và đêm bằng nhau', hi: 'दिन और रात बराबर होते हैं', es: 'Día y noche en equilibrio', en: 'Day and night stand in gentle balance.' },
+  },
+  {
+    month: 4,
+    day: 13,
+    title: { th: 'วันสงกรานต์', ja: 'ソンクラーン', ko: '송크란', zh: '潑水節', vi: 'Tết Songkran', hi: 'सोंगक्रान / बैसाखी', es: 'Songkran', en: 'Songkran Festival' },
+    detail: { th: 'เทศกาลปีใหม่ไทย', ja: 'タイの伝統的な正月', ko: '태국 전통 새해 축제', zh: '泰國傳統新年慶典', vi: 'Lễ hội năm mới Thái Lan', hi: 'पारंपरिक नव वर्ष उत्सव', es: 'Año nuevo tradicional tailandés', en: 'Traditional Thai New Year water blessing.' },
+  },
+  {
+    month: 5,
+    day: 1,
+    title: { th: 'วันแรงงานสากล', ja: 'メーデー', ko: '근로자의 날', zh: '勞動節', vi: 'Quốc tế Lao động', hi: 'श्रमिक दिवस', es: 'Día del Trabajo', en: 'Labour Day' },
+    detail: { th: 'วันหยุดสากลเพื่อเชิดชูคนทำงาน', ja: '働く人々に感謝する日', ko: '노고를 기리는 국제 기념일', zh: '致敬每一位辛勤工作者', vi: 'Tôn vinh người lao động', hi: 'मेहनतकश लोगों का सम्मान दिवस', es: 'Día internacional de los trabajadores', en: 'International holiday honoring workers.' },
+  },
+  {
+    month: 6,
+    day: 21,
+    title: { th: 'วันครีษมายัน', ja: '夏至', ko: '하지', zh: '夏至', vi: 'Hạ chí', hi: 'ग्रीष्म अयनांत', es: 'Solsticio de verano', en: 'Summer Solstice' },
+    detail: { th: 'วันที่กลางวันยาวนานที่สุดของปี', ja: '一年で最も昼が長い日', ko: '일 년 중 낮이 가장 긴 날', zh: '一年中白晝最長的日子', vi: 'Ngày dài nhất trong năm', hi: 'वर्ष का सबसे लंबा दिन', es: 'El día más largo del año', en: 'Longest daylight turn of the year.' },
+  },
+  {
+    month: 9,
+    day: 22,
+    title: { th: 'วันศารทวิษุวัต', ja: '秋分の日', ko: '추분', zh: '秋分', vi: 'Thu phân', hi: 'शरद विषुव', es: 'Equinoccio de otoño', en: 'Autumn Equinox' },
+    detail: { th: 'สมดุลแห่งฤดูเก็บเกี่ยว', ja: '実りと調和の節目', ko: '결실과 균형의 절기', zh: '秋意漸濃與收穫平衡之日', vi: 'Mùa thu cân bằng', hi: 'संतुलन और फसल का समय', es: 'Equilibrio del otoño', en: 'Quiet turning point of the harvest season.' },
+  },
+  {
+    month: 10,
+    day: 31,
+    title: { th: 'วันฮาโลวีน', ja: 'ハロウィン', ko: '할로윈', zh: '萬聖節前夕', vi: 'Halloween', hi: 'हैलोवीन', es: 'Halloween', en: 'Halloween' },
+    detail: { th: 'ค่ำคืนแห่งตำนานและแสงตะเกียง', ja: '灯りと物語の夜', ko: '불빛과 이야기의 밤', zh: '南瓜燈與奇幻故事之夜', vi: 'Đêm lễ hội hóa trang', hi: 'रोशनी और कथाओं की रात', es: 'Noche de linternas y leyendas', en: 'Autumn eve of lanterns and folklore.' },
+  },
+  {
+    month: 11,
+    day: 15,
+    title: { th: 'เทศกาลแห่งแสงประทีป', ja: '灯りの季節', ko: '등불의 계절', zh: '水燈祈福季', vi: 'Mùa hoa đăng', hi: 'प्रकाश पर्व काल', es: 'Temporada de luces', en: 'Lantern & Lights Season' },
+    detail: { th: 'ช่วงเวลาปล่อยวางและจุดแสงสว่าง', ja: '祈りと手放しのひととき', ko: '소원을 밝히는 시기', zh: '點燈祈願與放下舊憂', vi: 'Dịp thả hoa đăng bình an', hi: 'दीयों और शांति का पर्व', es: 'Época de luz y gratitud', en: 'Traditional mid-November lantern observance.' },
+  },
+  {
+    month: 12,
+    day: 21,
+    title: { th: 'วันเหมายัน', ja: '冬至', ko: '동지', zh: '冬至', vi: 'Đông chí', hi: 'शीत अयनांत', es: 'Solsticio de invierno', en: 'Winter Solstice' },
+    detail: { th: 'จุดเปลี่ยนสู่แสงสว่างที่ยาวขึ้น', ja: '光が戻り始める日', ko: '빛이 다시 길어지는 날', zh: '一陽來復、光亮漸長', vi: 'Ánh sáng bắt đầu dài hơn', hi: 'नए प्रकाश की शुरुआत', es: 'Regreso paulatino de la luz', en: 'Turning point where daylight begins returning.' },
+  },
+  {
+    month: 12,
+    day: 24,
+    title: { th: 'วันคริสต์มาสอีฟ', ja: 'クリスマスイブ', ko: '크리스마스 이브', zh: '平安夜', vi: 'Đêm Giáng Sinh', hi: 'क्रिसमस पूर्व संध्या', es: 'Nochebuena', en: 'Christmas Eve' },
+    detail: { th: 'ค่ำคืนแห่งความอบอุ่นในครอบครัว', ja: '穏やかな聖夜', ko: '따뜻한 성탄 전야', zh: '溫暖相聚的夜晚', vi: 'Đêm an lành ấm áp', hi: 'शांति और स्नेह की संध्या', es: 'Víspera de Navidad', en: 'Quiet evening of warmth and gathering.' },
+  },
+  {
+    month: 12,
+    day: 25,
+    title: { th: 'วันคริสต์มาส', ja: 'クリスマス', ko: '크리스마스', zh: '聖誕節', vi: 'Lễ Giáng Sinh', hi: 'क्रिसमस', es: 'Navidad', en: 'Christmas Day' },
+    detail: { th: 'วันแห่งความสุขและของขวัญ', ja: '笑顔と贈り物の日', ko: '나눔과 기쁨의 날', zh: '分享愛與祝福的日子', vi: 'Ngày lễ ấm áp yêu thương', hi: 'उल्लास और सद्भाव का पर्व', es: 'Celebración de paz y familia', en: 'Global holiday of peace and joy.' },
+  },
+  {
+    month: 12,
+    day: 31,
+    title: { th: 'วันสิ้นปี', ja: '大晦日', ko: '한 해의 마지막 날', zh: '跨年夜', vi: 'Đêm Giao Thừa', hi: 'नव वर्ष पूर्व संध्या', es: 'Nochevieja', en: "New Year's Eve" },
+    detail: { th: 'คืนขอบคุณปีเก่าและต้อนรับปีใหม่', ja: '一年への感謝を込める夜', ko: '한 해를 보내며 새해를 맞는 밤', zh: '告別舊歲、迎接新章', vi: 'Khoảnh khắc đón năm mới', hi: 'बीते वर्ष का धन्यवाद और नया स्वागत', es: 'Despedida del año y nuevo comienzo', en: 'Closing the year and welcoming the next.' },
+  },
+];
+
+export function getEventsForMonth(
+  year: number,
+  monthIndex: number,
+  lang: Language,
+  profile: UserProfile
+): CalendarEventItem[] {
+  const items: CalendarEventItem[] = [];
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const dobMatch =
+    profile.dob && /^\d{4}-\d{2}-\d{2}$/.test(profile.dob)
+      ? profile.dob.split('-').map(Number)
+      : null;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = new Date(year, monthIndex, day);
+    const dateKey = formatDateKey(date);
+
+    // Birthday
+    if (dobMatch && dobMatch[1] === monthIndex + 1 && dobMatch[2] === day) {
+      items.push({
+        id: `bday-${dateKey}`,
+        dateKey,
+        kind: 'birthday',
+        title: t(lang, {
+          th: 'วันเกิดของคุณ',
+          ja: 'あなたのお誕生日',
+          ko: '나의 생일',
+          zh: '你的生日',
+          vi: 'Sinh nhật của bạn',
+          hi: 'आपका जन्मदिन',
+          es: 'Tu cumpleaños',
+          en: 'Your Birthday',
+        }),
+        detail: t(lang, {
+          th: 'เริ่มต้นรอบปีใหม่ประจำตัว',
+          ja: '新しい一年の始まり',
+          ko: '새로운 한 해가 시작되는 날',
+          zh: '全新個人流年的起點',
+          vi: 'Khởi đầu vòng tuổi mới',
+          hi: 'आपके नए सौर वर्ष की शुरुआत',
+          es: 'Comienza tu nuevo ciclo solar',
+          en: 'Start of your personal solar year.',
+        }),
+      });
+    }
+
+    // Holidays & seasonal observances
+    for (const hol of FIXED_HOLIDAYS) {
+      if (hol.month === monthIndex + 1 && hol.day === day) {
+        items.push({
+          id: `hol-${dateKey}-${hol.month}-${hol.day}`,
+          dateKey,
+          kind: 'holiday',
+          title: hol.title[lang],
+          detail: hol.detail[lang],
+        });
+      }
+    }
+
+    // Astronomical Moon Peaks
+    const peak = getExactMoonPeak(date);
+    if (peak === 'full') {
+      items.push({
+        id: `moon-full-${dateKey}`,
+        dateKey,
+        kind: 'moon',
+        title: t(lang, {
+          th: 'วันพระจันทร์เต็มดวง',
+          ja: '満月',
+          ko: '보름달',
+          zh: '滿月',
+          vi: 'Trăng tròn',
+          hi: 'पूर्णिमा',
+          es: 'Luna llena',
+          en: 'Full Moon',
+        }),
+        detail: t(lang, {
+          th: 'เหมาะกับการขอบคุณและปล่อยวาง',
+          ja: '感謝と手放しの節目',
+          ko: '감사와 비움의 달',
+          zh: '圓滿與釋懷之夜',
+          vi: 'Đêm soi sáng và buông nhẹ',
+          hi: 'स्पष्टता और कृतज्ञता की रात',
+          es: 'Noche de claridad y cierre',
+          en: 'Lunar peak for gratitude and release.',
+        }),
+      });
+    } else if (peak === 'new') {
+      items.push({
+        id: `moon-new-${dateKey}`,
+        dateKey,
+        kind: 'moon',
+        title: t(lang, {
+          th: 'วันจันทร์ดับ',
+          ja: '新月',
+          ko: '신월',
+          zh: '新月',
+          vi: 'Trăng non',
+          hi: 'अमावस्या',
+          es: 'Luna nueva',
+          en: 'New Moon',
+        }),
+        detail: t(lang, {
+          th: 'เหมาะกับการตั้งเป้าหมายใหม่',
+          ja: '新しい意図を描く夜',
+          ko: '새 출발을 다짐하는 달',
+          zh: '許下新願望的安靜時刻',
+          vi: 'Khởi đầu dự định mới',
+          hi: 'नए संकल्प का शांत समय',
+          es: 'Ideal para nuevas intenciones',
+          en: 'Quiet sky for setting a fresh intention.',
+        }),
+      });
+    }
+  }
+
+  return items;
+}
+
+export function getUpcomingCalendarEvents(
+  fromDate: Date,
+  daysAhead: number,
+  lang: Language,
+  profile: UserProfile
+): CalendarEventItem[] {
+  const startKey = formatDateKey(fromDate);
+  const endDate = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate() + daysAhead);
+  const endKey = formatDateKey(endDate);
+
+  const seenMonths = new Set<string>();
+  const all: CalendarEventItem[] = [];
+  for (let i = 0; i <= daysAhead; i += 20) {
+    const d = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate() + i);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if (!seenMonths.has(key)) {
+      seenMonths.add(key);
+      all.push(...getEventsForMonth(d.getFullYear(), d.getMonth(), lang, profile));
+    }
+  }
+  const endMonthKey = `${endDate.getFullYear()}-${endDate.getMonth()}`;
+  if (!seenMonths.has(endMonthKey)) {
+    all.push(...getEventsForMonth(endDate.getFullYear(), endDate.getMonth(), lang, profile));
+  }
+
+  return all
+    .filter((ev) => ev.dateKey >= startKey && ev.dateKey <= endKey)
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+}

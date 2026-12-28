@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  CalendarDays,
+  ChevronRight,
   Compass,
   Globe,
   Headphones,
@@ -19,9 +21,15 @@ import { PortalVisualIcon } from './PortalVisualIcon';
 import { ZodiacCrest } from './ZodiacCrest';
 import { RIGHT_PANEL_AD_SLOT_ID, SubtleAdCard } from './SubtleAdCard';
 import { ThemeAtmosphereLayer } from './ThemeAtmosphereLayer';
+import { DailyAlmanacModal, WeatherMoodIcon } from './DailyAlmanacModal';
 import { computeDobAstrology } from '../lib/astrology';
 import { LiveOccasionGreeting } from '../lib/occasionEngine';
 import { CHAMBER_ATMOSPHERE } from '../lib/chamberAtmosphere';
+import {
+  LocalWeatherData,
+  fetchInitialLocalWeather,
+  getCachedLocalWeather,
+} from '../lib/weatherService';
 import {
   AMBIENT_SOUNDSCAPES,
   jungleAudioEngine,
@@ -215,9 +223,26 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
     jungleAudioEngine.getState()
   );
   const [speechActive, setSpeechActive] = useState(false);
+  const [almanacOpen, setAlmanacOpen] = useState(false);
+  const [weather, setWeather] = useState<LocalWeatherData | null>(() =>
+    getCachedLocalWeather()
+  );
 
   useEffect(() => jungleAudioEngine.subscribe(setAudioState), []);
   useEffect(() => subscribeSpeechSync((s) => setSpeechActive(s.active)), []);
+  useEffect(() => {
+    let active = true;
+    fetchInitialLocalWeather()
+      .then((res) => {
+        if (active && res) setWeather(res);
+      })
+      .catch(() => {
+        // silent fallback to '--'
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const astro = computeDobAstrology(profile.dob);
   const activeAtmosphere = CHAMBER_ATMOSPHERE[activePortal];
@@ -306,35 +331,53 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
       <ThemeAtmosphereLayer slot="right-rail" />
 
       <div className="relative z-20 flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-3.5">
-        {/* Contextual Daily Resonance Card */}
-        <div className="relative overflow-hidden rounded-[22px] liquid-glass">
+        {/* Expandable Contextual Daily Resonance Card (Weather · Date · Calendar · Holidays) */}
+        <button
+          type="button"
+          onClick={() => setAlmanacOpen(true)}
+          aria-expanded={almanacOpen}
+          aria-label={t(lang, {
+            th: 'เปิดดูพยากรณ์อากาศ ปฏิทิน และวันสำคัญ',
+            ja: '天気予報・カレンダー・祝日を開く',
+            ko: '날씨 예보 · 달력 · 휴일 열기',
+            zh: '展開天氣預報・日曆與節日',
+            vi: 'Mở thời tiết, lịch và ngày lễ',
+            hi: 'मौसम, कैलेंडर और त्योहार खोलें',
+            es: 'Abrir clima, calendario y festivos',
+            en: 'Expand weather forecast, calendar, and holidays',
+          })}
+          className="group relative w-full text-start overflow-hidden rounded-[22px] liquid-glass transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-[#F3DFB6]"
+        >
         <img
           src={activeAtmosphere.banner}
           alt={activeAtmosphere.alt}
           width={activeAtmosphere.width}
           height={activeAtmosphere.height}
           loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover opacity-32"
+          className="absolute inset-0 w-full h-full object-cover opacity-32 transition-transform duration-500 group-hover:scale-[1.04]"
         />
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-[#0D0712]/90 via-[#150A18]/64 to-transparent"
         />
         <div className="relative z-10 p-4 space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-white/65">
-            <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6]" />
-            <span>
-              {t(lang, {
-                th: 'คลื่นพลังงานวันนี้',
-                ja: '今日の共鳴',
-                ko: '오늘의 공명',
-                zh: '今日共振',
-                vi: 'Cộng hưởng hôm nay',
-                hi: 'आज की ऊर्जा',
-                es: 'Resonancia de hoy',
-                en: 'Daily resonance',
-              })}
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-white/65">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+              <span className="truncate">
+                {t(lang, {
+                  th: 'คลื่นพลังงานวันนี้',
+                  ja: '今日の共鳴',
+                  ko: '오늘의 공명',
+                  zh: '今日共振',
+                  vi: 'Cộng hưởng hôm nay',
+                  hi: 'आज की ऊर्जा',
+                  es: 'Resonancia de hoy',
+                  en: 'Daily resonance',
+                })}
+              </span>
             </span>
+            <ChevronRight className="w-3.5 h-3.5 text-white/45 group-hover:text-[#F3DFB6] group-hover:translate-x-0.5 transition-all shrink-0" />
           </div>
 
           <div className="space-y-0.5 min-w-0">
@@ -346,6 +389,22 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
                 {occasion.regionLabel}
               </p>
             )}
+          </div>
+
+          {/* Compact Date & Live Weather Preview — tap card to expand full forecast, calendar & holidays */}
+          <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2 text-[11px] text-white/75">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <CalendarDays className="w-3.5 h-3.5 text-[#F3DFB6]/85 shrink-0" />
+              <span className="truncate">{occasion.dateLabel}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-white/90 shrink-0">
+              <WeatherMoodIcon
+                mood={weather?.mood}
+                isNight={weather?.isNight}
+                className="w-3.5 h-3.5 shrink-0"
+              />
+              <span>{weather ? `${weather.tempC}°C` : '--'}</span>
+            </span>
           </div>
 
           {astro && (
@@ -397,7 +456,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
             ))}
           </div>
         </div>
-      </div>
+        </button>
 
       {/* Active Language & Voice Quick Status */}
       <div className="rounded-[22px] liquid-glass p-3.5 space-y-2.5">
@@ -509,6 +568,15 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
         </button>
       </div>
       </div>
+      <DailyAlmanacModal
+        open={almanacOpen}
+        onClose={() => setAlmanacOpen(false)}
+        lang={lang}
+        profile={profile}
+        regionLabel={occasion.regionLabel}
+        weather={weather}
+        onWeatherChange={setWeather}
+      />
     </aside>
   );
 };

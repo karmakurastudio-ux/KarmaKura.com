@@ -3,6 +3,14 @@ import { t } from './i18n';
 
 export type WeatherMood = 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm';
 
+export interface DailyForecastItem {
+  dateKey: string;
+  mood: WeatherMood;
+  highC: number;
+  lowC: number;
+  rainChance: number;
+}
+
 export interface LocalWeatherData {
   city: string;
   tempC: number;
@@ -10,12 +18,19 @@ export interface LocalWeatherData {
   highC: number;
   lowC: number;
   rainChance: number;
+  humidity?: number;
+  windKmh?: number;
+  dailyDays?: DailyForecastItem[];
+  fetchedAt?: number;
   mood: WeatherMood;
   isNight: boolean;
   isExactGps: boolean;
   conditionLabel: LocalizedText;
   comfortTip: LocalizedText;
 }
+
+const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedWeather: LocalWeatherData | null = null;
 
 interface CityCoord {
   city: string;
@@ -239,7 +254,7 @@ async function fetchOpenMeteo(
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(
       3
-    )}&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
+    )}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
     const res = await fetch(url);
     if (!res.ok) return null;
     const data = await res.json();
@@ -247,26 +262,61 @@ async function fetchOpenMeteo(
     const daily = data?.daily;
     if (!current || typeof current.temperature_2m !== 'number') return null;
 
+    const times: string[] = Array.isArray(daily?.time) ? daily.time : [];
+    const dailyDays: DailyForecastItem[] = times.slice(0, 7).map((dateKey, idx) => ({
+      dateKey,
+      mood: mapWmoCode(Number(daily?.weather_code?.[idx] ?? current.weather_code ?? 1)),
+      highC: Math.round(daily?.temperature_2m_max?.[idx] ?? current.temperature_2m + 2),
+      lowC: Math.round(daily?.temperature_2m_min?.[idx] ?? current.temperature_2m - 3),
+      rainChance: Math.round(daily?.precipitation_probability_max?.[idx] ?? 0),
+    }));
+
     const mood = mapWmoCode(Number(current.weather_code ?? 1));
-    return {
+    const result: LocalWeatherData = {
       city: cityLabel,
       tempC: Math.round(current.temperature_2m),
       feelsLikeC: Math.round(current.apparent_temperature ?? current.temperature_2m),
       highC: Math.round(daily?.temperature_2m_max?.[0] ?? current.temperature_2m + 2),
       lowC: Math.round(daily?.temperature_2m_min?.[0] ?? current.temperature_2m - 3),
-      rainChance: Math.round(daily?.precipitation_probability_max?.[0] ?? 10),
+      rainChance: Math.round(daily?.precipitation_probability_max?.[0] ?? 0),
+      humidity:
+        typeof current.relative_humidity_2m === 'number'
+          ? Math.round(current.relative_humidity_2m)
+          : undefined,
+      windKmh:
+        typeof current.wind_speed_10m === 'number'
+          ? Math.round(current.wind_speed_10m)
+          : undefined,
+      dailyDays,
+      fetchedAt: Date.now(),
       mood,
       isNight: current.is_day === 0,
       isExactGps,
       conditionLabel: CONDITION_COPY[mood],
       comfortTip: COMFORT_TIPS[mood],
     };
+    cachedWeather = result;
+    return result;
   } catch {
     return null;
   }
 }
 
-export async function fetchInitialLocalWeather(): Promise<LocalWeatherData | null> {
+export function getCachedLocalWeather(): LocalWeatherData | null {
+  return cachedWeather;
+}
+
+export async function fetchInitialLocalWeather(
+  forceRefresh = false
+): Promise<LocalWeatherData | null> {
+  if (
+    !forceRefresh &&
+    cachedWeather &&
+    cachedWeather.fetchedAt &&
+    Date.now() - cachedWeather.fetchedAt < WEATHER_CACHE_TTL_MS
+  ) {
+    return cachedWeather;
+  }
   const guess = guessCoordsFromTimezone();
   return fetchOpenMeteo(guess.lat, guess.lon, guess.city, false);
 }
