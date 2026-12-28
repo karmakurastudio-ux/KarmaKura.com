@@ -165,8 +165,9 @@ export const ThresholdCheckPortal: React.FC<ThresholdCheckPortalProps> = ({
     const today = new Date();
     const dayScore = ((today.getDate() + (astro?.lifePathNumber || 5)) % 3) - 1; // -1..1
     const weatherTemp = weather?.tempC;
+    const weatherConditionText = weather?.conditionLabel?.[lang] || weather?.conditionLabel?.en || '';
     const weatherPenalty =
-      weather && /storm|thunder|heavy rain|fog/i.test(weather.condition || '') ? -1 : 1;
+      weather && /storm|thunder|heavy rain|fog/i.test(weatherConditionText) ? -1 : 1;
     const feelingWeight = feeling === 'checking' ? 2 : feeling === 'mild_unease' ? 0 : -2;
     const total = lunar.stabilityBonus + roomAtmosphere.score + weatherPenalty + feelingWeight + dayScore;
 
@@ -203,7 +204,7 @@ export const ThresholdCheckPortal: React.FC<ThresholdCheckPortalProps> = ({
     };
 
     const weatherText = weather
-      ? `${weather.city || 'Local'} · ${weatherTemp ?? '--'}°C · ${weather.condition}`
+      ? `${weather.city || 'Local'} · ${weatherTemp ?? '--'}°C · ${weatherConditionText || 'Clear'}`
       : 'Local Sky · Clear Baseline';
 
     const rationale =

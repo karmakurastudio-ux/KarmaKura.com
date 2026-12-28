@@ -29,6 +29,8 @@ interface PatronKeyGateProps {
   onRequestSignIn: () => void;
   onSelectChamber: (portal: PatronChamberId) => void;
   initialCode?: string;
+  trialAvailable?: boolean;
+  onUseFreeTry?: () => void;
 }
 
 const CHAMBER_HIGHLIGHT_COPY: Record<PatronChamberId, { value: string; privacy: string }> = {
@@ -68,6 +70,8 @@ export const PatronKeyGate: React.FC<PatronKeyGateProps> = ({
   onRequestSignIn,
   onSelectChamber,
   initialCode = '',
+  trialAvailable = false,
+  onUseFreeTry,
 }) => {
   const [codeInput, setCodeInput] = useState(initialCode);
   const [busy, setBusy] = useState(false);
@@ -178,6 +182,56 @@ export const PatronKeyGate: React.FC<PatronKeyGateProps> = ({
               </div>
               <Lock className="w-4 h-4 text-[#C9A25E] shrink-0 mt-1" />
             </div>
+
+            {trialAvailable && onUseFreeTry && (
+              <div className="rounded-xl border border-[#C9A25E]/45 bg-gradient-to-r from-[#C9A25E]/[0.16] via-[#C9A25E]/[0.08] to-transparent p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs font-semibold text-[#FFF4DC] inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#EAD5A7] shrink-0" />
+                    <span>
+                      {t(lang, {
+                        th: 'ทดลองใช้ฟรี 1 ครั้งสำหรับห้องนี้',
+                        ja: 'この部屋を1回無料でお試し',
+                        ko: '이 공간 1회 무료 체험 가능',
+                        zh: '此殿堂開放 1 次免費體驗',
+                        vi: 'Dùng thử miễn phí 1 lần phòng này',
+                        hi: 'इस कक्ष का 1 निःशुल्क अनुभव',
+                        es: 'Prueba gratis esta cámara 1 vez',
+                        en: '1 Free Try Included for This Chamber',
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#D8CBB8]">
+                    {t(lang, {
+                      th: 'สัมผัสประสบการณ์เต็มรูปแบบได้ทันทีโดยไม่ต้องใช้การ์ด',
+                      ja: 'お支払い前に1回だけ体験できます',
+                      ko: '결제 전 1회 자유롭게 체험해 보세요',
+                      zh: '無須先行解鎖即可完整體驗一次',
+                      vi: 'Trải nghiệm trọn vẹn 1 lần trước khi mở khóa',
+                      hi: 'अनलॉक करने से पहले एक बार पूरा अनुभव करें',
+                      es: 'Explora la cámara una vez antes de desbloquearla',
+                      en: 'Try once free (1/1 remaining) before unlocking Patron Key.',
+                    })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onUseFreeTry}
+                  className="px-4 py-2 rounded-full bg-[#C9A25E] hover:bg-[#D8B46F] text-[#120F0C] text-xs font-bold whitespace-nowrap shrink-0 transition-colors min-h-[36px] shadow-[0_6px_18px_rgba(201,162,94,0.28)]"
+                >
+                  {t(lang, {
+                    th: 'ลองฟรีเลย',
+                    ja: '無料で試す',
+                    ko: '무료 체험하기',
+                    zh: '立即免費體驗',
+                    vi: 'Thử miễn phí',
+                    hi: 'मुफ़्त आज़माएँ',
+                    es: 'Probar gratis',
+                    en: 'Try Once Free',
+                  })}
+                </button>
+              </div>
+            )}
 
             {!isGoogleAuth || !signedEmail ? (
               <div className="rounded-xl border border-[#C9A25E]/30 bg-[#1B1510]/85 p-4 space-y-3">

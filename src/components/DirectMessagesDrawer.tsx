@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Heart, Send, X } from 'lucide-react';
 import { Language, UserProfile } from '../types';
 import { t } from '../lib/i18n';
@@ -86,6 +87,7 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
   onClose,
   onOpenCircle,
 }) => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const [messages, setMessages] = useState<DirectMessage[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -100,6 +102,29 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     return buildInitialMessages(lang, profile.name);
   });
   const [draft, setDraft] = useState('');
+  const [anchorPos, setAnchorPos] = useState<{ bottom: number; left: number; caretX: number }>({
+    bottom: 58,
+    left: 16,
+    caretX: 160,
+  });
+
+  const computeAnchor = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const width = Math.min(324, window.innerWidth - 24);
+    const trigger = document.querySelector<HTMLElement>('[data-dock-btn="messages"]');
+    if (!trigger) {
+      const left = Math.max(12, Math.min(window.innerWidth - width - 12, window.innerWidth / 2 - width / 2));
+      setAnchorPos({ bottom: 56, left, caretX: width / 2 });
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const rawLeft = centerX - width / 2;
+    const clampedLeft = Math.max(12, Math.min(window.innerWidth - width - 12, rawLeft));
+    const bottom = Math.max(52, Math.round(window.innerHeight - rect.top + 10));
+    const caretX = Math.max(20, Math.min(width - 20, centerX - clampedLeft));
+    setAnchorPos({ bottom, left: Math.round(clampedLeft), caretX: Math.round(caretX) });
+  }, []);
 
   useEffect(() => {
     try {
@@ -109,7 +134,30 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     }
   }, [messages]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    computeAnchor();
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (cardRef.current?.contains(target)) return;
+      const trigger = document.querySelector('[data-dock-btn="messages"]');
+      if (trigger?.contains(target)) return;
+      onClose();
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('resize', computeAnchor);
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('resize', computeAnchor);
+      window.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [open, computeAnchor, onClose]);
+
+  if (!open || typeof document === 'undefined') return null;
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,16 +166,19 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const outgoing: DirectMessage = {
       id: `dm_${Date.now()}`,
-      senderName: profile.name || t(lang, {
-        th: 'ฉัน',
-        ja: 'わたし',
-        ko: '나',
-        zh: '我',
-        vi: 'Tôi',
-        hi: 'मैं',
-        es: 'Yo',
-        en: 'You',
-      }),
+      senderName:
+        profile.nickname ||
+        profile.name ||
+        t(lang, {
+          th: 'ฉัน',
+          ja: 'わたし',
+          ko: '나',
+          zh: '我',
+          vi: 'Tôi',
+          hi: 'मैं',
+          es: 'Yo',
+          en: 'You',
+        }),
       senderAvatarId: profile.avatarId || 'moon_empress',
       fromMe: true,
       body: clean,
@@ -155,70 +206,67 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
     setDraft('');
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:justify-end p-0 sm:p-5 bg-[#060203]/68 backdrop-blur-sm"
+      ref={cardRef}
       role="dialog"
-      aria-modal="true"
       aria-label="Warm Messages"
-      onClick={onClose}
+      style={{
+        position: 'fixed',
+        bottom: `${anchorPos.bottom}px`,
+        left: `${anchorPos.left}px`,
+        width: 'min(324px, calc(100vw - 24px))',
+        height: 'min(372px, 55dvh)',
+      }}
+      className="ios-spring-up z-[85] rounded-[22px] bg-[#140B10]/90 backdrop-blur-2xl backdrop-saturate-150 border border-white/[0.14] ring-1 ring-inset ring-white/[0.06] text-[#F5ECE6] shadow-[0_20px_56px_rgba(0,0,0,0.82)] flex flex-col overflow-visible"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md h-[82dvh] sm:h-[620px] rounded-t-2xl sm:rounded-2xl bg-[#12070A]/82 backdrop-blur-2xl backdrop-saturate-150 border border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_24px_70px_rgba(0,0,0,0.88),0_0_30px_-10px_rgba(180,20,45,0.28)] flex flex-col overflow-hidden"
-      >
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden rounded-[22px]">
+        {/* Compact Header */}
+        <div className="px-3.5 py-2.5 border-b border-white/[0.10] flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-sm font-display font-semibold text-[#F5ECE6] truncate leading-tight">
               {t(lang, {
-                th: 'กล่องข้อความอบอุ่น (DM)',
-                ja: 'やさしいメッセージ (DM)',
-                ko: '따뜻한 쪽지함 (DM)',
-                zh: '暖心私訊與心語 (DM)',
-                vi: 'Tin Nhắn Ấm Áp (DM)',
-                hi: 'स्नेह संदेश (DM)',
-                es: 'Mensajes Cálidos (DM)',
-                en: 'Warm Messages (DM)',
+                th: 'ข้อความอบอุ่น',
+                ja: 'やさしい便り',
+                ko: '따뜻한 쪽지',
+                zh: '暖心私訊',
+                vi: 'Tin Nhắn Ấm Áp',
+                hi: 'स्नेह संदेश',
+                es: 'Mensajes Cálidos',
+                en: 'Warm Messages',
               })}
             </h2>
-            <p className="text-xs text-[#B8A3A8]">
-              {t(lang, {
-                th: 'ฝากข้อความถึงเพื่อนร่วมวงล้อมหรือบันทึกถึงตัวเอง',
-                ja: '仲間への挨拶や、未来の自分へのやさしい手紙',
-                ko: '친구에게 안부를 전하거나 나에게 응원 쪽지 남기기',
-                zh: '傳遞一句鼓勵，或留一封溫柔的信給未來的自己',
-                vi: 'Gửi lời động viên tới bạn bè hoặc lưu lời nhắn cho chính mình',
-                hi: 'मित्रों को शुभकामनाएँ भेजें या अपने लिए प्यारा संदेश लिखें',
-                es: 'Envía un saludo amable o guarda una nota para ti',
-                en: 'Kind notes with Circle friends & whispers to your future self',
-              })}
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close messages"
-            className="p-2 rounded-lg text-stone-500 hover:bg-stone-200/70 dark:hover:bg-stone-800 min-h-[40px] min-w-[40px] inline-flex items-center justify-center"
+            className="p-1.5 rounded-full text-[#C8B4BA] hover:text-[#F5ECE6] hover:bg-white/[0.10] transition-colors shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+        {/* Messages Thread */}
+        <div className="flex-1 overflow-y-auto p-3 space-y-2.5 chamber-scrollbar">
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex items-end gap-2.5 ${msg.fromMe ? 'flex-row-reverse' : ''}`}
+              className={`flex items-end gap-2 ${msg.fromMe ? 'flex-row-reverse' : ''}`}
             >
-              <AvatarBadge avatarId={msg.senderAvatarId} size="sm" className="w-8 h-8" />
+              <AvatarBadge avatarId={msg.senderAvatarId} size="sm" className="w-6 h-6 shrink-0" />
               <div
-                className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed space-y-1 ${
+                className={`max-w-[82%] rounded-2xl px-3 py-2 text-[12px] leading-snug space-y-0.5 ${
                   msg.fromMe
-                    ? 'bg-rose-600 text-white dark:bg-rose-500/90 dark:text-white rounded-br-sm'
-                    : 'bg-white dark:bg-[#22201D] border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-200 rounded-bl-sm'
+                    ? 'bg-rose-600/85 text-white rounded-br-sm border border-rose-400/30'
+                    : 'bg-white/[0.07] border border-white/[0.10] text-[#F1E6E9] rounded-bl-sm'
                 }`}
               >
-                <div className={`text-[11px] font-medium ${msg.fromMe ? 'text-rose-100' : 'text-stone-500 dark:text-stone-400'}`}>
+                <div
+                  className={`text-[10px] font-medium ${
+                    msg.fromMe ? 'text-rose-100/85' : 'text-[#C2B0B6]'
+                  }`}
+                >
                   {msg.senderName} · {msg.timeLabel}
                 </div>
                 <p>{msg.body}</p>
@@ -227,59 +275,69 @@ export const DirectMessagesDrawer: React.FC<DirectMessagesDrawerProps> = ({
           ))}
         </div>
 
-        <div className="px-4 pt-2 pb-1 border-t border-stone-200/80 dark:border-stone-800 flex items-center justify-between">
+        {/* Circle Link */}
+        <div className="px-3.5 pt-1.5 pb-1 border-t border-white/[0.08] flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenCircle();
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300 hover:text-rose-200 hover:underline transition-colors"
           >
-            <Heart className="w-3.5 h-3.5" />
+            <Heart className="w-3 h-3" />
             <span>
               {t(lang, {
-                th: 'ไปที่ลานถาม-ตอบกับเพื่อนๆ',
-                ja: 'みんなの相談広場へ行く',
-                ko: '나눔 광장으로 이동하기',
-                zh: '前往暖心互助圈',
-                vi: 'Ghé Vòng Tròn Chia Sẻ',
-                hi: 'सहयोग समुदाय में जाएँ',
-                es: 'Ir al Círculo de Apoyo',
+                th: 'ไปที่ลานถาม-ตอบ',
+                ja: '相談広場へ',
+                ko: '나눔 광장 가기',
+                zh: '前往互助圈',
+                vi: 'Vòng Tròn Chia Sẻ',
+                hi: 'समुदाय में जाएँ',
+                es: 'Círculo de Apoyo',
                 en: 'Visit Support Circle',
               })}
             </span>
           </button>
         </div>
 
-        <form onSubmit={handleSend} className="p-3.5 flex items-center gap-2">
+        {/* Compact Composer */}
+        <form onSubmit={handleSend} className="px-3 pb-2.5 pt-1 flex items-center gap-1.5 shrink-0">
           <input
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={240}
             placeholder={t(lang, {
-              th: 'เขียนข้อความอบอุ่นหรือคำอวยพร...',
-              ja: 'やさしいメッセージを書く...',
-              ko: '따뜻한 메시지를 적어 보세요...',
+              th: 'เขียนข้อความอบอุ่น...',
+              ja: 'やさしいメモを書く...',
+              ko: '따뜻한 쪽지 남기기...',
               zh: '寫一句溫柔的話...',
-              vi: 'Viết một lời nhắn dịu dàng...',
-              hi: 'एक प्यारा संदेश लिखें...',
-              es: 'Escribe un mensaje amable...',
-              en: 'Write a kind note or whisper...',
+              vi: 'Viết lời nhắn...',
+              hi: 'संदेश लिखें...',
+              es: 'Escribe una nota...',
+              en: 'Write a kind note...',
             })}
-            className="flex-1 px-3.5 py-2.5 text-sm rounded-xl bg-white dark:bg-[#22201D] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 min-h-[44px]"
+            className="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl bg-white/[0.06] border border-white/[0.12] text-[#F5ECE6] placeholder:text-[#A8969C] focus:outline-none focus:border-rose-400/50 h-[34px]"
           />
           <button
             type="submit"
             disabled={!draft.trim()}
             aria-label="Send message"
-            className="p-3 rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-45 transition-colors min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0"
+            className="w-[34px] h-[34px] rounded-xl bg-rose-600/90 text-white hover:bg-rose-500 disabled:opacity-40 transition-colors inline-flex items-center justify-center shrink-0"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-3.5 h-3.5" />
           </button>
         </form>
       </div>
-    </div>
+
+      {/* Anchored caret pointing down at bottom-bar DM trigger button */}
+      <span
+        aria-hidden="true"
+        style={{ left: `${anchorPos.caretX - 6}px` }}
+        className="pointer-events-none absolute -bottom-[6px] w-3 h-3 rotate-45 bg-[#140B10]/90 border-r border-b border-white/[0.14]"
+      />
+    </div>,
+    document.body
   );
 };

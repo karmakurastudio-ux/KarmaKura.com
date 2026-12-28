@@ -978,12 +978,12 @@ export const OracleScannerPortal: React.FC<OracleScannerPortalProps> = ({
           onClose={() => setKeepsakeOpen(false)}
           lang={lang}
           profile={profile}
-          payload={{
+          seed={{
             chamber: 'oracle_scanner',
             chamberLabel: 'The Oracle Scanner',
-            readingTitle: ticket.headline,
+            headline: ticket.headline,
+            subtitle: `${ticket.zodiacLine} · Cipher ${ticket.luckyCipher}`,
             excerpt: `${ticket.readingBody} ${ticket.groundingStep}`,
-            symbolLine: `${ticket.zodiacLine} · Cipher ${ticket.luckyCipher}`,
           }}
         />
       )}

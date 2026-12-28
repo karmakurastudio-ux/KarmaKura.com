@@ -23,6 +23,74 @@ export function isPatronChamber(portal: PortalId): portal is PatronChamberId {
   return (PATRON_CHAMBER_IDS as ReadonlyArray<string>).includes(portal);
 }
 
+export const FOUNDER_EMAILS: ReadonlyArray<string> = ['karmakurastudio@gmail.com'];
+const PATRON_TRIALS_STORAGE_KEY = 'karmakura_patron_trials_v1';
+
+export function isFounderAccount(email?: string | null, uid?: string | null): boolean {
+  const normalized = (email || '').trim().toLowerCase();
+  if (normalized && FOUNDER_EMAILS.includes(normalized)) {
+    return true;
+  }
+  const envUidsRaw =
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? String((import.meta.env as Record<string, string | undefined>).VITE_FOUNDER_UIDS || '')
+      : '';
+  if (uid && envUidsRaw) {
+    const allowedUids = envUidsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (allowedUids.includes(uid)) return true;
+  }
+  return false;
+}
+
+function readTrialMap(): Partial<Record<PatronChamberId, number>> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(PATRON_TRIALS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<Record<PatronChamberId, number>>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getPatronTrialStatus(chamber: PatronChamberId): {
+  used: boolean;
+  remaining: number;
+} {
+  const map = readTrialMap();
+  const usedCount = Number(map[chamber] || 0);
+  return {
+    used: usedCount >= 1,
+    remaining: usedCount >= 1 ? 0 : 1,
+  };
+}
+
+export function consumePatronTrial(chamber: PatronChamberId): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readTrialMap();
+    map[chamber] = Math.max(1, Number(map[chamber] || 0));
+    window.localStorage.setItem(PATRON_TRIALS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function hasPatronChamberAccess(
+  chamber: PatronChamberId,
+  status: PatronStatusState,
+  signedInEmail?: string | null,
+  uid?: string | null
+): boolean {
+  if (status.unlocked) return true;
+  if (isFounderAccount(signedInEmail || status.email, uid)) return true;
+  return !getPatronTrialStatus(chamber).used;
+}
+
 export interface GiftPassItem {
   code: string;
   issuerEmail: string;

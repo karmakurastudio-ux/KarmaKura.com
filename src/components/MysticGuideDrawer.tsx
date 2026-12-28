@@ -1,228 +1,245 @@
-import React, { useState } from 'react';
-import { BookOpen, Search, Volume2, X, ArrowRight } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowRight,
+  Compass,
+  Play,
+  RotateCcw,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { Language, LocalizedText, PortalId } from '../types';
 import { t, UI_COPY } from '../lib/i18n';
-import { speakText } from '../lib/soundAndVoice';
+import {
+  getVoicePersona,
+  speakText,
+  stopSpeaking,
+  subscribeSpeechSync,
+} from '../lib/soundAndVoice';
+import { jungleAudioEngine, JungleAudioState } from '../lib/jungleAudioEngine';
+import { useSanctuaryTheme } from '../lib/sanctuaryThemes';
 import { PortalVisualIcon } from './PortalVisualIcon';
 
-interface GlossaryEntry {
+interface QuickGuideCard {
   id: string;
   portal: PortalId;
-  accentClass: string;
-  term: LocalizedText;
-  simpleSummary: LocalizedText;
-  everydayExample: LocalizedText;
+  accentHex: string;
+  title: LocalizedText;
+  tagline: LocalizedText;
+  spoken: LocalizedText;
 }
 
-const MYSTIC_GLOSSARY: GlossaryEntry[] = [
+const QUICK_GUIDE_CARDS: QuickGuideCard[] = [
   {
     id: 'tarot',
     portal: 'tarot',
-    accentClass: 'text-rose-700 dark:text-emerald-300',
-    term: {
-      th: 'ไพ่ทาโรต์คืออะไร?',
-      ja: 'タロットとは？',
-      ko: '타로 카드는 무엇인가요?',
-      zh: '什麼是塔羅牌？',
-      vi: 'Bài Tarot là gì?',
-      hi: 'टैरो कार्ड क्या होता है?',
-      es: '¿Qué es el Tarot?',
-      en: 'What is Tarot?',
+    accentHex: '#E07A8E',
+    title: {
+      th: 'ไพ่ทาโรต์',
+      ja: 'タロット',
+      ko: '타로',
+      zh: '塔羅牌',
+      vi: 'Bài Tarot',
+      hi: 'टैरो',
+      es: 'Tarot',
+      en: 'Tarot',
     },
-    simpleSummary: {
-      th: 'ไพ่ทาโรต์คือชุดภาพสัญลักษณ์ 22 ใบใหญ่ที่ช่วยสะท้อนความรู้สึกในใจคุณ เหมือนกระจกใจที่ชวนให้หยุดคิดอย่างอ่อนโยน ไม่ใช่คำตัดสินตายตัว',
-      ja: 'タロットは22枚の絵柄を通して「いまの自分の気持ち」を映す心の鏡です。運命を決めつけるものではなく、やさしいヒントをくれます。',
-      ko: '타로는 22장의 그림 카드로 내 마음의 현재를 비추어 보는 거울이에요. 정해진 운명이 아니라 오늘을 다정하게 살피는 힌트입니다.',
-      zh: '塔羅牌是用 22 張充滿故事感的圖畫，像鏡子般映照你此刻的心情與潛意識，它不是冰冷的宿命，而是溫柔的陪伴與提醒。',
-      vi: 'Tarot là bộ 22 lá bài hình ảnh như chiếc gương phản chiếu cảm xúc hiện tại của bạn—không áp đặt số phận mà trao gợi ý dịu dàng.',
-      hi: 'टैरो 22 सुंदर प्रतीकात्मक चित्रों का दर्पण है जो आपके मन की भावनाओं को स्पष्ट करता है—यह डर नहीं, बल्कि शांत मार्गदर्शन देता है।',
-      es: 'El Tarot es una baraja de 22 imágenes simbólicas que actúan como un espejo suave de tus emociones y te ofrecen calma y perspectiva.',
-      en: 'Tarot is a deck of 22 storybook picture cards that act like a gentle mirror for your feelings—never rigid fate, always a calm nudge of clarity.',
+    tagline: {
+      th: 'ไพ่ภาพสัญลักษณ์ที่สะท้อนความรู้สึกของคุณในวันนี้',
+      ja: '今の気持ちをやさしく映し出す絵物語のカードです。',
+      ko: '오늘의 마음을 부드럽게 비추어 주는 그림 카드입니다.',
+      zh: '像溫柔的鏡子般，映照你此刻心境的象徵圖卡。',
+      vi: 'Những lá bài hình ảnh phản chiếu dịu dàng cảm xúc hôm nay.',
+      hi: 'प्रतीकात्मक चित्र जो आज आपके मन की स्थिति को कोमलता से दर्शाते हैं।',
+      es: 'Cartas simbólicas que reflejan suavemente cómo te sientes hoy.',
+      en: 'A storybook deck that gently mirrors how you feel today.',
     },
-    everydayExample: {
-      th: 'เช่น เมื่อหยิบได้ไพ่ "The Sun" แปลว่าความอบอุ่นและความกระจ่างกำลังค่อยๆ เข้ามาหาคุณ',
-      ja: 'たとえば「太陽」のカードは、温かな光と安心感が近づいているサインです。',
-      ko: '예를 들어 ‘태양’ 카드는 따뜻한 희망과 환한 기운이 다가오고 있다는 뜻이에요.',
-      zh: '例如抽到「太陽牌」，就像提醒你：溫暖與明朗的好消息正在靠近。',
-      vi: 'Ví dụ lá "Mặt Trời" nhắc rằng sự ấm áp và rõ ràng đang nhẹ nhàng đến gần bạn.',
-      hi: 'जैसे "द सन" कार्ड बताता है कि आपके जीवन में उजाला और आशा बढ़ रही है।',
-      es: 'Por ejemplo, la carta del Sol te recuerda que la calidez y la claridad están cerca.',
-      en: 'For example, drawing The Sun simply reminds you that warmth, joy, and clearer skies are opening ahead.',
+    spoken: {
+      th: 'ไพ่ทาโรต์คือกระจกใจที่ช่วยให้คุณหยุดพักและมองเห็นคำตอบอย่างอ่อนโยน ลองหยิบไพ่หนึ่งใบเมื่อต้องการมุมมองใหม่ๆ ให้วันนี้',
+      ja: 'タロットは今の気持ちを映す心の鏡です。決めつけではなく、今日のあなたへのやさしいヒントを一枚から受け取れます。',
+      ko: '타로는 정해진 운명이 아니라 오늘 내 마음을 살피는 거울이에요. 편안한 마음으로 한 장을 뽑아 보세요.',
+      zh: '塔羅不是冰冷的宿命，而是映照此刻心情的鏡子。放鬆抽一張牌，聽聽它想給你的溫柔提醒吧。',
+      vi: 'Tarot như chiếc gương dịu dàng phản chiếu cảm xúc hiện tại. Hãy thả lỏng và rút một lá bài để nhận gợi ý bình an cho hôm nay.',
+      hi: 'टैरो भाग्य का कठोर फ़ैसला नहीं, बल्कि मन का शांत दर्पण है। जब भी नई स्पष्टता चाहिए, एक कार्ड चुनकर देखें।',
+      es: 'El Tarot no es un destino rígido, sino un espejo sereno de tu presente. Elige una carta cuando busques una pausa de claridad.',
+      en: 'Tarot is a gentle mirror for your feelings, never a rigid prediction. Pull a card whenever you want a calm nudge of clarity for today.',
     },
   },
   {
     id: 'zodiac',
     portal: 'horoscope',
-    accentClass: 'text-indigo-700 dark:text-indigo-300',
-    term: {
-      th: 'ราศี ปีนักษัตร และธาตุคืออะไร?',
-      ja: '星座・十二支・エレメントとは？',
-      ko: '별자리, 띠, 오행은 무엇인가요?',
-      zh: '什麼是星座、生肖與五行？',
-      vi: 'Cung hoàng đạo, 12 Con giáp & Ngũ hành là gì?',
-      hi: 'राशि, जन्मवार और पंचतत्व क्या हैं?',
-      es: '¿Qué son los Signos del Zodíaco?',
-      en: 'What are Zodiac Signs & Elements?',
+    accentHex: '#8FA6FF',
+    title: {
+      th: 'ราศีและธาตุ',
+      ja: '星座・エレメント',
+      ko: '별자리 · 오행',
+      zh: '星座與元素',
+      vi: 'Cung Hoàng Đạo',
+      hi: 'राशि व तत्व',
+      es: 'Zodíaco',
+      en: 'Zodiac',
     },
-    simpleSummary: {
-      th: 'คือแผนที่ดวงดาวและฤดูกาลในวันที่คุณเกิด เพื่ออธิบายจุดแข็งธรรมชาติของนิสัย เช่น ความใจเย็น ความคิดสร้างสรรค์ หรือความอบอุ่นต่อคนรอบข้าง',
-      ja: '生まれた季節の星や自然の要素（火・水・風・土など）から、あなたの生まれ持った優しさや得意なリズムを知る知恵です。',
-      ko: '태어난 계절의 별과 자연의 기운(불·물·바람·흙 등)을 통해 나만의 고유한 매력과 편안한 리듬을 이해하는 전통 지혜예요.',
-      zh: '它們根據你出生的季節與星象，用自然元素（火、水、風、土、木、金）溫柔描繪你與生俱來的性格光芒與能量節奏。',
-      vi: 'Là bản đồ bầu trời và mùa sinh của bạn, dùng các yếu tố thiên nhiên (Lửa, Nước, Khí, Đất) để gọi tên nét đẹp tính cách vốn có.',
-      hi: 'यह आपके जन्म के समय के सितारों और प्रकृति के तत्वों से आपके स्वाभाविक गुणों—जैसे धैर्य, स्नेह और रचनात्मकता—को समझने की प्राचीन कला है।',
-      es: 'Son mapas de las estrellas y estaciones del día en que naciste, que describen tus fortalezas naturales y tu ritmo interior.',
-      en: 'Zodiac signs and natural elements (Fire, Water, Air, Earth) use the season and sky of your birthday to celebrate your natural strengths and rhythm.',
+    tagline: {
+      th: 'จุดแข็งและจังหวะพลังใจตามฤดูกาลเกิดของคุณ',
+      ja: '生まれた季節の星から、あなたらしいリズムを知ります。',
+      ko: '태어난 계절의 별로 나만의 편안한 리듬을 살펴봅니다.',
+      zh: '從出生季節的星象，認識與生俱來的性格光芒。',
+      vi: 'Khám phá nét đẹp tự nhiên và nhịp điệu riêng qua mùa sinh.',
+      hi: 'आपके जन्म के समय के सितारों से आपकी स्वाभाविक ऊर्जा की पहचान।',
+      es: 'Tus fortalezas naturales y tu ritmo según la estación en que naciste.',
+      en: 'Your natural strengths and rhythm shaped by your birth sky.',
     },
-    everydayExample: {
-      th: 'ธาตุน้ำมักเข้าใจความรู้สึกเก่ง ส่วนธาตุดินมักมั่นคงและเป็นที่พึ่งที่อบอุ่นให้คนรอบข้าง',
-      ja: '水の気質はやさしい共感力、土の気質は安心感と堅実な優しさが魅力です。',
-      ko: '물의 기운은 깊은 공감력이, 흙의 기운은 든든하고 따뜻한 안정감이 매력이에요.',
-      zh: '水象星座通常細膩善解人意，土象則帶來溫柔踏實的安全感。',
-      vi: 'Nhóm Nước giàu lòng thấu cảm, còn nhóm Đất mang lại cảm giác bình yên vững vàng.',
-      hi: 'जल तत्व गहरी संवेदनशीलता देता है, और पृथ्वी तत्व स्थिरता व अपनापन।',
-      es: 'Los signos de Agua sienten con empatía profunda; los de Tierra regalan calma estable.',
-      en: 'Water signs shine with empathy and intuition, while Earth signs bring steady, comforting calm.',
+    spoken: {
+      th: 'ราศีและธาตุทั้งสี่ช่วยให้คุณเข้าใจจังหวะของตัวเองมากขึ้น ทั้งความอ่อนไหว ความมั่นคง และเสน่ห์เฉพาะตัวในแต่ละวัน',
+      ja: '星座と自然のエレメントは、あなたの優しさや得意なリズムを思い出させてくれます。今日の星の流れをそっと覗いてみましょう。',
+      ko: '별자리와 자연의 원소는 나만의 장점과 편안한 흐름을 알려줘요. 오늘의 별빛 안내를 가볍게 살펴보세요.',
+      zh: '星座與自然元素描繪了你與生俱來的溫柔與節奏。點進去看看今天星辰給你的小提示吧。',
+      vi: 'Cung hoàng đạo và các nguyên tố thiên nhiên giúp bạn nhận ra điểm mạnh dịu dàng vốn có. Hãy xem nhịp sao hôm nay dành cho bạn nhé.',
+      hi: 'राशि और प्राकृतिक तत्व आपके जन्मजात गुणों और सहज लय को दर्शाते हैं। आज के सितारों का शांत संदेश यहाँ देखें।',
+      es: 'Tu signo y su elemento celebran tus dones naturales y tu ritmo interior. Descubre el mensaje suave de las estrellas para hoy.',
+      en: 'Zodiac signs and natural elements highlight your natural strengths and rhythm. Step in to see what today’s sky gently favors for you.',
     },
   },
   {
     id: 'dreams',
     portal: 'dream',
-    accentClass: 'text-teal-700 dark:text-teal-300',
-    term: {
-      th: 'ความฝันมีความหมายอย่างไร?',
-      ja: '夢にはどんな意味があるの？',
-      ko: '꿈은 어떤 의미를 담고 있나요?',
-      zh: '夢境代表什麼意思？',
-      vi: 'Giấc mơ có ý nghĩa gì?',
-      hi: 'सपनों का क्या अर्थ होता है?',
-      es: '¿Qué significan los Sueños?',
-      en: 'What do Dreams mean?',
+    accentHex: '#4FD1C5',
+    title: {
+      th: 'ทำนายฝัน',
+      ja: '夢占い',
+      ko: '꿈 해몽',
+      zh: '解夢',
+      vi: 'Giải Mơ',
+      hi: 'स्वप्न अर्थ',
+      es: 'Sueños',
+      en: 'Dreams',
     },
-    simpleSummary: {
-      th: 'ตอนเรานอนหลับ จิตใจจะจัดระเบียบความหวังและความกังวลเป็นภาพสัญลักษณ์ เช่น น้ำใสคือความสบายใจ หรือการบินคือความอยากเป็นอิสระ',
-      ja: '眠っている間、心は思い出や願いをやさしい絵物語に整理します。水は癒やし、空を飛ぶ夢は自由への願いを表すことが多いです。',
-      ko: '잠든 동안 마음이 하루의 감정과 소망을 그림 이야기로 정리해 보여줘요. 맑은 물은 치유, 날아오르는 꿈은 자유를 뜻하는 경우가 많아요.',
-      zh: '當我們熟睡時，心靈會把一天的情緒與期待變成畫面。清澈的水常代表療癒，飛翔常象徵渴望更輕盈自在的生活。',
-      vi: 'Khi bạn ngủ, tâm trí sắp xếp cảm xúc và ước mong thành hình ảnh. Nước trong thường là sự chữa lành, bay lên là khát khao nhẹ nhõm.',
-      hi: 'सोते समय हमारा मन भावनाओं और आशाओं को चित्रों में बदलता है—जैसे शांत पानी मन की शुद्धि और उड़ना आज़ादी की चाह दर्शाता है।',
-      es: 'Mientras duermes, tu mente ordena emociones y deseos en imágenes suaves: el agua clara habla de sanación y volar, de libertad.',
-      en: 'While you rest, your mind turns feelings and hopes into gentle symbols—clear water often speaks of emotional refresh, and flying reflects a wish for freedom.',
+    tagline: {
+      th: 'ภาพสัญลักษณ์จากความฝันที่ช่วยคลายความรู้สึกค้างใจ',
+      ja: '眠っている間に心が描くシンボルをやさしく読み解きます。',
+      ko: '잠든 동안 마음이 전한 그림 이야기를 다정하게 풀어봅니다.',
+      zh: '讀懂熟睡時心靈悄悄編織的畫面與情緒訊號。',
+      vi: 'Giải mã những hình ảnh nhẹ nhàng tâm trí gửi đến khi bạn ngủ.',
+      hi: 'नींद के दौरान मन द्वारा बनाए गए कोमल प्रतीकों को समझें।',
+      es: 'Traduce en calma las imágenes que tu mente teje mientras descansas.',
+      en: 'Gentle meanings behind the symbols your mind weaves at night.',
     },
-    everydayExample: {
-      th: 'แม้ฝันที่น่าตกใจก็มักเป็นเพียงวิธีที่ใจช่วยระบายความเครียด เพื่อให้คุณตื่นมาเบาใจขึ้น',
-      ja: '少し怖い夢も、心が疲れを外へ逃がしてくれている優しいサインです。',
-      ko: '조금 놀란 꿈도 사실은 마음이 스트레스를 밖으로 풀어내려는 다정한 신호예요.',
-      zh: '即使是令人緊張的夢，也往往只是心在幫你釋放壓力，醒來後反而更輕鬆。',
-      vi: 'Ngay cả giấc mơ hơi hồi hộp cũng chỉ là cách trái tim xả bớt căng thẳng giúp bạn nhẹ lòng.',
-      hi: 'हल्का डरावना सपना भी अक्सर मन का तनाव बाहर निकालने का कोमल तरीका होता है।',
-      es: 'Incluso un sueño intenso suele ser solo tu mente liberando estrés para que descanses mejor.',
-      en: 'Even a startling dream is usually your caring mind releasing old stress so you can wake up lighter.',
+    spoken: {
+      th: 'ขณะนอนหลับ จิตใจจะแปลงความหวังและความเหนื่อยล้าเป็นภาพฝัน พิมพ์ความฝันของคุณเพื่อรับคำแปลที่อบอุ่นและสบายใจ',
+      ja: '眠っている間、心は思い出や願いをシンボルに整理します。気になった夢をひとこと書いて、やさしい意味を見つけてみてください。',
+      ko: '잠든 동안 마음은 하루의 감정을 그림으로 정리해요. 기억나는 장면을 적어 보시면 따뜻한 해석을 들려드릴게요.',
+      zh: '睡著時，心靈會把情緒和期待變成畫面。寫下一個你記得的夢境片段，獲得安心又溫柔的解讀。',
+      vi: 'Khi bạn ngủ, tâm trí sắp xếp cảm xúc thành hình ảnh biểu tượng. Hãy kể lại giấc mơ vừa qua để nhận lời giải dịu dàng nhé.',
+      hi: 'सोते समय मन भावनाओं को प्रतीकों में बदलता है। अपना सपना लिखें और उसका शांत व सहज अर्थ जानें।',
+      es: 'Mientras duermes, tu mente transforma emociones en símbolos suaves. Comparte un sueño para recibir una lectura tranquila.',
+      en: 'While you sleep, your mind turns feelings and hopes into symbols. Share a dream you remember for a calm, reassuring meaning.',
     },
   },
   {
     id: 'crystals',
     portal: 'crystal',
-    accentClass: 'text-pink-700 dark:text-pink-300',
-    term: {
-      th: 'หินคริสตัลบำบัดช่วยใจได้อย่างไร?',
-      ja: 'クリスタル・天然石ってなに？',
-      ko: '힐링 크리스탈은 어떤 의미인가요?',
-      zh: '療癒水晶是什麼？',
-      vi: 'Đá tinh thể chữa lành là gì?',
-      hi: 'हीलिंग क्रिस्टल क्या होते हैं?',
-      es: '¿Qué son los Cristales?',
-      en: 'What are Healing Crystals?',
+    accentHex: '#F472B6',
+    title: {
+      th: 'หินคริสตัล',
+      ja: 'クリスタル',
+      ko: '크리스탈',
+      zh: '水晶',
+      vi: 'Đá Tinh Thể',
+      hi: 'क्रिस्टल',
+      es: 'Cristales',
+      en: 'Crystals',
     },
-    simpleSummary: {
-      th: 'คือแร่หินธรรมชาติสีสันงดงาม เช่น โรสควอตซ์สีชมพูสำหรับความเมตตาต่อตัวเอง หรืออเมทิสต์สีม่วงสำหรับพักใจให้สงบก่อนนอน',
-      ja: '美しい色を持つ天然の鉱物です。ローズクォーツは自分への優しさ、アメジストは夜の安らぎを思い出すお守りのように親しまれています。',
-      ko: '아름다운 빛깔의 천연 원석이에요. 로즈쿼츠는 나를 아끼는 마음, 자수정은 고요한 휴식을 떠올리게 해 주는 작은 쉼표가 됩니다.',
-      zh: '大自然孕育的天然礦石。像溫柔的粉晶提醒我們好好愛自己，紫水晶則陪伴你在忙碌一天後靜下心來。',
-      vi: 'Là những viên đá khoáng vật tự nhiên tuyệt đẹp. Thạch anh hồng nhắc bạn yêu thương bản thân, còn thạch anh tím giúp lòng lắng dịu.',
-      hi: 'ये सुंदर प्राकृतिक रत्न हैं—जैसे गुलाबी रोज़ क्वार्ट्ज़ आत्म-प्रेम और बैंगनी एमेथिस्ट शांत नींद व सुकून की याद दिलाता है।',
-      es: 'Son minerales naturales con colores serenos. El Cuarzo Rosa recuerda la ternura hacia ti misma y la Amatista invita al descanso.',
-      en: 'Natural earth stones treasured as gentle touchstones: Rose Quartz reminds you to be tender with yourself, while Amethyst invites deep calm.',
+    tagline: {
+      th: 'เลือกแร่ธรรมชาติตามอารมณ์เพื่อเตือนใจให้พักหายใจ',
+      ja: '今の気分に寄り添う天然石と、静かなひとことを見つけます。',
+      ko: '오늘 기분에 어울리는 원석과 따뜻한 위로 문장을 고릅니다.',
+      zh: '依照此刻心情挑一顆天然水晶，收下專屬的安撫小語。',
+      vi: 'Chọn viên đá hợp tâm trạng để nhận một lời nhắc bình yên.',
+      hi: 'आज के मूड के अनुसार प्राकृतिक रत्न चुनें और शांति पाएँ।',
+      es: 'Elige una piedra según tu estado de ánimo para volver a la calma.',
+      en: 'Natural stones paired with calm reminders for how you feel.',
     },
-    everydayExample: {
-      th: 'คุณสามารถเลือกคริสตัลตามอารมณ์วันนี้ เพื่อรับประโยคให้กำลังใจสั้นๆ ได้ทันที',
-      ja: '今の気分に合う石を選ぶと、心が落ち着くひとことメッセージが届きます。',
-      ko: '오늘 기분에 맞는 원석을 고르면 마음을 토닥이는 짧은 문장을 받을 수 있어요.',
-      zh: '你可以依照今天的心情挑選一顆水晶，立刻獲得一句安撫心靈的小語。',
-      vi: 'Bạn có thể chọn viên đá theo tâm trạng hôm nay để nhận ngay một lời vỗ về ấm áp.',
-      hi: 'आज के मूड के अनुसार क्रिस्टल चुनें और तुरंत एक सुकून भरा संदेश पाएँ।',
-      es: 'Elige un cristal según cómo te sientas hoy para recibir una frase calmante.',
-      en: 'Pick a crystal matching your mood today to receive a soothing, practical reminder to breathe.',
+    spoken: {
+      th: 'หินคริสตัลแต่ละชนิดเปรียบเหมือนเครื่องเตือนใจทางธรรมชาติ เลือกหินที่ตรงกับความรู้สึกวันนี้ เพื่อรับคำแนะนำสั้นๆ ที่ช่วยให้ใจเบาลง',
+      ja: 'クリスタルは、深呼吸を思い出させてくれる自然のお守りです。今の気分に合う石を選んで、落ち着いた言葉を受け取りましょう。',
+      ko: '크리스탈은 잠시 숨을 고르게 해 주는 작은 쉼표 같아요. 지금 마음에 끌리는 원석을 골라 보세요.',
+      zh: '每顆水晶都像大自然的提醒，陪你放慢呼吸。挑一顆吸引你的礦石，帶走一句溫柔的安定力量。',
+      vi: 'Mỗi viên đá tự nhiên như một điểm tựa nhắc bạn thở chậm lại. Chọn viên đá hợp tâm trạng hôm nay để lòng nhẹ nhõm hơn.',
+      hi: 'हर क्रिस्टल आपको धीरे साँस लेने की याद दिलाने वाला प्राकृतिक प्रतीक है। अपने आज के भाव के अनुसार एक रत्न चुनें।',
+      es: 'Cada cristal actúa como un recordatorio natural para respirar profundo. Elige el que resuene con tu día hoy.',
+      en: 'Each natural stone acts as a calm touchstone to slow your breath. Pick one matching your mood for a grounded daily reminder.',
     },
   },
   {
     id: 'birthday',
     portal: 'birthday',
-    accentClass: 'text-amber-700 dark:text-amber-300',
-    term: {
-      th: 'เลขเส้นทางชีวิต (Life Path) คืออะไร?',
-      ja: '運命数（ライフパス）とは？',
-      ko: '인생 수비 번호(라이프 패스)란?',
-      zh: '什麼是生命靈數？',
-      vi: 'Con số chủ đạo (Life Path) là gì?',
-      hi: 'भाग्यांक (लाइफ़ पाथ) क्या है?',
-      es: '¿Qué es tu Número de Vida?',
-      en: 'What is a Life Path Number?',
+    accentHex: '#FBBF24',
+    title: {
+      th: 'เลขชีวิต',
+      ja: 'ライフパス',
+      ko: '생명수',
+      zh: '生命靈數',
+      vi: 'Số Chủ Đạo',
+      hi: 'भाग्यांक',
+      es: 'Número de Vida',
+      en: 'Life Path',
     },
-    simpleSummary: {
-      th: 'คือการนำตัวเลขวัน เดือน และปีเกิดของคุณมาบวกกันจนเหลือเลขหลักเดียว (1–9) เพื่อบอกธีมพลังใจและเสน่ห์เฉพาะตัวของคุณ',
-      ja: '生年月日の数字を足し合わせて1〜9に導くやさしい数秘です。あなたらしい魅力や得意な生き方のヒントがわかります。',
-      ko: '생년월일 숫자를 모두 더해 1~9 사이의 한 자리 숫자로 만든 번호로, 나만의 타고난 빛과 강점을 보여줍니다.',
-      zh: '把你出生年月日的數字相加直到成為 1 到 9 的單數，用來溫柔認識你的天賦特質與人生主題。',
-      vi: 'Là con số từ 1 đến 9 được cộng rút gọn từ ngày tháng năm sinh, hé lộ nét tỏa sáng tự nhiên và điểm mạnh của riêng bạn.',
-      hi: 'आपकी जन्मतिथि के अंकों को जोड़कर बना 1 से 9 के बीच का अंक, जो आपके भीतर के विशेष गुण और जीवन-दिशा को दर्शाता है।',
-      es: 'Se obtiene sumando los dígitos de tu fecha de nacimiento hasta un número del 1 al 9 que refleja tus dones especiales.',
-      en: 'Simply adding the digits of your birthday down to a single number (1–9) to highlight your natural gifts and gentle life rhythm.',
+    tagline: {
+      th: 'ถอดรหัสวันเกิดเป็นเรื่องราวและพรสวรรค์เฉพาะตัวของคุณ',
+      ja: '生年月日の数字から、生まれ持った魅力をやさしく辿ります。',
+      ko: '생년월일 숫자로 나만의 타고난 빛과 강점을 알아봅니다.',
+      zh: '用出生日期的數字，揭開屬於你的天賦與人生節奏。',
+      vi: 'Cộng rút gọn ngày sinh để hé lộ nét tỏa sáng tự nhiên của bạn.',
+      hi: 'जन्म तिथि के अंकों से अपने स्वाभाविक गुणों की सरल कहानी जानें।',
+      es: 'Los dígitos de tu cumpleaños revelan tus dones y ritmo personal.',
+      en: 'Your birthday digits distilled into your natural gifts and pace.',
     },
-    everydayExample: {
-      th: 'แค่กรอกวันเกิดในหน้า "วันเกิด" ระบบจะเล่าเรื่องราววันเกิดของคุณให้อ่านง่ายทันที',
-      ja: '「誕生日」ページでお誕生日を入れるだけで、やさしく物語をお届けします。',
-      ko: '‘생일 이야기’에서 생일을 넣기만 하면 나만의 이야기가 쉽게 펼쳐져요.',
-      zh: '只要在「生日物語」輸入生日，就會為你展開專屬的溫柔介紹。',
-      vi: 'Chỉ cần nhập ngày sinh ở mục Ngày sinh, câu chuyện riêng của bạn sẽ mở ra thật dễ hiểu.',
-      hi: '"जन्म कहानी" में अपनी जन्म तिथि डालते ही आपका सरल और प्यारा विवरण खुल जाता है।',
-      es: 'Solo escribe tu cumpleaños en "Nacimiento" y verás tu historia personal al instante.',
-      en: 'Just enter your birthday in Your Birthday Story and everything unfolds in warm, everyday words.',
+    spoken: {
+      th: 'เลขเส้นทางชีวิตได้จากการรวมตัวเลขวันเกิดของคุณจนเหลือหลักเดียว แค่เปิดห้องวันเกิด เรื่องราวเฉพาะตัวของคุณก็พร้อมให้ค้นพบ',
+      ja: 'ライフパスはお誕生日の数字を足し合わせて導く番号です。あなたらしい魅力や得意な歩み方をわかりやすくお届けします。',
+      ko: '라이프 패스는 생년월일 숫자를 더해 찾는 나만의 번호예요. 생일 이야기 방에서 쉽게 확인해 보세요.',
+      zh: '生命靈數把你的生日化作一個核心數字，幫你看見自己最閃亮的本質與步調。',
+      vi: 'Con số chủ đạo được tính gọn từ ngày sinh của bạn, giúp bạn hiểu rõ hơn vẻ đẹp riêng và cách bước đi nhẹ nhàng nhất.',
+      hi: 'भाग्यांक आपकी जन्मतिथि से निकलता है और आपके भीतर के विशेष गुणों को सरल शब्दों में बताता है।',
+      es: 'Tu número de vida nace de sumar tu fecha de nacimiento y revela tus fortalezas con palabras claras y cálidas.',
+      en: 'Your Life Path adds the digits of your birthday down to one number, highlighting your natural gifts in simple everyday words.',
     },
   },
   {
     id: 'ouija',
     portal: 'ouija',
-    accentClass: 'text-purple-700 dark:text-purple-300',
-    term: {
-      th: 'กระดานสื่อจิต (Spirit Board) คืออะไร?',
-      ja: 'スピリットボードとは？',
-      ko: '스피릿 보드(위자보드)란?',
-      zh: '什麼是心靈感應板？',
-      vi: 'Bàn Gợi Ý Tâm Linh là gì?',
-      hi: 'स्पिरिट बोर्ड क्या है?',
-      es: '¿Qué es el Tablero Espiritual?',
-      en: 'What is the Spirit Board?',
+    accentHex: '#C084FC',
+    title: {
+      th: 'กระดานสื่อจิต',
+      ja: 'スピリットボード',
+      ko: '스피릿 보드',
+      zh: '心靈感應板',
+      vi: 'Bàn Gợi Ý',
+      hi: 'स्पिरिट बोर्ड',
+      es: 'Tablero',
+      en: 'Spirit Board',
     },
-    simpleSummary: {
-      th: 'คือกระดานตัวอักษรไม้ที่เคลื่อนถ้วยนำทางอย่างสงบเพื่อสะกดคำใบ้เชิงสัญลักษณ์ เหมาะสำหรับการตั้งคำถามเบาๆ และฟังเสียงสัญชาตญาณตัวเอง',
-      ja: '木製の文字盤の上をプランシェットが滑るように動き、象徴的な言葉を届けてくれる静かな内省のための遊びです。',
-      ko: '나무 글자판 위를 포인터가 부드럽게 움직이며 상징적인 단어를 들려주는 차분한 직관 놀이 공간이에요.',
-      zh: '一塊溫潤的胡桃木字母盤，讓指針輕輕滑動拼出啟發靈感的字詞，幫助你傾聽內心的直覺。',
-      vi: 'Là bảng chữ gỗ êm dịu nơi con cơ lướt nhẹ để ghép nên một từ khóa gợi mở, giúp bạn lắng nghe trực giác của mình.',
-      hi: 'यह शांत लकड़ी का अक्षर-बोर्ड है जहाँ सूचक धीरे से फिसलकर एक प्रतीकात्मक संकेत शब्द बनाता है—केवल सौम्य आत्मचिंतन के लिए।',
-      es: 'Un tablero de madera tallada donde la planchette se desliza con calma para deletrear una palabra inspiradora para tu intuición.',
-      en: 'A serene carved-wood letter board where a brass pointer glides softly to spell a symbolic word—designed for playful reflection and calm intuition.',
+    tagline: {
+      th: 'กระดานไม้ที่สะกดหนึ่งคำใบ้สั้นๆ เพื่อกระตุ้นสัญชาตญาณ',
+      ja: '木製の盤がそっと動き、直感に響く一語を届けます。',
+      ko: '나무 글자판 위에서 직관을 깨우는 한 단어를 만납니다.',
+      zh: '讓指針在木盤上輕滑，為你拼出一個啟發直覺的關鍵字。',
+      vi: 'Con cơ gỗ lướt nhẹ để ghép nên một từ khóa gợi mở trực giác.',
+      hi: 'लकड़ी के बोर्ड पर सूचक धीरे से एक शांत संकेत शब्द बनाता है।',
+      es: 'Un tablero de madera que deletrea una palabra para tu intuición.',
+      en: 'A carved letter board that spells one playful keyword for reflection.',
     },
-    everydayExample: {
-      th: 'ใช้เมื่ออยากได้คำตอบสั้นๆ 1 คำ เช่น "ความหวัง" หรือ "ความกล้า" เพื่อจุดประกายใจ',
-      ja: '「希望」や「勇気」など、ふとした一言ヒントがほしい時にぴったりです。',
-      ko: '‘희망’이나 ‘용기’처럼 짧고 명쾌한 한 단어 힌트가 필요할 때 딱 좋아요.',
-      zh: '很適合在想獲得一個簡短關鍵字（例如「勇氣」或「平靜」）的時候使用。',
-      vi: 'Thật hợp khi bạn muốn nhận một từ khóa ngắn gọn như "Hy vọng" hay "Bình tĩnh".',
-      hi: 'जब आपको "आशा" या "धैर्य" जैसा एक सरल शब्द संकेत चाहिए, तब यह बहुत प्यारा लगता है।',
-      es: 'Ideal cuando buscas una sola palabra clave como "Calma" o "Valentía".',
-      en: 'Lovely whenever you want a single poetic keyword—like "Hope" or "Patience"—to spark a gentle thought.',
+    spoken: {
+      th: 'กระดานสื่อจิตออกแบบมาเพื่อให้คุณพักความคิดและรับคำสำคัญสั้นๆ หนึ่งคำ เช่น ความสงบ หรือ ความกล้า ลองตั้งคำถามเบาๆ แล้วสังเกตใจตัวเอง',
+      ja: 'スピリットボードは「希望」や「静けさ」のような一言のヒントを届けてくれる落ち着いた遊びです。気楽に問いかけてみてください。',
+      ko: '스피릿 보드는 ‘희망’이나 ‘평온’ 같은 짧은 한 단어 힌트를 건네주는 차분한 공간이에요.',
+      zh: '心靈感應板會溫柔拼出一個關鍵字，例如勇氣或平靜，很適合在需要一點靈感火花時使用。',
+      vi: 'Bàn gợi ý mang đến một từ khóa ngắn gọn như Hy vọng hay Bình yên để khơi mở trực giác của bạn thật nhẹ nhàng.',
+      hi: 'स्पिरिट बोर्ड आत्मचिंतन के लिए एक सरल शब्द-संकेत देता है—जैसे धैर्य या आशा—ताकि मन शांत रह सके।',
+      es: 'El tablero espiritual ofrece una sola palabra poética, como Calma o Valentía, para despertar tu intuición.',
+      en: 'The Spirit Board spells a single reflective keyword, like Patience or Courage, whenever you want a playful spark for your intuition.',
     },
   },
 ];
@@ -242,166 +259,382 @@ export const MysticGuideDrawer: React.FC<MysticGuideDrawerProps> = ({
   onSelectPortal,
   onReplayWelcome,
 }) => {
-  const [query, setQuery] = useState('');
-  if (!open) return null;
+  const { effectiveTheme } = useSanctuaryTheme();
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [speakingCardId, setSpeakingCardId] = useState<string | null>(null);
+  const [audioState, setAudioState] = useState<JungleAudioState>(() =>
+    jungleAudioEngine.getState()
+  );
+  const [coords, setCoords] = useState<{ top: number; right: number }>({
+    top: 68,
+    right: 16,
+  });
+
+  useEffect(() => jungleAudioEngine.subscribe(setAudioState), []);
+
+  const isGloballySilenced =
+    (audioState.manualOverride && audioState.activeSoundscape === 'mute') ||
+    getVoicePersona() === 'off';
+
+  // Position popover directly beneath the merged top-header Guide button
+  const updatePosition = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const anchor = document.querySelector<HTMLElement>('[data-header-guide-btn="true"]');
+    if (!anchor) {
+      setCoords({ top: 68, right: 16 });
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    const rightOffset = Math.max(12, Math.round(window.innerWidth - rect.right));
+    const topOffset = Math.min(
+      Math.max(56, Math.round(rect.bottom + 8)),
+      Math.max(56, window.innerHeight - 260)
+    );
+    setCoords({ top: topOffset, right: rightOffset });
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      if (speakingCardId) {
+        stopSpeaking();
+        setSpeakingCardId(null);
+      }
+      return;
+    }
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, updatePosition, speakingCardId]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (cardRef.current?.contains(target)) return;
+      const anchor = document.querySelector('[data-header-guide-btn="true"]');
+      if (anchor?.contains(target)) return;
+      onClose();
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    return subscribeSpeechSync((state) => {
+      if (!state.active) {
+        setSpeakingCardId(null);
+      }
+    });
+  }, []);
+
+  if (!open || typeof document === 'undefined') return null;
 
   const copy = UI_COPY[lang];
-  const q = query.trim().toLowerCase();
-  const visible = q
-    ? MYSTIC_GLOSSARY.filter(
-        (item) =>
-          item.term[lang].toLowerCase().includes(q) ||
-          item.simpleSummary[lang].toLowerCase().includes(q) ||
-          item.term.en.toLowerCase().includes(q)
-      )
-    : MYSTIC_GLOSSARY;
 
-  return (
+  const handleToggleSpeak = (entry: QuickGuideCard) => {
+    if (speakingCardId === entry.id) {
+      stopSpeaking();
+      setSpeakingCardId(null);
+      return;
+    }
+    if (isGloballySilenced) {
+      return;
+    }
+    setSpeakingCardId(entry.id);
+    const spokenLine = entry.spoken[lang] || entry.spoken.en;
+    speakText(
+      spokenLine,
+      lang,
+      () => setSpeakingCardId(entry.id),
+      () => setSpeakingCardId((prev) => (prev === entry.id ? null : prev)),
+      { persona: 'woman', playBowlChime: false }
+    );
+  };
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex justify-end bg-[#060203]/68 backdrop-blur-sm"
+      ref={cardRef}
       role="dialog"
-      aria-modal="true"
-      aria-label="Gentle Guide and Glossary"
-      onClick={onClose}
+      aria-label={t(lang, {
+        th: 'คู่มือด่วนพร้อมเสียงนำทาง',
+        ja: 'クイックガイド（音声案内つき）',
+        ko: '빠른 음성 가이드',
+        zh: '語音快速導覽',
+        vi: 'Hướng Dẫn Nhanh Bằng Giọng Nói',
+        hi: 'त्वरित ध्वनि मार्गदर्शिका',
+        es: 'Guía Rápida con Voz',
+        en: 'Quick Guide',
+      })}
+      style={{
+        position: 'fixed',
+        top: `${coords.top}px`,
+        right: `${coords.right}px`,
+        width: 'min(436px, calc(100vw - 24px))',
+        maxHeight: 'min(520px, calc(100dvh - 84px))',
+      }}
+      className="ios-spring-up z-[85] rounded-[24px] liquid-glass-sheet bg-[#120F12]/90 backdrop-blur-2xl backdrop-saturate-150 border border-white/[0.14] ring-1 ring-inset ring-white/[0.06] text-[#F5ECE6] shadow-[0_24px_64px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden"
     >
-      <aside
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md h-full bg-[#12070A]/84 backdrop-blur-2xl backdrop-saturate-150 border-l border-white/12 ring-1 ring-inset ring-white/8 text-[#F5ECE6] shadow-[0_0_60px_rgba(0,0,0,0.88)] flex flex-col"
-      >
-        {/* Header with deep burgundy-gold wash */}
-        <div className="px-5 py-4 border-b border-white/10 bg-gradient-to-r from-[#24070F]/85 to-[#16080C]/85 flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F3DFB6]">
-              <BookOpen className="w-4 h-4 text-[#D4AF6A]" />
-              <span>
-                {t(lang, {
-                  th: 'คู่มือคำศัพท์อ่านง่าย',
-                  ja: 'やさしい用語ガイド',
-                  ko: '쉬운 신비 용어 사전',
-                  zh: '溫柔詞彙小百科',
-                  vi: 'Từ Điển Dễ Hiểu',
-                  hi: 'सरल शब्दकोश व मार्गदर्शिका',
-                  es: 'Guía Amigable de Términos',
-                  en: 'Gentle Meaning Index',
-                })}
-              </span>
-            </div>
-            <h2 className="text-lg font-display font-semibold text-[#F5ECE6]">
+      {/* Theme-reactive razor-thin top hairline */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] z-20"
+        style={{
+          background: `linear-gradient(90deg, transparent 0%, ${effectiveTheme.ledHex} 45%, ${effectiveTheme.ledSecondaryHex} 55%, transparent 100%)`,
+          boxShadow: `0 0 10px ${effectiveTheme.ledGlowRgba}`,
+        }}
+      />
+
+      {/* Compact Popover Header */}
+      <div className="px-4 py-3 border-b border-white/[0.09] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-full bg-[#C9A25E]/15 border border-[#C9A25E]/35 inline-flex items-center justify-center shrink-0">
+            <Compass className="w-3.5 h-3.5 text-[#F3DFB6]" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-display font-semibold text-[#F8F1E3] leading-tight truncate">
               {t(lang, {
-                th: 'อธิบายคำศัพท์สายมูแบบเข้าใจง่ายทุกคน',
-                ja: 'むずかしい言葉をわかりやすく解説',
-                ko: '어려운 점술 용어를 쉽게 풀어드려요',
-                zh: '用最溫暖白話的方式認識每種占卜',
-                vi: 'Giải thích đơn giản cho mọi người',
-                hi: 'हर रहस्यमयी शब्द का सरल व प्यारा अर्थ',
-                es: 'Explicaciones claras y cálidas para todos',
-                en: 'Plain-language guide for every curious mind',
+                th: 'คู่มือด่วน',
+                ja: 'クイックガイド',
+                ko: '빠른 가이드',
+                zh: '快速導覽',
+                vi: 'Hướng Dẫn Nhanh',
+                hi: 'त्वरित गाइड',
+                es: 'Guía Rápida',
+                en: 'Quick Guide',
               })}
             </h2>
+            <p className="text-[11px] text-[#C8B8BE] leading-tight truncate">
+              {isGloballySilenced
+                ? t(lang, {
+                    th: 'ปิดเสียงอยู่ — กดเปิดเสียงเพื่อฟังคำอธิบาย',
+                    ja: '消音中 — ミュート解除で音声再生',
+                    ko: '음소거 중 — 해제하면 설명을 들려드려요',
+                    zh: '靜音模式中 — 解除靜音即可收聽語音解說',
+                    vi: 'Đang tắt tiếng — bật lại để nghe hướng dẫn',
+                    hi: 'ध्वनि बंद है — सुनने के लिए म्यूट हटाएँ',
+                    es: 'Silenciado — activa el audio para escuchar',
+                    en: 'Silenced — unmute to listen to voice intros',
+                  })
+                : t(lang, {
+                    th: 'แตะไอคอนเสียงเพื่อให้เล่าให้ฟังแบบสั้นๆ',
+                    ja: '音声ボタンで1〜2文のかんたん案内を再生',
+                    ko: '소리 버튼으로 각 방을 1~2문장으로 들어보세요',
+                    zh: '輕按語音鍵，聆聽溫柔女聲一兩句輕鬆介紹',
+                    vi: 'Chạm nút loa để nghe giới thiệu dịu dàng 1–2 câu',
+                    hi: 'सरल 1–2 वाक्य की व्याख्या सुनने के लिए ध्वनि बटन दबाएँ',
+                    es: 'Toca el altavoz para oír una explicación breve',
+                    en: 'Tap any speaker for a calm 1–2 sentence intro',
+                  })}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={copy.close}
-            className="p-2 rounded-lg text-[#B8A3A8] hover:text-[#F3DFB6] hover:bg-white/10 min-h-[40px] min-w-[40px] inline-flex items-center justify-center shrink-0 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            stopSpeaking();
+            setSpeakingCardId(null);
+            onClose();
+          }}
+          aria-label={copy.close}
+          className="p-1.5 rounded-full text-[#B8A8AE] hover:text-[#F8F1E3] hover:bg-white/[0.10] transition-colors shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
 
-        {/* Search input */}
-        <div className="p-4 border-b border-white/10 space-y-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#D4AF6A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t(lang, {
-                th: 'ค้นหาคำเช่น ทาโรต์, ราศี, ฝัน, คริสตัล...',
-                ja: 'タロット・星座・夢・クリスタルを検索...',
-                ko: '타로, 별자리, 꿈, 크리스탈 검색...',
-                zh: '搜尋塔羅、星座、解夢、水晶...',
-                vi: 'Tìm Tarot, Cung hoàng đạo, Giấc mơ, Đá...',
-                hi: 'टैरो, राशि, सपना, क्रिस्टल खोजें...',
-                es: 'Buscar Tarot, Zodíaco, Sueños, Cristales...',
-                en: 'Search Tarot, Zodiac, Dreams, Crystals...',
-              })}
-              className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white dark:bg-[#1D2022] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 min-h-[44px]"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onReplayWelcome();
-            }}
-            className="w-full py-2 px-3 rounded-lg text-xs font-medium bg-[#E8F3F1] text-teal-900 hover:bg-[#D9ECE9] dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60 transition-colors text-left flex items-center justify-between"
-          >
-            <span>
-              {t(lang, {
-                th: 'เปิดขั้นตอนต้อนรับสำหรับผู้มาใหม่ (3 ขั้นตอน)',
-                ja: 'はじめての案内（3ステップ）をもう一度ひらく',
-                ko: '처음 오신 분을 위한 3단계 안내 다시 보기',
-                zh: '重新開啟 3 步驟暖心導覽',
-                vi: 'Mở lại hướng dẫn chào mừng 3 bước',
-                hi: 'नए आगंतुकों का 3-चरणीय स्वागत फिर से खोलें',
-                es: 'Volver a ver la bienvenida de 3 pasos',
-                en: 'Replay 3-step welcome ritual',
-              })}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          </button>
-        </div>
-
-        {/* Glossary entries */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {visible.map((entry) => (
+      {/* Compact 2-Column Visual Guide Grid */}
+      <div className="p-3 overflow-y-auto chamber-scrollbar grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-h-0">
+        {QUICK_GUIDE_CARDS.map((entry) => {
+          const isSpeaking = speakingCardId === entry.id;
+          return (
             <article
               key={entry.id}
-              className="p-4 rounded-xl bg-white dark:bg-[#1A1D1F] border border-stone-200 dark:border-stone-800 space-y-2.5"
+              style={
+                isSpeaking
+                  ? {
+                      borderColor: `${entry.accentHex}AA`,
+                      boxShadow: `0 0 18px ${entry.accentHex}38, inset 0 1px 0 rgba(255,255,255,0.14)`,
+                    }
+                  : undefined
+              }
+              className={`group relative rounded-2xl p-2.5 border transition-all duration-300 flex flex-col justify-between gap-2 ${
+                isSpeaking
+                  ? 'bg-white/[0.09]'
+                  : 'bg-white/[0.04] hover:bg-white/[0.07] border-white/[0.09] hover:border-white/[0.18]'
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className={`inline-flex items-center gap-2 text-sm font-semibold ${entry.accentClass}`}>
-                  <PortalVisualIcon portal={entry.portal} className="w-4 h-4" />
-                  <h3>{entry.term[lang]}</h3>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    style={{
+                      color: entry.accentHex,
+                      backgroundColor: `${entry.accentHex}1C`,
+                      borderColor: `${entry.accentHex}44`,
+                    }}
+                    className={`w-7 h-7 rounded-xl border inline-flex items-center justify-center shrink-0 transition-transform ${
+                      isSpeaking ? 'scale-105' : 'group-hover:scale-105'
+                    }`}
+                  >
+                    <PortalVisualIcon portal={entry.portal} className="w-3.5 h-3.5" />
+                  </span>
+                  <h3 className="text-[12.5px] font-semibold text-[#F6EFE2] truncate">
+                    {entry.title[lang]}
+                  </h3>
                 </div>
+
+                {/* Soft woman's voice TTS button with subtle glowing pulse when speaking */}
                 <button
                   type="button"
-                  onClick={() =>
-                    speakText(
-                      `${entry.term[lang]}. ${entry.simpleSummary[lang]} ${entry.everydayExample[lang]}`,
-                      lang
-                    )
+                  disabled={isGloballySilenced}
+                  onClick={() => handleToggleSpeak(entry)}
+                  aria-label={
+                    isSpeaking
+                      ? t(lang, {
+                          th: 'หยุดเสียง',
+                          ja: '停止',
+                          ko: '중지',
+                          zh: '停止播放',
+                          vi: 'Dừng đọc',
+                          hi: 'रोकें',
+                          es: 'Detener voz',
+                          en: 'Stop voice intro',
+                        })
+                      : t(lang, {
+                          th: 'ฟังคำอธิบาย',
+                          ja: '音声で聴く',
+                          ko: '음성으로 듣기',
+                          zh: '聆聽介紹',
+                          vi: 'Nghe giới thiệu',
+                          hi: 'सुनें',
+                          es: 'Escuchar',
+                          en: `Listen to ${entry.title.en} intro`,
+                        })
                   }
-                  aria-label={copy.speak}
-                  title={copy.speak}
-                  className="p-1.5 rounded-lg text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/50 shrink-0"
+                  aria-pressed={isSpeaking}
+                  style={
+                    isSpeaking
+                      ? {
+                          color: entry.accentHex,
+                          borderColor: `${entry.accentHex}99`,
+                          backgroundColor: `${entry.accentHex}26`,
+                          boxShadow: `0 0 12px ${entry.accentHex}66`,
+                        }
+                      : undefined
+                  }
+                  className={`relative w-7 h-7 rounded-full border inline-flex items-center justify-center shrink-0 transition-all ${
+                    isGloballySilenced
+                      ? 'border-white/[0.08] bg-white/[0.02] text-white/25 cursor-not-allowed'
+                      : isSpeaking
+                        ? 'animate-pulse'
+                        : 'border-white/[0.12] bg-white/[0.05] text-[#EAD5A7]/85 hover:text-[#FFF4DC] hover:border-[#C9A25E]/55 hover:bg-[#C9A25E]/15'
+                  }`}
                 >
-                  <Volume2 className="w-4 h-4" />
+                  {isGloballySilenced ? (
+                    <VolumeX className="w-3 h-3" />
+                  ) : isSpeaking ? (
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                  ) : (
+                    <Volume2 className="w-3 h-3" />
+                  )}
                 </button>
               </div>
-              <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
-                {entry.simpleSummary[lang]}
+
+              <p className="text-[11.5px] leading-snug text-[#CEC0C6] line-clamp-2">
+                {entry.tagline[lang]}
               </p>
-              <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed pt-1 border-t border-stone-100 dark:border-stone-800">
-                {entry.everydayExample[lang]}
-              </p>
+
               <button
                 type="button"
                 onClick={() => {
+                  stopSpeaking();
+                  setSpeakingCardId(null);
                   onClose();
                   onSelectPortal(entry.portal);
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-sky-300 hover:underline pt-0.5"
+                style={{ color: entry.accentHex }}
+                className="self-start inline-flex items-center gap-1 text-[11px] font-semibold opacity-90 hover:opacity-100 hover:underline transition-opacity"
               >
-                <span>{copy.openPortal}</span>
-                <ArrowRight className="w-3 h-3" />
+                <span>
+                  {t(lang, {
+                    th: 'เข้าไปดู',
+                    ja: '中へ進む',
+                    ko: '들어가기',
+                    zh: '走進殿堂',
+                    vi: 'Bước vào',
+                    hi: 'भीतर जाएँ',
+                    es: 'Entrar',
+                    en: 'Step Inside',
+                  })}
+                </span>
+                <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
               </button>
             </article>
-          ))}
-        </div>
-      </aside>
-    </div>
+          );
+        })}
+      </div>
+
+      {/* Tiny Footer Action: Replay 3-step welcome ritual */}
+      <div className="px-4 py-2.5 border-t border-white/[0.08] bg-black/20 flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            stopSpeaking();
+            setSpeakingCardId(null);
+            onClose();
+            onReplayWelcome();
+          }}
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#EAD5A7]/80 hover:text-[#FFF4DC] transition-colors"
+        >
+          <RotateCcw className="w-3 h-3 text-[#C9A25E]" />
+          <span>
+            {t(lang, {
+              th: 'เล่นขั้นตอนต้อนรับ 3 ขั้นซ้ำ',
+              ja: '3ステップの案内を再生',
+              ko: '3단계 환영 안내 다시 보기',
+              zh: '重播 3 步驟迎賓儀式',
+              vi: 'Xem lại nghi thức chào mừng 3 bước',
+              hi: '3-चरणीय स्वागत फिर से चलाएँ',
+              es: 'Repetir bienvenida de 3 pasos',
+              en: 'Replay 3-step welcome ritual',
+            })}
+          </span>
+        </button>
+
+        {isGloballySilenced ? (
+          <span className="inline-flex items-center gap-1 text-[10px] text-white/40">
+            <VolumeX className="w-3 h-3" />
+            <span>Muted</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] text-[#EAD5A7]/60">
+            <Play className="w-2.5 h-2.5 fill-current" />
+            <span>
+              {t(lang, {
+                th: 'เสียงหญิงอบอุ่น',
+                ja: '女性ボイス',
+                ko: '따뜻한 여성 음성',
+                zh: '溫柔女聲',
+                vi: 'Giọng nữ dịu',
+                hi: 'सौम्य स्वर',
+                es: 'Voz suave',
+                en: 'Warm voice',
+              })}
+            </span>
+          </span>
+        )}
+      </div>
+    </div>,
+    document.body
   );
 };

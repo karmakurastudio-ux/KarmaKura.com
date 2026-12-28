@@ -319,7 +319,7 @@ export const PrivateVaultPortal: React.FC<PrivateVaultPortalProps> = ({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <KeepsakeTriggerButton
                         lang={lang}
-                        compact
+                        variant="icon-pill"
                         onClick={() => setKeepsakeTicket(tk)}
                       />
                       <button
@@ -611,12 +611,12 @@ export const PrivateVaultPortal: React.FC<PrivateVaultPortalProps> = ({
           onClose={() => setKeepsakeTicket(null)}
           lang={lang}
           profile={profile}
-          payload={{
+          seed={{
             chamber: keepsakeTicket.chamber,
             chamberLabel: PORTALS[keepsakeTicket.chamber].shortTitle[lang],
-            readingTitle: keepsakeTicket.title,
+            headline: keepsakeTicket.title,
+            subtitle: `${keepsakeTicket.serial} · ${keepsakeTicket.metaLine}`,
             excerpt: `${keepsakeTicket.summary}${keepsakeTicket.groundingStep ? ` ${keepsakeTicket.groundingStep}` : ''}`,
-            symbolLine: `${keepsakeTicket.serial} · ${keepsakeTicket.metaLine}`,
           }}
         />
       )}

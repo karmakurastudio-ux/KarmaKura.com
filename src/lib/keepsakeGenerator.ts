@@ -1,6 +1,16 @@
 import { Language } from '../types';
 
-export type KeepsakeChamberId = 'holistic' | 'crystal' | 'birthday' | 'tarot';
+export type KeepsakeChamberId =
+  | 'holistic'
+  | 'crystal'
+  | 'birthday'
+  | 'tarot'
+  | 'oracle_scanner'
+  | 'ghost_mirror'
+  | 'threshold_check'
+  | 'cleanser_reset'
+  | 'sign_ledger'
+  | 'private_vault';
 export type KeepsakePatronTierId = 'complimentary' | 'tier_9' | 'tier_29' | 'tier_99';
 
 export interface KeepsakePayload {

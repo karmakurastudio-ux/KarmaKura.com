@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BookOpen,
   CalendarDays,
   ChevronRight,
   Compass,
@@ -97,20 +96,20 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
             onAfterSelect?.();
           }
         }}
-        className={`group liquid-press relative flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-[#C9A25E] ${
+        className={`group liquid-press relative flex items-center gap-2.5 px-2.5 py-1.5 rounded-full text-[12.5px] font-medium focus-visible:outline-2 focus-visible:outline-[#C9A25E] ${
           isActive
             ? 'bg-[#C9A25E]/[0.14] text-[#F3ECE0] border border-[#C9A25E]/[0.28] shadow-[inset_0_1px_0_rgba(234,213,167,0.22),0_8px_24px_rgba(0,0,0,0.38)]'
             : 'text-[#F3ECE0]/65 border border-transparent hover:text-[#F3ECE0] hover:bg-[#C9A25E]/[0.07]'
         }`}
       >
         <span
-          className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 transition-transform duration-250 ${
+          className={`inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 transition-transform duration-250 ${
             isActive
               ? 'bg-[#C9A25E]/[0.18] text-[#EAD5A7]'
               : 'text-[#F3ECE0]/55 group-hover:text-[#EAD5A7] group-hover:scale-105'
           }`}
         >
-          <PortalVisualIcon portal={id} className="w-4 h-4" />
+          <PortalVisualIcon portal={id} className="w-3.5 h-3.5" />
         </span>
         <span className="truncate leading-none">{label}</span>
         {isActive && (
@@ -135,9 +134,9 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
         es: 'Navegación del templo',
         en: 'Temple navigation',
       })}
-      className="relative z-30 flex-1 min-h-0 overflow-y-auto no-scrollbar py-3.5 px-2.5 flex flex-col gap-1"
+      className="relative z-30 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar py-2 px-2 flex flex-col gap-0.5"
     >
-      <div className="px-3 pb-1.5 text-xs font-medium text-white/55">
+      <div className="px-2.5 pb-1 text-[11px] font-medium text-white/55">
         {t(lang, {
           th: 'วิหารแห่งศาสตร์',
           ja: '神殿の部屋',
@@ -153,15 +152,15 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
         {PRIMARY_RAIL_PORTALS.map((id) => renderNavItem(id, onAfterSelect))}
       </div>
 
-      <div className="my-2.5 mx-3 h-px bg-white/[0.08]" aria-hidden="true" />
+      <div className="my-1.5 mx-2.5 h-px bg-white/[0.08]" aria-hidden="true" />
 
       <div className="flex flex-col gap-0.5">
         {SECONDARY_RAIL_PORTALS.map((id) => renderNavItem(id, onAfterSelect))}
       </div>
 
       {/* Dedicated Patron Key Chambers — Cleanly Separated From Free Core Chambers */}
-      <div className="my-2.5 mx-3 h-px bg-[#C9A25E]/20" aria-hidden="true" />
-      <div className="px-3 pb-1 flex items-center justify-between text-[11px] font-medium text-[#EAD5A7]/80">
+      <div className="my-1.5 mx-2.5 h-px bg-[#C9A25E]/20" aria-hidden="true" />
+      <div className="px-2.5 pb-0.5 flex items-center justify-between text-[10.5px] font-medium text-[#EAD5A7]/80">
         <span>
           {t(lang, {
             th: 'ห้อง Patron Key',
@@ -184,15 +183,14 @@ export const TempleLeftSidebar: React.FC<TempleLeftSidebarProps> = ({
         {PATRON_CHAMBER_IDS.map((id) => renderNavItem(id, onAfterSelect))}
       </div>
 
-      {/* Subtle Left-Margin Patronage Slot (Desktop only, contained inside rail) */}
+      {/* Subtle Left-Margin Patronage Slot (Desktop only, capped <=96px, collapses when empty) */}
       {!onAfterSelect && (
-        <div className="hidden xl:block mt-auto pt-3">
+        <div className="hidden xl:block mt-auto pt-2">
           <SubtleAdCard
             slotKey="left-rail-sponsored"
             adSlot={LEFT_PANEL_AD_SLOT_ID}
             portal={activePortal}
             variant="compact"
-            alwaysShowFrame
           />
         </div>
       )}
@@ -249,7 +247,7 @@ interface TempleRightSidebarProps {
   occasion: LiveOccasionGreeting;
   onSelectPortal: (portal: PortalId) => void;
   onOpenSettings: () => void;
-  onOpenGuide: () => void;
+  onOpenGuide?: () => void;
   onOpenDm: () => void;
   hasUnreadDm: boolean;
 }
@@ -271,6 +269,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
   hasUnreadDm,
 }) => {
   void onSelectPortal;
+  void onOpenGuide;
   const [audioState, setAudioState] = useState<JungleAudioState>(() =>
     jungleAudioEngine.getState()
   );
@@ -391,7 +390,7 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
   );
 
   const greetingHeading =
-    profile.signedIn && profile.email
+    profile.signedIn && (profile.email || profile.nickname || profile.name)
       ? occasion.greetingPrimary
       : t(lang, {
           th: 'ยินดีต้อนรับ ผู้เยี่ยมชม',
@@ -627,13 +626,12 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
           </div>
         </div>
 
-        {/* Vertical Frosted-Glass AdSense Placement (Visible Above the Fold) */}
+        {/* Capped Compact Frosted-Glass AdSense Placement (<=120px, collapses when empty) */}
         <div className="hidden xl:flex flex-col w-full shrink-0">
           <SubtleAdCard
             slotKey="right-rail-sponsored"
             adSlot={RIGHT_PANEL_AD_SLOT_ID}
             portal={activePortal}
-            alwaysShowFrame
           />
         </div>
 
@@ -660,25 +658,6 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
             {hasUnreadDm && (
               <span className="w-1.5 h-1.5 rounded-full bg-[#E04864] shadow-[0_0_6px_rgba(224,72,100,0.95)]" />
             )}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            className="group liquid-press flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08]"
-          >
-            <BookOpen className="w-3.5 h-3.5 cue-icon-anim" />
-            <span>
-              {t(lang, {
-                th: 'คู่มือ',
-                ja: '案内',
-                ko: '안내',
-                zh: '指南',
-                vi: 'HD',
-                hi: 'गाइड',
-                es: 'Guía',
-                en: 'Guide',
-              })}
-            </span>
           </button>
           <button
             type="button"

@@ -425,8 +425,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           }}
         />
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
-          <h2 className="text-lg font-display font-semibold text-[#F3ECE0]">
+        <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+          <h2 className="text-base font-display font-semibold text-[#F3ECE0]">
             {t(lang, {
               th: 'ตั้งค่า',
               ja: '設定',
@@ -442,15 +442,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="p-2 rounded-xl text-[#B5A796] hover:text-[#F3DFB6] hover:bg-white/[0.08] min-h-[38px] min-w-[38px] inline-flex items-center justify-center transition-colors"
+            className="p-1.5 rounded-xl text-[#B5A796] hover:text-[#F3DFB6] hover:bg-white/[0.08] inline-flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Section Switcher */}
-        <div className="px-5 pt-3 pb-1 shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#1B1612]/80 border border-[#C9A25E]/16">
+        <div className="px-4 pt-2 pb-1 shrink-0">
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#1B1612]/80 border border-[#C9A25E]/16">
             {tabs.map((tab) => {
               const active = section === tab.id;
               return (
@@ -458,7 +458,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSection(tab.id)}
-                  className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors border ${
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors border ${
                     active
                       ? 'bg-[#C9A25E]/18 text-[#F5E3BC] border-[#C9A25E]/42 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]'
                       : 'border-transparent text-[#B5A796] hover:text-[#F3ECE0] hover:bg-white/[0.04]'
@@ -471,344 +471,254 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1 chamber-scrollbar">
+        {/* Compact Body */}
+        <div className="px-4 py-3 overflow-y-auto space-y-3 flex-1 chamber-scrollbar">
           {section === 'profile' && (
             <>
-              {/* Profile & Birth Date Form */}
+              {/* Compact Profile & Birth Date Form */}
               <form
                 onSubmit={handleSaveProfile}
-                className="p-4 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 space-y-3.5"
+                className="p-3 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 space-y-2.5"
               >
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#C5B8A8] inline-flex items-center gap-1.5">
-                    <UserRound className="w-3.5 h-3.5 text-[#C9A25E]" />
-                    <span>
-                      {t(lang, {
-                        th: 'ชื่อของคุณ',
-                        ja: 'お名前',
-                        ko: '이름',
-                        zh: '您的名字',
-                        vi: 'Tên của bạn',
-                        hi: 'आपका नाम',
-                        es: 'Tu nombre',
-                        en: 'Your Name',
+                {/* Inline Name + Gender Toggle */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-7 space-y-1">
+                    <label className="text-[11px] font-semibold text-[#C5B8A8] inline-flex items-center gap-1">
+                      <UserRound className="w-3 h-3 text-[#C9A25E]" />
+                      <span>
+                        {t(lang, {
+                          th: 'ชื่อของคุณ',
+                          ja: 'お名前',
+                          ko: '이름',
+                          zh: '您的名字',
+                          vi: 'Tên của bạn',
+                          hi: 'आपका नाम',
+                          es: 'Tu nombre',
+                          en: 'Your Name',
+                        })}
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      value={draftName}
+                      onChange={(e) => setDraftName(e.target.value)}
+                      placeholder={t(lang, {
+                        th: 'ชื่อหรือชื่อเล่น',
+                        ja: 'お名前・ニックネーム',
+                        ko: '이름 또는 닉네임',
+                        zh: '名字或暱稱',
+                        vi: 'Tên hoặc biệt danh',
+                        hi: 'नाम या उपनाम',
+                        es: 'Nombre o apodo',
+                        en: 'Name or nickname',
                       })}
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    placeholder={t(lang, {
-                      th: 'ชื่อหรือชื่อเล่น',
-                      ja: 'お名前・ニックネーム',
-                      ko: '이름 또는 닉네임',
-                      zh: '名字或暱稱',
-                      vi: 'Tên hoặc biệt danh',
-                      hi: 'नाम या उपनाम',
-                      es: 'Nombre o apodo',
-                      en: 'Name or nickname',
-                    })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#C9A25E]/20 bg-[#110E0B]/88 text-sm font-medium text-[#F3ECE0] placeholder:text-[#8E8275] focus:outline-none focus:border-[#C9A25E]/60 transition-colors"
-                  />
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#C9A25E]/20 bg-[#110E0B]/88 text-xs font-medium text-[#F3ECE0] placeholder:text-[#8E8275] focus:outline-none focus:border-[#C9A25E]/60 transition-colors h-[34px]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5 grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        {
+                          id: 'unspecified',
+                          label: t(lang, {
+                            th: 'ไม่ระบุ',
+                            ja: '指定なし',
+                            ko: '중립',
+                            zh: '不指定',
+                            vi: 'Khác',
+                            hi: 'अन्य',
+                            es: 'Neutro',
+                            en: 'Neutral',
+                          }),
+                        },
+                        {
+                          id: 'female',
+                          label: t(lang, {
+                            th: 'หญิง',
+                            ja: '女性',
+                            ko: '여성',
+                            zh: '女',
+                            vi: 'Nữ',
+                            hi: 'महिला',
+                            es: 'F',
+                            en: 'Female',
+                          }),
+                        },
+                        {
+                          id: 'male',
+                          label: t(lang, {
+                            th: 'ชาย',
+                            ja: '男性',
+                            ko: '남성',
+                            zh: '男',
+                            vi: 'Nam',
+                            hi: 'पुरुष',
+                            es: 'M',
+                            en: 'Male',
+                          }),
+                        },
+                      ] as { id: UserProfile['gender']; label: string }[]
+                    ).map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setDraftGender(g.id)}
+                        className={`h-[34px] px-1 rounded-lg border text-[11px] font-semibold transition-colors truncate ${
+                          draftGender === g.id
+                            ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
+                            : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4] hover:bg-white/[0.06] hover:text-[#F3ECE0]'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="space-y-1.5 min-w-0">
-                  <div className="text-xs font-semibold text-[#C5B8A8] inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#C9A25E]" />
-                    <span>
-                      {t(lang, {
-                        th: 'วันเดือนปีเกิด',
-                        ja: '生年月日',
-                        ko: '생년월일',
-                        zh: '出生日期',
-                        vi: 'Ngày sinh',
-                        hi: 'जन्म तिथि',
-                        es: 'Fecha de nacimiento',
-                        en: 'Date of Birth',
-                      })}
+                {/* Slim Compact Birth-Date Dial Row */}
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#C5B8A8] inline-flex items-center gap-1 shrink-0">
+                      <Calendar className="w-3 h-3 text-[#C9A25E]" />
+                      <span>
+                        {t(lang, {
+                          th: 'วันเดือนปีเกิด',
+                          ja: '生年月日',
+                          ko: '생년월일',
+                          zh: '出生日期',
+                          vi: 'Ngày sinh',
+                          hi: 'जन्म तिथि',
+                          es: 'Fecha',
+                          en: 'Date of Birth',
+                        })}
+                      </span>
                     </span>
+                    {(() => {
+                      const dobAstro = draftDob ? computeDobAstrology(draftDob) : null;
+                      if (!dobAstro) return null;
+                      return (
+                        <span className="text-[11px] font-medium text-[#EAD5A7]/90 inline-flex items-center gap-1 truncate min-w-0">
+                          <Sparkles className="w-3 h-3 shrink-0 text-[#C9A25E]" />
+                          <span className="truncate">
+                            {dobAstro.westernSign.name[lang]} · {dobAstro.asianZodiac.name[lang]} · #{dobAstro.lifePathNumber}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <DobThreeColumnPicker
                     idPrefix="settings-dob"
                     value={draftDob}
                     lang={lang}
+                    compact
                     onChange={setDraftDob}
                   />
-                  {(() => {
-                    const dobAstro = draftDob ? computeDobAstrology(draftDob) : null;
-                    if (!dobAstro) return null;
-                    return (
-                      <p className="text-xs font-medium text-[#EAD5A7]/90 flex items-center gap-1.5 pt-0.5 min-w-0">
-                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#C9A25E]" />
-                        <span className="truncate whitespace-nowrap leading-none">
-                          {dobAstro.westernSign.name[lang]} · {dobAstro.asianZodiac.name[lang]} ·{' '}
-                          {t(lang, {
-                            th: `เลขชีวิต ${dobAstro.lifePathNumber}`,
-                            ja: `ライフパス ${dobAstro.lifePathNumber}`,
-                            ko: `생명수 ${dobAstro.lifePathNumber}`,
-                            zh: `生命靈數 ${dobAstro.lifePathNumber}`,
-                            vi: `Con số chủ đạo ${dobAstro.lifePathNumber}`,
-                            hi: `जीवन पथ ${dobAstro.lifePathNumber}`,
-                            es: `Camino de vida ${dobAstro.lifePathNumber}`,
-                            en: `Life Path ${dobAstro.lifePathNumber}`,
-                          })}
-                        </span>
-                      </p>
-                    );
-                  })()}
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      {
-                        id: 'unspecified',
-                        label: t(lang, {
-                          th: 'ไม่ระบุ',
-                          ja: '指定なし',
-                          ko: '선택 안 함',
-                          zh: '不指定',
-                          vi: 'Không chọn',
-                          hi: 'अनिर्दिष्ट',
-                          es: 'Sin especificar',
-                          en: 'Neutral',
-                        }),
-                      },
-                      {
-                        id: 'female',
-                        label: t(lang, {
-                          th: 'หญิง',
-                          ja: '女性',
-                          ko: '여성',
-                          zh: '女性',
-                          vi: 'Nữ',
-                          hi: 'महिला',
-                          es: 'Mujer',
-                          en: 'Female',
-                        }),
-                      },
-                      {
-                        id: 'male',
-                        label: t(lang, {
-                          th: 'ชาย',
-                          ja: '男性',
-                          ko: '남성',
-                          zh: '男性',
-                          vi: 'Nam',
-                          hi: 'पुरुष',
-                          es: 'Hombre',
-                          en: 'Male',
-                        }),
-                      },
-                    ] as { id: UserProfile['gender']; label: string }[]
-                  ).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setDraftGender(g.id)}
-                      className={`py-2 rounded-lg border text-xs font-semibold transition-colors ${
-                        draftGender === g.id
-                          ? 'border-[#C9A25E]/55 bg-[#C9A25E]/16 text-[#F5E3BC]'
-                          : 'border-white/[0.10] bg-white/[0.03] text-[#BFB3A4] hover:bg-white/[0.06] hover:text-[#F3ECE0]'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#C9A25E] hover:bg-[#D5B06D] text-[#12100E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-[0_6px_20px_rgba(201,162,94,0.22)]"
-                >
-                  {savedNotice ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>
-                        {t(lang, {
-                          th: 'บันทึกแล้ว',
-                          ja: '保存しました',
-                          ko: '저장됨',
-                          zh: '已儲存',
-                          vi: 'Đã lưu',
-                          hi: 'सहेजा गया',
-                          es: 'Guardado',
-                          en: 'Saved',
-                        })}
-                      </span>
-                    </>
-                  ) : (
-                    <span>
-                      {t(lang, {
-                        th: 'บันทึกข้อมูล',
-                        ja: 'プロフィールを保存',
-                        ko: '변경 사항 저장',
-                        zh: '儲存設定',
-                        vi: 'Lưu thay đổi',
-                        hi: 'सहेजें',
-                        es: 'Guardar cambios',
-                        en: 'Save Details',
-                      })}
-                    </span>
-                  )}
-                </button>
-              </form>
-
-              {/* Avatar Picker (Even 4x2 / 8x1 Grid · Zero Orphan Circle · Thin 1.5px Gold Ring) */}
-              <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-[#C5B8A8]">
-                  {t(lang, {
-                    th: 'รูปโปรไฟล์ & สัญลักษณ์ประจำตัว',
-                    ja: 'プロフィール画像・アバター',
-                    ko: '프로필 사진 · 아바타',
-                    zh: '個人頭像與徽章',
-                    vi: 'Ảnh đại diện & Biểu tượng',
-                    hi: 'प्रोफ़ाइल चित्र व प्रतीक',
-                    es: 'Avatar y Emblema',
-                    en: 'Avatar & Emblem',
-                  })}
-                </div>
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5 p-1">
-                  {showGoogleAvatarSlot && (
-                    <button
-                      type="button"
-                      onClick={() => onUseGooglePhoto?.()}
-                      aria-label={t(lang, {
-                        th: 'ใช้รูปโปรไฟล์ Google',
-                        ja: 'Googleのプロフィール写真を使う',
-                        ko: 'Google 프로필 사진 사용',
-                        zh: '使用 Google 大頭貼',
-                        vi: 'Dùng ảnh Google',
-                        hi: 'Google फ़ोटो चुनें',
-                        es: 'Usar foto de Google',
-                        en: 'Use Google photo',
-                      })}
-                      title="Google"
-                      className={`relative aspect-square rounded-full overflow-hidden transition-all hover:scale-105 ${
-                        !preferCustomAvatar
-                          ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
-                          : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
-                      }`}
-                    >
-                      <img
-                        src={googlePhotoURL}
-                        alt={profile.nickname || profile.name || 'Google profile'}
-                        referrerPolicy="no-referrer"
-                        onError={() => setGooglePhotoFailed(true)}
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  )}
-                  {balancedAvatars.map((av) => {
-                    const usingGoogle = Boolean(showGoogleAvatarSlot && !preferCustomAvatar);
-                    const selected = !usingGoogle && profile.avatarId === av.id;
-                    return (
+                {/* Single Horizontal Avatar Strip (~36px circles) */}
+                <div className="space-y-1 pt-0.5">
+                  <div className="text-[11px] font-semibold text-[#C5B8A8]">
+                    {t(lang, {
+                      th: 'รูปโปรไฟล์ & สัญลักษณ์',
+                      ja: 'アバター',
+                      ko: '아바타',
+                      zh: '頭像徽章',
+                      vi: 'Ảnh đại diện',
+                      hi: 'अवतार',
+                      es: 'Avatar',
+                      en: 'Avatar & Emblem',
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+                    {showGoogleAvatarSlot && (
                       <button
-                        key={av.id}
                         type="button"
-                        onClick={() => onSelectAvatar(av.id)}
-                        aria-label={av.label[lang]}
-                        title={av.label[lang]}
-                        className={`relative aspect-square rounded-full overflow-hidden transition-all hover:scale-105 ${
-                          selected
-                            ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#14110E] opacity-100'
+                        onClick={() => onUseGooglePhoto?.()}
+                        aria-label={t(lang, {
+                          th: 'ใช้รูปโปรไฟล์ Google',
+                          ja: 'Googleのプロフィール写真を使う',
+                          ko: 'Google 프로필 사진 사용',
+                          zh: '使用 Google 大頭貼',
+                          vi: 'Dùng ảnh Google',
+                          hi: 'Google फ़ोटो चुनें',
+                          es: 'Usar foto de Google',
+                          en: 'Use Google photo',
+                        })}
+                        title="Google"
+                        className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden transition-all hover:scale-105 ${
+                          !preferCustomAvatar
+                            ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#1B1612] opacity-100'
                             : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
                         }`}
                       >
-                        <AvatarBadge avatarId={av.id} size="md" className="w-full h-full !rounded-full border-0" />
+                        <img
+                          src={googlePhotoURL}
+                          alt={profile.nickname || profile.name || 'Google profile'}
+                          referrerPolicy="no-referrer"
+                          onError={() => setGooglePhotoFailed(true)}
+                          className="w-full h-full object-cover"
+                        />
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Utilities: Journal + Muted Glass Pills (Guided Journey, Replay Intro, Sign Out, Restart Welcome) */}
-              <div className="space-y-2.5 pt-3 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenJournal();
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#C9A25E]/18 bg-[#1B1612]/72 hover:border-[#C9A25E]/40 hover:bg-white/[0.06] text-xs font-semibold text-[#F3ECE0] flex items-center justify-between transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <BookMarked className="w-4 h-4 text-[#C9A25E]" />
-                    <span>{copy.savedHistory}</span>
-                  </span>
-                  {historyCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-[#C9A25E]/16 text-[#EAD5A7] font-mono-tabular text-[11px] font-bold">
-                      {historyCount}
-                    </span>
-                  )}
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onStartJourney();
-                    }}
-                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
-                  >
-                    <Compass className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                    <span className="whitespace-nowrap">
-                      {t(lang, {
-                        th: 'เริ่มการเดินทาง',
-                        ja: 'ガイド旅',
-                        ko: '가이드 여정',
-                        zh: '引導旅程',
-                        vi: 'Hành trình',
-                        hi: 'यात्रा शुरू',
-                        es: 'Viaje guiado',
-                        en: 'Guided Journey',
-                      })}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onReplayWelcome();
-                    }}
-                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
-                  >
-                    <PlayCircle className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                    <span className="whitespace-nowrap">
-                      {t(lang, {
-                        th: 'ชมบทนำอีกครั้ง',
-                        ja: '紹介を再再生',
-                        ko: '환영 다시보기',
-                        zh: '重播序幕',
-                        vi: 'Xem lại mở đầu',
-                        hi: 'स्वागत देखें',
-                        es: 'Ver intro',
-                        en: 'Replay Intro',
-                      })}
-                    </span>
-                  </button>
+                    )}
+                    {balancedAvatars.map((av) => {
+                      const usingGoogle = Boolean(showGoogleAvatarSlot && !preferCustomAvatar);
+                      const selected = !usingGoogle && profile.avatarId === av.id;
+                      return (
+                        <button
+                          key={av.id}
+                          type="button"
+                          onClick={() => onSelectAvatar(av.id)}
+                          aria-label={av.label[lang]}
+                          title={av.label[lang]}
+                          className={`relative w-9 h-9 shrink-0 rounded-full overflow-hidden transition-all hover:scale-105 ${
+                            selected
+                              ? 'ring-[1.5px] ring-[#C9A25E] ring-offset-2 ring-offset-[#1B1612] opacity-100'
+                              : 'border border-white/15 opacity-75 hover:opacity-100 hover:border-[#C9A25E]/45'
+                          }`}
+                        >
+                          <AvatarBadge avatarId={av.id} size="md" className="w-full h-full !rounded-full border-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                {/* Slim Footer Row: Save Details + Saved Keepsakes + Sign In/Out */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.08]">
                   <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={isGoogleAuth ? onGoogleSignOut : onGoogleSignIn}
-                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#E6DDD0]/88 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 text-center"
+                    type="submit"
+                    className="flex-1 min-w-[112px] py-2 px-3 rounded-lg bg-[#C9A25E] hover:bg-[#D5B06D] text-[#12100E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    {isGoogleAuth ? (
+                    {savedNotice ? (
                       <>
-                        <LogOut className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                        <span className="whitespace-nowrap">{signOutLabel}</span>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>
+                          {t(lang, {
+                            th: 'บันทึกแล้ว',
+                            ja: '保存しました',
+                            ko: '저장됨',
+                            zh: '已儲存',
+                            vi: 'Đã lưu',
+                            hi: 'सहेजा गया',
+                            es: 'Guardado',
+                            en: 'Saved',
+                          })}
+                        </span>
                       </>
                     ) : (
-                      <>
-                        <LogIn className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
-                        <span className="whitespace-nowrap">{copy.signIn}</span>
-                      </>
+                      <span>
+                        {t(lang, {
+                          th: 'บันทึกข้อมูล',
+                          ja: '保存',
+                          ko: '저장',
+                          zh: '儲存設定',
+                          vi: 'Lưu',
+                          hi: 'सहेजें',
+                          es: 'Guardar',
+                          en: 'Save Details',
+                        })}
+                      </span>
                     )}
                   </button>
 
@@ -816,29 +726,112 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     type="button"
                     onClick={() => {
                       onClose();
-                      onResetOnboarding();
+                      onOpenJournal();
                     }}
-                    className="py-2.5 px-3 rounded-full border border-white/[0.11] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/32 text-[#C9BFB4] hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors text-center"
+                    className="py-2 px-2.5 rounded-lg border border-[#C9A25E]/22 bg-white/[0.04] hover:border-[#C9A25E]/45 hover:bg-white/[0.08] text-xs font-semibold text-[#F3ECE0] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-[#C9A25E]/75 shrink-0" />
-                    <span className="whitespace-nowrap">
-                      {t(lang, {
-                        th: 'เริ่มต้อนรับใหม่',
-                        ja: '最初からやり直す',
-                        ko: '환영 화면 다시',
-                        zh: '重設迎賓',
-                        vi: 'Đặt lại mở đầu',
-                        hi: 'फिर से शुरू करें',
-                        es: 'Reiniciar inicio',
-                        en: 'Restart Welcome',
-                      })}
-                    </span>
+                    <BookMarked className="w-3.5 h-3.5 text-[#C9A25E]" />
+                    <span>{copy.savedHistory}</span>
+                    {historyCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#C9A25E]/18 text-[#EAD5A7] font-mono-tabular text-[10px] font-bold leading-none">
+                        {historyCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={isGoogleAuth ? onGoogleSignOut : onGoogleSignIn}
+                    className="py-2 px-2.5 rounded-lg border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#C9A25E]/35 text-[#E6DDD0]/90 hover:text-[#F3ECE0] text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {isGoogleAuth ? (
+                      <>
+                        <LogOut className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                        <span>{signOutLabel}</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="w-3.5 h-3.5 text-[#C9A25E]/85 shrink-0" />
+                        <span>{copy.signIn}</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
                 {authError && (
-                  <p className="text-xs text-rose-400 px-1">{authError}</p>
+                  <p className="text-[11px] text-rose-400 px-0.5">{authError}</p>
                 )}
+              </form>
+
+              {/* Quiet Utility Links Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#BFB3A4]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartJourney();
+                  }}
+                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                >
+                  <Compass className="w-3 h-3 text-[#C9A25E]" />
+                  <span>
+                    {t(lang, {
+                      th: 'เริ่มการเดินทาง',
+                      ja: 'ガイド旅',
+                      ko: '가이드 여정',
+                      zh: '引導旅程',
+                      vi: 'Hành trình',
+                      hi: 'यात्रा शुरू',
+                      es: 'Viaje guiado',
+                      en: 'Guided Journey',
+                    })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReplayWelcome();
+                  }}
+                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                >
+                  <PlayCircle className="w-3 h-3 text-[#C9A25E]" />
+                  <span>
+                    {t(lang, {
+                      th: 'ชมบทนำอีกครั้ง',
+                      ja: '紹介を再再生',
+                      ko: '환영 다시보기',
+                      zh: '重播序幕',
+                      vi: 'Xem lại mở đầu',
+                      hi: 'स्वागत देखें',
+                      es: 'Ver intro',
+                      en: 'Replay Intro',
+                    })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onResetOnboarding();
+                  }}
+                  className="inline-flex items-center gap-1 hover:text-[#F5E3BC] transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3 text-[#C9A25E]/80" />
+                  <span>
+                    {t(lang, {
+                      th: 'เริ่มต้อนรับใหม่',
+                      ja: '最初からやり直す',
+                      ko: '환영 화면 다시',
+                      zh: '重設迎賓',
+                      vi: 'Đặt lại mở đầu',
+                      hi: 'फिर से शुरू करें',
+                      es: 'Reiniciar inicio',
+                      en: 'Restart Welcome',
+                    })}
+                  </span>
+                </button>
               </div>
             </>
           )}

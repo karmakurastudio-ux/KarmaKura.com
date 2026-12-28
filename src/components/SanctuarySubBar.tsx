@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   Bell,
   Bird,
-  BookOpen,
   Clock,
   CloudRain,
   Compass,
@@ -498,7 +497,7 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   };
 
   const dockBtnClass = (active: boolean) =>
-    `group liquid-press relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
+    `group liquid-press relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-[#D4AF6A] shrink-0 border ${
       active
         ? 'bg-white/[0.18] text-white border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_24px_rgba(0,0,0,0.4)]'
         : 'bg-white/[0.05] text-white/80 border-white/[0.12] hover:text-white hover:bg-white/[0.12] hover:border-white/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
@@ -1302,16 +1301,15 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
     badge?: string;
     mobilePrimary?: boolean;
   }[] = [
-    { id: 'traditions', title: labels.traditionsHeader, active: openMenu === 'traditions', icon: <Sparkles className="w-[18px] h-[18px]" /> },
-    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes' || activeSanctuaryTheme.isHorror, icon: <Palette className="w-[18px] h-[18px]" />, badge: activeSanctuaryTheme.isHorror ? 'gold' : undefined, mobilePrimary: true },
-    { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-[18px] h-[18px]" /> },
-    { id: 'ambience', title: labels.rainforest, active: openMenu === 'ambience' || audioState.asmrPlaying, icon: <SoundscapeIcon id={audioState.activeSoundscape === 'mute' ? 'night_rain' : audioState.activeSoundscape} className="w-[18px] h-[18px]" />, badge: audioState.asmrPlaying ? 'gold' : undefined },
-    { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-[18px] h-[18px]" /> : <VolumeX className="w-[18px] h-[18px]" />, badge: audioState.asmrPlaying ? 'gold' : undefined, mobilePrimary: true },
-    { id: 'voice', title: labels.voice, active: openMenu === 'voice' || speechActive, icon: speechActive ? <Headphones className="w-[18px] h-[18px] animate-pulse" /> : <Mic className="w-[18px] h-[18px]" /> },
-    { id: 'quick_oracle', title: labels.quickOracle, active: openMenu === 'quick_oracle', icon: <Flame className="w-[18px] h-[18px]" />, mobilePrimary: true },
-    { id: 'messages', title: labels.messages, active: openMenu === 'messages', icon: <MessageCircle className="w-[18px] h-[18px]" />, badge: hasUnreadDm ? 'crimson' : undefined, mobilePrimary: true },
-    { id: 'guide', title: labels.guide, active: openMenu === 'guide', icon: <BookOpen className="w-[18px] h-[18px]" /> },
-    { id: 'chambers', title: labels.chambers, active: openMenu === 'chambers', icon: <Compass className="w-[18px] h-[18px]" />, mobilePrimary: true },
+    { id: 'traditions', title: labels.traditionsHeader, active: openMenu === 'traditions', icon: <Sparkles className="w-4 h-4" /> },
+    { id: 'themes', title: t(lang, { th: 'ธีม', ja: 'テーマ', ko: '테마', zh: '主題', vi: 'Giao diện', hi: 'थीम', es: 'Temas', en: 'Themes' }), active: openMenu === 'themes' || activeSanctuaryTheme.isHorror, icon: <Palette className="w-4 h-4" />, badge: activeSanctuaryTheme.isHorror ? 'gold' : undefined, mobilePrimary: true },
+    { id: 'animals', title: labels.animals, active: openMenu === 'animals', icon: <PawPrint className="w-4 h-4" /> },
+    { id: 'ambience', title: labels.rainforest, active: openMenu === 'ambience' || audioState.asmrPlaying, icon: <SoundscapeIcon id={audioState.activeSoundscape === 'mute' ? 'night_rain' : audioState.activeSoundscape} className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined },
+    { id: 'audio', title: labels.audio, active: openMenu === 'audio', icon: audioState.asmrPlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />, badge: audioState.asmrPlaying ? 'gold' : undefined, mobilePrimary: true },
+    { id: 'voice', title: labels.voice, active: openMenu === 'voice' || speechActive, icon: speechActive ? <Headphones className="w-4 h-4 animate-pulse" /> : <Mic className="w-4 h-4" /> },
+    { id: 'quick_oracle', title: labels.quickOracle, active: openMenu === 'quick_oracle', icon: <Flame className="w-4 h-4" />, mobilePrimary: true },
+    { id: 'messages', title: labels.messages, active: openMenu === 'messages', icon: <MessageCircle className="w-4 h-4" />, badge: hasUnreadDm ? 'crimson' : undefined, mobilePrimary: true },
+    { id: 'chambers', title: labels.chambers, active: openMenu === 'chambers', icon: <Compass className="w-4 h-4" />, mobilePrimary: true },
   ];
 
   return (
@@ -1325,11 +1323,12 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         <nav
           data-sanctuary-dock-pill="true"
           aria-label="Temple Controls"
-          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-2 sm:gap-1.5 px-3 sm:px-2.5 py-1.5 rounded-full liquid-glass-island max-w-full overflow-visible"
+          className="pointer-events-auto relative z-20 mx-auto flex items-center justify-center gap-1.5 sm:gap-1 px-2.5 sm:px-2 py-1 rounded-full liquid-glass-island max-w-full overflow-visible"
         >
           {dockedButtons.map((btn) => (
             <button
               key={btn.id}
+              data-dock-btn={btn.id}
               ref={(el) => {
                 btnRefs.current[btn.id] = el;
               }}

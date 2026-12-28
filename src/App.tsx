@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, HelpCircle, Menu, Search, Settings, Sparkles, X } from 'lucide-react';
+import { BookOpen, Globe, Menu, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { User } from 'firebase/auth';
 import {
@@ -96,6 +96,14 @@ import { TempleLeftSidebar, TempleRightSidebar } from './components/TempleSideba
 import { ThemeAtmosphereLayer } from './components/ThemeAtmosphereLayer';
 import { ThemeAttunedToast } from './components/ThemeAttunedToast';
 import { setSanctuaryOverlayOpen } from './lib/sanctuaryThemes';
+import {
+  consumePatronTrial,
+  getPatronTrialStatus,
+  isFounderAccount,
+  isPatronChamber,
+  PatronChamberId,
+  usePatronAccess,
+} from './lib/patronKeyStore';
 import { WelcomeVideoOverlay } from './components/WelcomeVideoOverlay';
 import {
   GuidedJourneyActionFooter,
@@ -177,6 +185,27 @@ const SanctuaryCompanion3D = lazy(() =>
 );
 const AdminCompanionDrawer = lazy(() =>
   import('./components/AdminCompanionDrawer').then((m) => ({ default: m.AdminCompanionDrawer }))
+);
+const PatronKeyGate = lazy(() =>
+  import('./components/PatronKeyGate').then((m) => ({ default: m.PatronKeyGate }))
+);
+const OracleScannerPortal = lazy(() =>
+  import('./portals/OracleScannerPortal').then((m) => ({ default: m.OracleScannerPortal }))
+);
+const GhostMirrorPortal = lazy(() =>
+  import('./portals/GhostMirrorPortal').then((m) => ({ default: m.GhostMirrorPortal }))
+);
+const ThresholdCheckPortal = lazy(() =>
+  import('./portals/ThresholdCheckPortal').then((m) => ({ default: m.ThresholdCheckPortal }))
+);
+const CleanserResetPortal = lazy(() =>
+  import('./portals/CleanserResetPortal').then((m) => ({ default: m.CleanserResetPortal }))
+);
+const SignLedgerPortal = lazy(() =>
+  import('./portals/SignLedgerPortal').then((m) => ({ default: m.SignLedgerPortal }))
+);
+const PrivateVaultPortal = lazy(() =>
+  import('./portals/PrivateVaultPortal').then((m) => ({ default: m.PrivateVaultPortal }))
 );
 
 const STORAGE_PROFILE_KEY = 'karmakura_profile_v1';
@@ -471,6 +500,10 @@ export function App() {
   const [hasUnreadDm, setHasUnreadDm] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeTrialChambers, setActiveTrialChambers] = useState<Partial<Record<PatronChamberId, boolean>>>({});
+  const { status: patronStatus } = usePatronAccess(googleUser?.email || profile.email);
+  const isFounder = isFounderAccount(googleUser?.email || profile.email, googleUser?.uid);
+  const patronUnlocked = Boolean(patronStatus.unlocked || isFounder);
   const [settingsInitialSection, setSettingsInitialSection] = useState<'profile' | 'voice' | 'sanctuary'>('profile');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -2005,73 +2038,42 @@ export function App() {
           )}
         </div>
 
-        {/* RIGHT: Decluttered on mobile (Language + Avatar), Full Controls on Desktop */}
+        {/* RIGHT: Clean, Non-Duplicate Controls (Guide · Language · Profile) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Easy Mode Toggle Pill (Desktop/Tablet only to keep mobile header uncluttered) */}
+          {/* Merged Quick Guide Pill (replaces duplicate Guide + How it works triggers) */}
           <button
             type="button"
-            aria-pressed={Boolean(profile.easyMode)}
-            onClick={() =>
-              persistProfileUpdate((prev) => ({ ...prev, easyMode: !prev.easyMode }))
-            }
-            title={t(lang, {
-              th: 'สลับโหมดอ่านง่ายสำหรับคำอธิบายห้อง',
-              ja: '部屋の説明をかんたん表示に切替',
-              ko: '공간 설명을 쉬운 표현으로 전환',
-              zh: '切換簡易好懂的空間說明',
-              vi: 'Bật/tắt mô tả dễ hiểu',
-              hi: 'सरल विवरण मोड बदलें',
-              es: 'Alternar modo fácil',
-              en: 'Toggle Simple view',
+            data-header-guide-btn="true"
+            aria-expanded={guideOpen}
+            aria-haspopup="dialog"
+            onClick={() => setGuideOpen((prev) => !prev)}
+            aria-label={t(lang, {
+              th: 'เปิดคู่มือด่วนพร้อมเสียง',
+              ja: 'クイックガイドを開く',
+              ko: '빠른 가이드 열기',
+              zh: '開啟語音快速導覽',
+              vi: 'Mở hướng dẫn nhanh',
+              hi: 'त्वरित गाइड खोलें',
+              es: 'Abrir guía rápida',
+              en: 'Open Quick Guide',
             })}
-            className={`hidden sm:inline-flex liquid-press items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
-              profile.easyMode
-                ? 'bg-white/[0.16] border-white/25 text-white'
-                : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/80 hover:text-white'
+            className={`liquid-press inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3.5 rounded-full border shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold shrink-0 transition-colors ${
+              guideOpen
+                ? 'bg-[#C9A25E]/22 border-[#C9A25E]/55 text-[#FFF4DC]'
+                : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/[0.14] text-white/85 hover:text-white'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
-            <span className="whitespace-nowrap">
+            <BookOpen className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">
               {t(lang, {
-                th: 'โหมดง่าย',
-                ja: 'かんたん',
-                ko: '간편',
-                zh: '簡易',
-                vi: 'Dễ hiểu',
-                hi: 'सरल',
-                es: 'Fácil',
-                en: 'Simple view',
-              })}
-            </span>
-          </button>
-
-          {/* Subtle How It Works Help Button (Tablet/Desktop only; available in Menu on mobile) */}
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            aria-label={t(lang, {
-              th: 'เปิดคู่มือแนะนำการใช้งาน',
-              ja: 'ガイドを開く',
-              ko: '가이드 열기',
-              zh: '開啟導覽指南',
-              vi: 'Mở hướng dẫn',
-              hi: 'मार्गदर्शिका खोलें',
-              es: 'Abrir guía',
-              en: 'How it works',
-            })}
-            className="hidden md:inline-flex liquid-press items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-xs font-semibold text-white/85 hover:text-white shrink-0"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-[#F3DFB6] shrink-0" />
-            <span className="whitespace-nowrap">
-              {t(lang, {
-                th: 'แนะนำ',
-                ja: '案内',
-                ko: '안내',
+                th: 'คู่มือ',
+                ja: 'ガイド',
+                ko: '가이드',
                 zh: '導覽',
                 vi: 'Hướng dẫn',
                 hi: 'गाइड',
                 es: 'Guía',
-                en: 'How it works',
+                en: 'Guide',
               })}
             </span>
           </button>
@@ -2156,37 +2158,6 @@ export function App() {
               {headerDisplayName}
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsInitialSection('profile');
-              setSettingsOpen(true);
-            }}
-            aria-label={t(lang, {
-              th: 'ตั้งค่า โปรไฟล์ เสียง และภาษา',
-              ja: '設定・プロフィール・音声',
-              ko: '설정 · 프로필 · 음성',
-              zh: '設定・個人檔案・語音',
-              vi: 'Cài đặt · Hồ sơ · Giọng đọc',
-              hi: 'सेटिंग्स · प्रोफ़ाइल · वाणी',
-              es: 'Ajustes, perfil y voz',
-              en: 'Settings, profile & voice',
-            })}
-            title={t(lang, {
-              th: 'ตั้งค่า',
-              ja: '設定',
-              ko: '설정',
-              zh: '設定',
-              vi: 'Cài đặt',
-              hi: 'सेटिंग्स',
-              es: 'Ajustes',
-              en: 'Settings',
-            })}
-            className="hidden sm:inline-flex group liquid-press items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/75 hover:text-white shrink-0 focus-visible:outline-2 focus-visible:outline-[#D4AF6A]"
-          >
-            <Settings className="w-[18px] h-[18px] transition-transform duration-300 group-hover:rotate-45" />
-          </button>
         </div>
       </header>
 
@@ -2208,6 +2179,7 @@ export function App() {
           lang={lang}
           activePortal={portal}
           mobileOpen={mobileNavOpen}
+          patronUnlocked={patronUnlocked}
           onCloseMobile={() => setMobileNavOpen(false)}
           onSelectPortal={navigatePortal}
         />
@@ -2225,7 +2197,7 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 sm:pb-28 min-w-0"
+              className="w-full max-w-[1520px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-16 sm:pb-20 min-w-0"
             >
               {/* Refined Inner Sanctuary Room Header (chambers with banners render their own integrated header) */}
               {portal !== 'home' && !hasMergedBanner && (
@@ -2449,6 +2421,106 @@ export function App() {
                   onOpenProfile={() => setProfileModalOpen(true)}
                 />
               )}
+              {isPatronChamber(portal) && (() => {
+                const trialInfo = getPatronTrialStatus(portal);
+                const trialSessionActive = Boolean(activeTrialChambers[portal]);
+                const canEnter = patronUnlocked || trialSessionActive;
+
+                if (!canEnter) {
+                  return (
+                    <PatronKeyGate
+                      chamber={portal}
+                      lang={lang}
+                      profile={profile}
+                      patronStatus={patronStatus}
+                      isGoogleAuth={Boolean(googleUser)}
+                      googleUserEmail={googleUser?.email || undefined}
+                      onRequestSignIn={() => void handleGoogleSignIn()}
+                      onSelectChamber={(target) => navigatePortal(target)}
+                      trialAvailable={!trialInfo.used}
+                      onUseFreeTry={() => {
+                        consumePatronTrial(portal);
+                        setActiveTrialChambers((prev) => ({ ...prev, [portal]: true }));
+                      }}
+                    />
+                  );
+                }
+
+                return (
+                  <div className="space-y-3">
+                    {!patronUnlocked && trialSessionActive && (
+                      <div className="px-3.5 py-2 rounded-xl border border-[#C9A25E]/35 bg-[#C9A25E]/[0.10] text-xs text-[#F5E3BC] flex items-center justify-between gap-2">
+                        <span>
+                          {t(lang, {
+                            th: 'โหมดทดลองใช้ฟรี · 1 ใน 1 ครั้งสำหรับห้องนี้',
+                            ja: '無料お試し中 · この部屋の1回体験',
+                            ko: '무료 체험 중 · 이 공간 1회 체험',
+                            zh: '免費體驗中 · 此殿堂 1/1 次',
+                            vi: 'Đang dùng thử miễn phí · 1/1 lượt',
+                            hi: 'निःशुल्क अनुभव · 1/1 बार',
+                            es: 'Prueba gratis · 1 de 1',
+                            en: 'Free preview · 1 of 1 for this chamber',
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    {isFounder && !patronStatus.unlocked && (
+                      <div className="px-3.5 py-1.5 rounded-xl border border-[#C9A25E]/25 bg-[#C9A25E]/[0.07] text-[11px] text-[#EAD5A7]/85 inline-flex items-center gap-1.5">
+                        <span>Founder Access</span>
+                      </div>
+                    )}
+                    {portal === 'oracle_scanner' && (
+                      <OracleScannerPortal
+                        lang={lang}
+                        profile={profile}
+                        onSaveReading={handleSaveReading}
+                        onOpenVault={() => navigatePortal('private_vault')}
+                      />
+                    )}
+                    {portal === 'ghost_mirror' && (
+                      <GhostMirrorPortal
+                        lang={lang}
+                        profile={profile}
+                        onSaveReading={handleSaveReading}
+                        onOpenVault={() => navigatePortal('private_vault')}
+                      />
+                    )}
+                    {portal === 'threshold_check' && (
+                      <ThresholdCheckPortal
+                        lang={lang}
+                        profile={profile}
+                        onSaveReading={handleSaveReading}
+                        onOpenVault={() => navigatePortal('private_vault')}
+                      />
+                    )}
+                    {portal === 'cleanser_reset' && (
+                      <CleanserResetPortal
+                        lang={lang}
+                        profile={profile}
+                        onSaveReading={handleSaveReading}
+                        onOpenVault={() => navigatePortal('private_vault')}
+                      />
+                    )}
+                    {portal === 'sign_ledger' && (
+                      <SignLedgerPortal
+                        lang={lang}
+                        profile={profile}
+                        onSaveReading={handleSaveReading}
+                        onOpenVault={() => navigatePortal('private_vault')}
+                      />
+                    )}
+                    {portal === 'private_vault' && (
+                      <PrivateVaultPortal
+                        lang={lang}
+                        profile={profile}
+                        history={history}
+                        patronStatus={{ ...patronStatus, unlocked: patronUnlocked }}
+                        onSelectPortal={navigatePortal}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
             </Suspense>
           )}
             </motion.div>

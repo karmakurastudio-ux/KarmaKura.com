@@ -55,6 +55,7 @@ interface WheelColumnProps<T extends string | number> {
   selectedIndex: number;
   onSelectIndex: (index: number) => void;
   formatItem?: (item: T) => string;
+  itemHeight?: number;
 }
 
 /**
@@ -69,6 +70,7 @@ function WheelColumn<T extends string | number>({
   selectedIndex,
   onSelectIndex,
   formatItem,
+  itemHeight = ITEM_HEIGHT,
 }: WheelColumnProps<T>) {
   const maxIndex = Math.max(0, items.length - 1);
   const [floatIndex, setFloatIndex] = useState<number>(selectedIndex);
@@ -193,7 +195,7 @@ function WheelColumn<T extends string | number>({
     p.lastTime = now;
 
     // Gentle rubber-band overscroll past ends
-    const rawNext = p.startFloat - dy / ITEM_HEIGHT;
+    const rawNext = p.startFloat - dy / itemHeight;
     const clamped =
       rawNext < 0
         ? rawNext * 0.25
@@ -226,7 +228,7 @@ function WheelColumn<T extends string | number>({
       // Tap directly on an upper or lower visible row to spin smoothly to it
       const rect = e.currentTarget.getBoundingClientRect();
       const offsetY = e.clientY - (rect.top + rect.height / 2);
-      const stepDelta = Math.round(offsetY / ITEM_HEIGHT);
+      const stepDelta = Math.round(offsetY / itemHeight);
       if (stepDelta !== 0) {
         commitIndex(selectedIndex + stepDelta);
       }
@@ -294,7 +296,7 @@ function WheelColumn<T extends string | number>({
     visibleRows.push({ index: i, item: items[i] });
   }
 
-  const containerHeight = ITEM_HEIGHT * (VISIBLE_RADIUS * 2 + 1);
+  const containerHeight = itemHeight * (VISIBLE_RADIUS * 2 + 1);
 
   return (
     <div className="min-w-0 flex flex-col">
@@ -332,12 +334,13 @@ function WheelColumn<T extends string | number>({
             const absRel = Math.abs(rel);
             if (absRel > 1.45) return null;
             const rotateX = Math.max(-44, Math.min(44, -rel * 24));
-            const translateY = rel * ITEM_HEIGHT;
+            const translateY = rel * itemHeight;
             const translateZ = -absRel * absRel * 4.5;
             const scale = Math.max(0.84, 1 - absRel * 0.11);
             const opacity = absRel > 1.25 ? 0 : Math.max(0.32, 1 - absRel * 0.56);
             const isSelected = absRel < 0.45;
             const text = formatItem ? formatItem(item) : String(item);
+            const isCompactRow = itemHeight < 30;
 
             return (
               <div
@@ -346,16 +349,16 @@ function WheelColumn<T extends string | number>({
                 role="option"
                 aria-selected={index === selectedIndex}
                 style={{
-                  height: `${ITEM_HEIGHT}px`,
+                  height: `${itemHeight}px`,
                   top: '50%',
-                  marginTop: `${-ITEM_HEIGHT / 2}px`,
+                  marginTop: `${-itemHeight / 2}px`,
                   transform: `translateY(${translateY.toFixed(1)}px) translateZ(${translateZ.toFixed(1)}px) rotateX(${rotateX.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
                   opacity: Number(opacity.toFixed(3)),
                 }}
                 className={`absolute inset-x-0 flex items-center justify-center font-mono-tabular whitespace-nowrap pointer-events-none transition-colors duration-100 ${
                   isSelected
-                    ? 'text-[16px] sm:text-[17px] font-bold text-[#141210] dark:text-[#FAF3E3] tracking-[-0.01em]'
-                    : 'text-[13px] sm:text-[14px] font-medium text-[#6B645A] dark:text-[#A99D8E]'
+                    ? `${isCompactRow ? 'text-[13.5px]' : 'text-[16px] sm:text-[17px]'} font-bold text-[#141210] dark:text-[#FAF3E3] tracking-[-0.01em]`
+                    : `${isCompactRow ? 'text-[11px]' : 'text-[13px] sm:text-[14px]'} font-medium text-[#6B645A] dark:text-[#A99D8E]`
                 }`}
               >
                 {text}
@@ -373,6 +376,7 @@ interface DobThreeColumnPickerProps {
   lang: Language;
   onChange: (nextIsoDob: string) => void;
   idPrefix?: string;
+  compact?: boolean;
 }
 
 export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
@@ -380,7 +384,9 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
   lang,
   onChange,
   idPrefix = 'dob',
+  compact = false,
 }) => {
+  const rowHeight = compact ? 26 : ITEM_HEIGHT;
   const currentYear = new Date().getFullYear();
   const { year, month, day } = useMemo(() => parseDobParts(value), [value]);
   const maxDay = useMemo(() => getDaysInMonth(year, month), [year, month]);
@@ -432,24 +438,26 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
   });
 
   return (
-    <div className="rounded-2xl p-2.5 bg-[#FAF7F1]/85 dark:bg-[#110E0B]/85 border border-black/10 dark:border-[#C9A25E]/18 shadow-[inset_0_1px_0_rgba(234,213,167,0.08)]">
+    <div
+      className={`rounded-xl ${compact ? 'p-1.5' : 'rounded-2xl p-2.5'} bg-[#FAF7F1]/85 dark:bg-[#110E0B]/85 border border-black/10 dark:border-[#C9A25E]/18 shadow-[inset_0_1px_0_rgba(234,213,167,0.08)]`}
+    >
       {/* Crisp dedicated column headers above the 3-row drum */}
-      <div className="grid grid-cols-3 gap-1.5 mb-1 px-1">
+      <div className={`grid grid-cols-3 gap-1 ${compact ? 'mb-0.5' : 'mb-1'} px-1`}>
         <label
           htmlFor={`${idPrefix}-day`}
-          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+          className={`${compact ? 'text-[9.5px]' : 'text-[10.5px]'} font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]`}
         >
           {dayLabel}
         </label>
         <label
           htmlFor={`${idPrefix}-month`}
-          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+          className={`${compact ? 'text-[9.5px]' : 'text-[10.5px]'} font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]`}
         >
           {monthLabel}
         </label>
         <label
           htmlFor={`${idPrefix}-year`}
-          className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]"
+          className={`${compact ? 'text-[9.5px]' : 'text-[10.5px]'} font-semibold uppercase tracking-[0.12em] text-center text-[#786D5F] dark:text-[#B5A796]`}
         >
           {yearLabel}
         </label>
@@ -459,15 +467,16 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
       <div className="relative">
         <div
           aria-hidden="true"
-          style={{ height: `${ITEM_HEIGHT}px` }}
-          className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 rounded-xl bg-black/[0.05] dark:bg-[#C9A25E]/[0.11] border border-[#B88A3B]/35 dark:border-[#C9A25E]/38 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]"
+          style={{ height: `${rowHeight}px` }}
+          className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 rounded-lg bg-black/[0.05] dark:bg-[#C9A25E]/[0.11] border border-[#B88A3B]/35 dark:border-[#C9A25E]/38 shadow-[inset_0_1px_0_rgba(234,213,167,0.16)]"
         />
 
-        <div className="relative z-10 grid grid-cols-3 gap-1.5 w-full max-w-full min-w-0">
+        <div className="relative z-10 grid grid-cols-3 gap-1 w-full max-w-full min-w-0">
           <WheelColumn
             id={`${idPrefix}-day`}
             label={dayLabel}
             items={days}
+            itemHeight={rowHeight}
             selectedIndex={dayIndex}
             onSelectIndex={(idx) => onChange(formatDobIso(year, month, days[idx] ?? day))}
           />
@@ -476,6 +485,7 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
             id={`${idPrefix}-month`}
             label={monthLabel}
             items={monthLabels}
+            itemHeight={rowHeight}
             selectedIndex={monthIndex}
             onSelectIndex={(idx) => onChange(formatDobIso(year, idx + 1, day))}
           />
@@ -484,6 +494,7 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
             id={`${idPrefix}-year`}
             label={yearLabel}
             items={years}
+            itemHeight={rowHeight}
             selectedIndex={yearIndex}
             onSelectIndex={(idx) => onChange(formatDobIso(years[idx] ?? year, month, day))}
           />

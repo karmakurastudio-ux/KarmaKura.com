@@ -4,15 +4,26 @@ import type { SacredTraditionId } from '../data/sacredWisdomData';
 interface TraditionGuideSilhouetteProps {
   tradition: SacredTraditionId;
   className?: string;
-  /** Render inside a subtle circular badge container for higher scannability */
+  /** Render inside a subtle neon-rimmed circular badge container for fast scannability */
   framed?: boolean;
   accentColor?: string;
 }
 
+const TRADITION_NEON_ACCENTS: Record<SacredTraditionId, string> = {
+  monk: '#FBBF24',   // Warm amber-gold neon (Dharma wheel / lotus)
+  hindu: '#FB923C',  // Saffron-coral neon (Trishula trident)
+  tao: '#22D3EE',    // Electric cyan neon (Yin-Yang)
+  shinto: '#F43F5E', // Vermilion-rose neon (Torii gate)
+  rabbi: '#60A5FA',  // Sapphire-blue neon (Star of David)
+  priest: '#A78BFA', // Amethyst-violet neon (Cross & chalice)
+  imam: '#34D399',   // Emerald-mint neon (Crescent & star)
+  oracle: '#E879F9', // Orchid-magenta neon (Temple seal)
+};
+
 /**
- * Anonymous, faceless spiritual-guide & abbot SVG silhouettes for low-text /
- * non-reading scannability next to tradition tags. Uses currentColor so each
- * silhouette stays crisp on parchment, obsidian, or tradition-tinted badges.
+ * Distinct traditional spiritual symbols rendered in crisp geometric strokes
+ * with subtle cyberpunk neon accents for instant visual distinction across the
+ * Traditions menu.
  */
 export const TraditionGuideSilhouette: React.FC<TraditionGuideSilhouetteProps> = ({
   tradition,
@@ -20,145 +31,174 @@ export const TraditionGuideSilhouette: React.FC<TraditionGuideSilhouetteProps> =
   framed = false,
   accentColor,
 }) => {
+  const neon = accentColor || TRADITION_NEON_ACCENTS[tradition] || '#E879F9';
+
   const renderSvg = (svgClass: string) => {
     switch (tradition) {
       case 'monk':
-        // Meditating Buddhist abbot / monk silhouette in draped kasaya robe with folded hands
+        // Eight-spoked Dharma Wheel (Dharmachakra)
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <circle cx="12" cy="6.2" r="3.1" />
-            <path d="M7.2 11.4c1.2-1.1 2.9-1.6 4.8-1.6s3.6.5 4.8 1.6c1.2 1.1 2.1 3.2 2.7 5.9.2.9-.4 1.7-1.3 1.9-1.9.4-4 .6-6.2.6s-4.3-.2-6.2-.6c-.9-.2-1.5-1-1.3-1.9.6-2.7 1.5-4.8 2.7-5.9Z" />
-            <path
-              d="M9.4 10.6 15.8 16.2"
-              stroke="rgba(255,255,255,0.32)"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              fill="none"
-            />
+            <circle cx="12" cy="12" r="7.5" />
+            <circle cx="12" cy="12" r="2.2" />
+            <line x1="12" y1="2.5" x2="12" y2="9.8" />
+            <line x1="12" y1="14.2" x2="12" y2="21.5" />
+            <line x1="2.5" y1="12" x2="9.8" y2="12" />
+            <line x1="14.2" y1="12" x2="21.5" y2="12" />
+            <line x1="5.3" y1="5.3" x2="10.4" y2="10.4" />
+            <line x1="13.6" y1="13.6" x2="18.7" y2="18.7" />
+            <line x1="18.7" y1="5.3" x2="13.6" y2="10.4" />
+            <line x1="10.4" y1="13.6" x2="5.3" y2="18.7" />
           </svg>
         );
       case 'hindu':
-        // Anonymous Rishi / Acharya silhouette with traditional topknot (jata) & lotus posture
+        // Sacred Trishula (Trident)
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <ellipse cx="12" cy="3.5" rx="1.65" ry="1.35" />
-            <circle cx="12" cy="7.2" r="2.8" />
-            <path d="M8.1 11.6c1.1-.9 2.4-1.3 3.9-1.3s2.8.4 3.9 1.3l2.6 5.2c.6 1.2-.2 2.6-1.5 2.7-1.6.2-3.3.3-5 .3s-3.4-.1-5-.3c-1.3-.1-2.1-1.5-1.5-2.7l2.6-5.2Z" />
-            <path
-              d="M6.5 20.6c1.7-.7 3.6-1 5.5-1s3.8.3 5.5 1"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              fill="none"
-            />
+            <path d="M12 2.8v18.4" />
+            <path d="M6.2 6.8c0 3.4 2.4 5.4 5.8 5.4s5.8-2 5.8-5.4" />
+            <path d="M10.2 5.2 12 2.6l1.8 2.6" />
+            <path d="M8.6 15.8h6.8" />
+            <circle cx="12" cy="12.2" r="1.2" fill="currentColor" stroke="none" />
           </svg>
         );
       case 'tao':
-        // Taoist mountain sage silhouette with classic hair bun (ji) and wide-sleeve robe
+        // Yin-Yang Symbol
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
             className={svgClass}
             aria-hidden="true"
           >
-            <circle cx="12" cy="3.6" r="1.45" />
-            <path d="M9.5 4.4h5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            <circle cx="12" cy="7.3" r="2.7" />
-            <path d="M6.4 12.2c1.4-1.2 3.4-1.7 5.6-1.7s4.2.5 5.6 1.7l2.2 4.6c.4.8-.1 1.7-1 1.8l-1.9.3-.4 1.9H7.5l-.4-1.9-1.9-.3c-.9-.1-1.4-1-1-1.8l2.2-4.6Z" />
+            <circle cx="12" cy="12" r="8.8" />
+            <path
+              d="M12 3.2a8.8 8.8 0 0 1 0 17.6 4.4 4.4 0 0 1 0-8.8 4.4 4.4 0 0 0 0-8.8Z"
+              fill="currentColor"
+              fillOpacity="0.82"
+              stroke="none"
+            />
+            <circle cx="12" cy="7.6" r="1.35" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="16.4" r="1.35" fill="#0B0A10" stroke="none" />
           </svg>
         );
       case 'shinto':
-        // Shinto Kannushi guide silhouette with iconic eboshi ceremonial cap & flowing kariginu sleeves
+        // Torii Gate
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <path d="M9.6 5.4c.2-2.2 1.1-3.4 2.4-3.4s2.2 1.2 2.4 3.4H9.6Z" />
-            <circle cx="12" cy="7.8" r="2.55" />
-            <path d="M5.4 13.3c1.5-1.4 3.8-2.1 6.6-2.1s5.1.7 6.6 2.1l1.2 5.4c.1.7-.4 1.3-1.1 1.3H5.3c-.7 0-1.2-.6-1.1-1.3l1.2-5.4Z" />
+            <path d="M3.2 6.2c3.2 1.1 14.4 1.1 17.6 0" />
+            <path d="M4.8 10h14.4" />
+            <path d="M7.6 7.4v13.2" />
+            <path d="M16.4 7.4v13.2" />
+            <path d="M12 7.2v2.8" />
           </svg>
         );
       case 'rabbi':
-        // Anonymous Rabbinic scholar silhouette with kippah and draped tallit shoulders
+        // Star of David (Magen David)
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <path d="M9.2 4.5a3.3 3.3 0 0 1 5.6 0H9.2Z" />
-            <circle cx="12" cy="7.4" r="2.8" />
-            <path d="M9.7 9.6c.5 1.3 1.3 2 2.3 2s1.8-.7 2.3-2h-4.6Z" />
-            <path d="M6.4 13.4c1.3-1.4 3.3-2.1 5.6-2.1s4.3.7 5.6 2.1l1.4 6.1c.1.7-.4 1.3-1.1 1.3H6.1c-.7 0-1.2-.6-1.1-1.3l1.4-6.1Z" />
-            <path
-              d="M9.2 12.2v8.2M14.8 12.2v8.2"
-              stroke="rgba(255,255,255,0.34)"
-              strokeWidth="1.15"
-              fill="none"
-            />
+            <polygon points="12,3.4 19.6,16.6 4.4,16.6" />
+            <polygon points="12,20.6 4.4,7.4 19.6,7.4" />
           </svg>
         );
       case 'priest':
-        // Anonymous Christian abbot / contemplative monastic silhouette with hooded cowl
+        // Radiant Cross over Chalice Base
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <path d="M12 3.2c-2.6 0-4.3 2-4.6 4.7-.1.9.1 1.8.6 2.5C6.3 11.7 5.2 14.3 4.8 19.3c-.1.8.5 1.5 1.3 1.5h11.8c.8 0 1.4-.7 1.3-1.5-.4-5-1.5-7.6-3.2-8.9.5-.7.7-1.6.6-2.5-.3-2.7-2-4.7-4.6-4.7Z" />
-            <circle cx="12" cy="7.5" r="2.2" fill="rgba(255,255,255,0.22)" />
+            <path d="M12 3.2v13.8" />
+            <path d="M6.8 8.4h10.4" />
+            <path d="M8.5 20.4h7" />
+            <path d="M10.2 17.2h3.6" />
           </svg>
         );
       case 'imam':
-        // Anonymous Islamic scholar / Sufi guide silhouette with turban (imamah) and cloak
+        // Crescent Moon & Star
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <ellipse cx="12" cy="5.2" rx="3.9" ry="2.25" />
-            <circle cx="12" cy="8.1" r="2.45" />
-            <path d="M6.4 13.4c1.3-1.4 3.3-2 5.6-2s4.3.6 5.6 2l1.4 6c.1.7-.4 1.4-1.1 1.4H6.1c-.7 0-1.2-.7-1.1-1.4l1.4-6Z" />
+            <path
+              d="M15.6 18.2A7.2 7.2 0 1 1 15.6 5.8a5.6 5.6 0 1 0 0 12.4Z"
+              fill="currentColor"
+              fillOpacity="0.22"
+            />
+            <polygon
+              points="17.2,8.4 17.9,10.2 19.8,10.2 18.3,11.3 18.9,13.1 17.2,12 15.5,13.1 16.1,11.3 14.6,10.2 16.5,10.2"
+              fill="currentColor"
+              stroke="none"
+            />
           </svg>
         );
       case 'oracle':
       default:
-        // Anonymous Classical Oracle / Seer silhouette with draped mantle and crescent aura
+        // Temple Seal / Diamond Eye
         return (
           <svg
             viewBox="0 0 24 24"
-            fill="currentColor"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             className={svgClass}
             aria-hidden="true"
           >
-            <path
-              d="M8.6 4.2a4.6 4.6 0 0 1 6.8 0"
-              stroke="currentColor"
-              strokeWidth="1.25"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <circle cx="12" cy="7.4" r="2.75" />
-            <path d="M6.6 13.2c1.2-1.4 3.1-2.1 5.4-2.1s4.2.7 5.4 2.1l1.7 6.2c.2.7-.3 1.4-1.1 1.4H6c-.8 0-1.3-.7-1.1-1.4l1.7-6.2Z" />
+            <polygon points="12,3.2 20.8,12 12,20.8 3.2,12" />
+            <path d="M7.2 12c1.4-2.1 3-3.1 4.8-3.1s3.4 1 4.8 3.1c-1.4 2.1-3 3.1-4.8 3.1s-3.4-1-4.8-3.1Z" />
+            <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
           </svg>
         );
     }
@@ -168,7 +208,10 @@ export const TraditionGuideSilhouette: React.FC<TraditionGuideSilhouetteProps> =
     return (
       <span
         className="inline-flex items-center justify-center shrink-0"
-        style={accentColor ? { color: accentColor } : undefined}
+        style={{
+          color: neon,
+          filter: `drop-shadow(0 0 5px ${neon}66)`,
+        }}
         aria-hidden="true"
       >
         {renderSvg(className)}
@@ -180,11 +223,12 @@ export const TraditionGuideSilhouette: React.FC<TraditionGuideSilhouetteProps> =
     <span
       className="inline-flex items-center justify-center rounded-full shrink-0 border"
       style={{
-        width: '1.65rem',
-        height: '1.65rem',
-        color: accentColor || 'currentColor',
-        borderColor: accentColor ? `${accentColor}44` : 'currentColor',
-        backgroundColor: accentColor ? `${accentColor}16` : 'transparent',
+        width: '1.7rem',
+        height: '1.7rem',
+        color: neon,
+        borderColor: `${neon}58`,
+        backgroundColor: `${neon}16`,
+        boxShadow: `0 0 10px ${neon}33, inset 0 0 6px ${neon}1A`,
       }}
       aria-hidden="true"
     >
