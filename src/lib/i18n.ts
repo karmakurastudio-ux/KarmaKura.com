@@ -1506,8 +1506,33 @@ export function detectInitialPortal(): PortalId {
   return 'home';
 }
 
+const STORAGE_THAI_SUGGEST_DISMISSED_KEY = 'karmakura_th_suggest_dismissed_v1';
+
+export function shouldSuggestThaiLocale(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('lang')) return false;
+    const stored = window.localStorage.getItem('karmakura_lang');
+    if (stored && VALID_LANGS.includes(stored as Language)) return false;
+    if (window.localStorage.getItem(STORAGE_THAI_SUGGEST_DISMISSED_KEY) === '1') return false;
+    return navigator.language.toLowerCase().startsWith('th');
+  } catch {
+    return false;
+  }
+}
+
+export function dismissThaiLocaleSuggestion(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_THAI_SUGGEST_DISMISSED_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
 export function detectInitialLanguage(): Language {
-  if (typeof window === 'undefined') return 'th';
+  if (typeof window === 'undefined') return 'en';
   const params = new URLSearchParams(window.location.search);
   const qLang = params.get('lang')?.toLowerCase() as Language | undefined;
   if (qLang && VALID_LANGS.includes(qLang)) {
@@ -1524,6 +1549,6 @@ export function detectInitialLanguage(): Language {
   if (nav.startsWith('vi')) return 'vi';
   if (nav.startsWith('hi')) return 'hi';
   if (nav.startsWith('es')) return 'es';
-  if (nav.startsWith('th')) return 'th';
-  return 'th';
+  // Never force Thai automatically on first visit — default to EN and offer a dismissible switch pill instead.
+  return 'en';
 }

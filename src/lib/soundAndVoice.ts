@@ -3,7 +3,7 @@ import { jungleAudioEngine } from './jungleAudioEngine';
 import { readOnboardingState } from './onboardingStore';
 import { resolveEnhancedSpeechText } from './inHouseReadingEngine';
 
-export type VoicePersona = 'woman' | 'man' | 'wizard';
+export type VoicePersona = 'woman' | 'man' | 'wizard' | 'oracle' | 'ghost' | 'off';
 export type VoiceSpeed = 'slow' | 'natural' | 'brisk';
 export type VoiceEngineMode = 'idle' | 'loading_neural' | 'neural' | 'system';
 export type VoiceEnginePreference = 'browser_first' | 'neural_first';
@@ -51,6 +51,27 @@ export function formatPersonalizedSpeech(
 const STORAGE_PERSONA_KEY = 'karmakura_voice_persona_v1';
 const STORAGE_SPEED_KEY = 'karmakura_voice_speed_v1';
 const STORAGE_ENGINE_PREF_KEY = 'karmakura_voice_engine_pref_v1';
+const STORAGE_CUSTOM_TTS_URL_KEY = 'karmakura_custom_tts_url_v1';
+
+export function getCustomNeuralTtsUrl(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return (window.localStorage.getItem(STORAGE_CUSTOM_TTS_URL_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setCustomNeuralTtsUrl(url: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = url.trim();
+    if (clean) window.localStorage.setItem(STORAGE_CUSTOM_TTS_URL_KEY, clean);
+    else window.localStorage.removeItem(STORAGE_CUSTOM_TTS_URL_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 const LANG_TO_BCP47: Record<string, string> = {
   th: 'th-TH',
@@ -104,13 +125,19 @@ export function markAudioCuePlayed(sectionKey: string): void {
 }
 
 const FEMALE_VOICE_HINTS = [
-  'samantha', 'kanya', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'zira',
+  'natural', 'enhanced', 'premium', 'serena', 'samantha', 'kanya', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'zira',
   'aria', 'jenny', 'natasha', 'kyoko', 'yuna', 'mei-jia', 'tingting', 'lekha',
   'monica', 'paulina', 'carmit', 'female', 'woman', 'google us english', 'premwadee', 'achara',
 ];
 
+const DEEP_WIZARD_VOICE_HINTS = [
+  'google uk english male', 'daniel', 'george', 'arthur', 'oliver', 'microsoft george', 'microsoft ryan',
+  'microsoft guy', 'alex', 'aaron', 'lee', 'malcolm', 'gordon', 'bruce', 'ralph', 'natural', 'enhanced',
+  'premium', 'david', 'mark', 'ryan', 'otoya', 'jorge', 'diego', 'thomas', 'niwat', 'male', 'man',
+];
+
 const MALE_VOICE_HINTS = [
-  'daniel', 'alex', 'fred', 'david', 'mark', 'guy', 'ryan', 'arthur', 'oliver',
+  'daniel', 'george', 'arthur', 'oliver', 'alex', 'fred', 'david', 'mark', 'guy', 'ryan',
   'otoya', 'jorge', 'diego', 'thomas', 'male', 'man', 'narat', 'niwat', 'asaf',
 ];
 
@@ -140,14 +167,23 @@ const speedListeners = new Set<SpeedListener>();
 const enginePrefListeners = new Set<EnginePrefListener>();
 
 function loadInitialPersona(): VoicePersona {
-  if (typeof window === 'undefined') return 'woman';
+  if (typeof window === 'undefined') return 'wizard';
   try {
     const saved = window.localStorage.getItem(STORAGE_PERSONA_KEY);
-    if (saved === 'woman' || saved === 'man' || saved === 'wizard') return saved;
+    if (
+      saved === 'woman' ||
+      saved === 'man' ||
+      saved === 'wizard' ||
+      saved === 'oracle' ||
+      saved === 'ghost' ||
+      saved === 'off'
+    ) {
+      return saved;
+    }
   } catch {
     // ignore
   }
-  return 'woman';
+  return 'wizard';
 }
 
 function loadInitialSpeed(): VoiceSpeed {
@@ -790,6 +826,22 @@ async function fetchServerNeuralBuffer(
   }
 }
 
+function scoreVoiceQuality(v: SpeechSynthesisVoice, hints: string[]): number {
+  const name = v.name.toLowerCase();
+  let score = 0;
+  // Prioritize higher-craft neural/enhanced/natural voices over robotic defaults
+  if (name.includes('neural') || name.includes('natural')) score += 40;
+  if (name.includes('enhanced') || name.includes('premium') || name.includes('wavenet')) score += 30;
+  if (name.includes('google uk english male') || name.includes('daniel') || name.includes('george')) score += 28;
+  if (name.includes('google ')) score += 16;
+  if (name.includes('microsoft ')) score += 10;
+  if (name.includes('espeak') || name.includes('robot') || name.includes('compact')) score -= 35;
+  const hintIdx = hints.findIndex((h) => name.includes(h));
+  if (hintIdx >= 0) score += Math.max(8, 32 - hintIdx);
+  if (v.localService) score += 2;
+  return score;
+}
+
 function pickBestSystemVoice(
   voices: SpeechSynthesisVoice[],
   langCode: string,
@@ -806,12 +858,16 @@ function pickBestSystemVoice(
   );
   if (matching.length === 0) return undefined;
 
-  const hints = persona === 'woman' ? FEMALE_VOICE_HINTS : MALE_VOICE_HINTS;
-  const preferred = matching.find((v) => {
-    const name = v.name.toLowerCase();
-    return hints.some((h) => name.includes(h));
-  });
-  return preferred || matching[0];
+  const hints =
+    persona === 'wizard'
+      ? DEEP_WIZARD_VOICE_HINTS
+      : persona === 'oracle' || persona === 'woman'
+        ? FEMALE_VOICE_HINTS
+        : persona === 'ghost'
+          ? [...FEMALE_VOICE_HINTS.slice(0, 6), ...DEEP_WIZARD_VOICE_HINTS.slice(0, 6)]
+          : MALE_VOICE_HINTS;
+
+  return [...matching].sort((a, b) => scoreVoiceQuality(b, hints) - scoreVoiceQuality(a, hints))[0];
 }
 
 function getSystemVoicesReady(): Promise<SpeechSynthesisVoice[]> {
@@ -899,18 +955,27 @@ async function speakWithSystemSynthesis(
     utterance.lang = targetBcp47;
 
     const speedMul = VOICE_SPEED_MULTIPLIER[activeSpeed] ?? 1.0;
-    if (persona === 'woman') {
-      const base = steadySlow ? 0.88 : langCode === 'th' || langCode === 'he' ? 0.94 : 0.96;
+    if (persona === 'woman' || persona === 'oracle') {
+      const base = steadySlow ? 0.87 : langCode === 'th' || langCode === 'he' ? 0.92 : 0.94;
       utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
-      utterance.pitch = 1.03;
+      utterance.pitch = persona === 'oracle' ? 0.96 : 1.02;
+      utterance.volume = 0.96;
+    } else if (persona === 'ghost') {
+      const base = steadySlow ? 0.78 : 0.84;
+      utterance.rate = Math.min(1.35, Math.max(0.6, base * speedMul));
+      utterance.pitch = 0.68;
+      utterance.volume = 0.78;
     } else if (persona === 'man') {
-      const base = steadySlow ? 0.85 : 0.92;
+      const base = steadySlow ? 0.84 : 0.9;
       utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
-      utterance.pitch = 0.86;
+      utterance.pitch = 0.82;
+      utterance.volume = 1.0;
     } else {
-      const base = steadySlow ? 0.8 : 0.86;
-      utterance.rate = Math.min(1.45, Math.max(0.65, base * speedMul));
-      utterance.pitch = 0.76;
+      // Deep authoritative wizard / sage voice
+      const base = steadySlow ? 0.76 : 0.83;
+      utterance.rate = Math.min(1.38, Math.max(0.62, base * speedMul));
+      utterance.pitch = 0.72;
+      utterance.volume = 1.0;
     }
 
     if (bestVoice) {
@@ -1075,7 +1140,11 @@ export function speakText(
       : personaOrOptions || {};
 
   const persona = opts.persona || activePersona;
-  const shouldPlayBowlChime = persona === 'wizard' || Boolean(opts.playBowlChime);
+  if (persona === 'off') {
+    onEnd?.();
+    return false;
+  }
+  const shouldPlayBowlChime = persona === 'wizard' || persona === 'ghost' || Boolean(opts.playBowlChime);
   const steadySlow = Boolean(opts.steadySlow);
   const rawText = resolveEnhancedSpeechText(text.replace(/\s+/g, ' ').trim());
   const langCode = String(lang || 'en').toLowerCase().slice(0, 2);
@@ -1231,4 +1300,68 @@ export function stopSpeaking(): void {
   } catch {
     // ignore SpeechSynthesis cancel errors
   }
+}
+
+/**
+ * Plays a short, atmospheric sample line for testing the selected voice persona.
+ */
+export function previewVoicePersona(persona: VoicePersona, lang: Language = 'en'): boolean {
+  if (persona === 'off') {
+    stopSpeaking();
+    return false;
+  }
+  const samples: Record<Exclude<VoicePersona, 'off'>, Record<Language, string>> = {
+    wizard: {
+      en: 'Step softly, traveler. The ancient constellations are listening.',
+      th: 'ก้าวเข้ามาอย่างสงบเถิด ดวงดาวโบราณกำลังรับฟังเสียงของคุณ',
+      ja: '静かに歩み寄りなさい。古の星々があなたの声を聴いています。',
+      ko: '조용히 다가오세요. 고대의 별들이 당신의 이야기를 듣고 있습니다.',
+      zh: '輕聲前行吧，古老的星辰正傾聽著你的心念。',
+      vi: 'Hãy bước thật khẽ. Những vì sao cổ xưa đang lắng nghe bạn.',
+      hi: 'शांत होकर आगे बढ़ो। प्राचीन नक्षत्र तुम्हारी पुकार सुन रहे हैं।',
+      es: 'Avanza en silencio. Las constelaciones antiguas te escuchan.',
+    },
+    oracle: {
+      en: 'Be still and notice what feels clear right now.',
+      th: 'หายใจช้าๆ แล้วสังเกตสิ่งที่ใจคุณรู้ชัดเจนในเวลานี้',
+      ja: '心を静め、今もっとも澄み渡る感覚に気づいてください。',
+      ko: '마음을 고요히 하고 지금 가장 선명하게 느껴지는 것을 바라보세요.',
+      zh: '靜下心來，感受此刻最清晰而溫柔的指引。',
+      vi: 'Hãy tĩnh tâm và lắng nghe điều rõ ràng nhất lúc này.',
+      hi: 'शांत रहो और महसूस करो कि अभी क्या सबसे स्पष्ट है।',
+      es: 'Guarda silencio y observa lo que ahora se siente claro.',
+    },
+    ghost: {
+      en: 'Listen closely… a whisper lingers beneath the candlelight.',
+      th: 'ลองฟังให้ดี… มีเสียงกระซิบแผ่วเบาอยู่ใต้แสงเทียน',
+      ja: '耳を澄ませて… 燭光の奥から小さな囁きが届いています。',
+      ko: '귀를 기울여 보세요… 촛불 아래 낮은 속삭임이 남아 있습니다.',
+      zh: '仔細聽……燭影深處傳來一絲低語。',
+      vi: 'Lắng nghe thật kỹ… có tiếng thì thầm nơi ánh nến.',
+      hi: 'ध्यान से सुनो… मोमबत्ती की लौ के नीचे एक फुसफुसाहट है।',
+      es: 'Escucha de cerca… un susurro permanece bajo la vela.',
+    },
+    man: {
+      en: 'Steady breath, steady mind. The path unfolds one step at a time.',
+      th: 'ลมหายใจมั่นคง ใจสงบ เส้นทางจะค่อยๆ เปิดออกทีละก้าว',
+      ja: '穏やかな呼吸と心で。道は一歩ずつ開けていきます。',
+      ko: '차분한 호흡으로 걸어가세요. 길은 한 걸음씩 열립니다.',
+      zh: '呼吸平穩，心念澄明，前路自會一步步展開。',
+      vi: 'Hít thở vững vàng. Con đường sẽ mở ra từng bước một.',
+      hi: 'स्थिर श्वास, शांत मन। मार्ग एक-एक कदम खुलता है।',
+      es: 'Respiración firme y mente serena. El camino se abre paso a paso.',
+    },
+    woman: {
+      en: 'Welcome back to your quiet space under the stars.',
+      th: 'ยินดีต้อนรับกลับสู่พื้นที่สงบใต้แสงดาวของคุณ',
+      ja: '星明かりの下の、静かなあなたの場所へおかえりなさい。',
+      ko: '별빛 아래 고요한 당신의 공간에 오신 것을 환영합니다.',
+      zh: '歡迎回到星光下的寧靜聖殿。',
+      vi: 'Chào mừng bạn trở lại không gian bình yên dưới bầu trời sao.',
+      hi: 'तारों के नीचे अपने शांत स्थान में आपका स्वागत है।',
+      es: 'Bienvenido de nuevo a tu espacio sereno bajo las estrellas.',
+    },
+  };
+  const line = samples[persona]?.[lang] || samples[persona]?.en || samples.wizard.en;
+  return speakText(line, lang, undefined, undefined, { persona, playBowlChime: persona === 'wizard' });
 }

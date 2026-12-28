@@ -19,9 +19,11 @@ import type { QuestCompletionPayload } from './components/SoulResonanceQuest';
 import {
   detectInitialLanguage,
   detectInitialPortal,
+  dismissThaiLocaleSuggestion,
   getLanguageDirection,
   PORTAL_ORDER,
   PORTALS,
+  shouldSuggestThaiLocale,
   SUPPORTED_LANGUAGES,
   t,
   UI_COPY,
@@ -201,7 +203,7 @@ const DEFAULT_PROFILE: UserProfile = {
   dob: '',
   birthTime: '',
   avatarId: 'moon_empress',
-  preferredLang: 'th',
+  preferredLang: 'en',
   easyMode: true,
   voiceAutoRead: false,
   soundFx: false,
@@ -270,6 +272,8 @@ export function App() {
     }
   });
 
+  const [showThaiSuggest, setShowThaiSuggest] = useState<boolean>(() => shouldSuggestThaiLocale());
+
   const [profile, setProfile] = useState<UserProfile>(() => {
     if (typeof window === 'undefined') return DEFAULT_PROFILE;
     const onboarded = readOnboardingState();
@@ -277,27 +281,32 @@ export function App() {
       const raw = window.localStorage.getItem(STORAGE_PROFILE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        // Never mark signedIn true without a verified email/auth session.
+        const hasVerifiedEmail = Boolean(parsed.email && parsed.signedIn);
         return {
           ...DEFAULT_PROFILE,
           ...parsed,
-          name: parsed.name || onboarded.name || '',
-          nickname: parsed.nickname || onboarded.name || '',
+          signedIn: hasVerifiedEmail,
+          name: hasVerifiedEmail ? parsed.name || onboarded.name || '' : '',
+          nickname: hasVerifiedEmail ? parsed.nickname || onboarded.name || '' : '',
           dob: parsed.dob || onboarded.dob || '',
           gender: parsed.gender || onboarded.gender || 'unspecified',
+          region: hasVerifiedEmail ? parsed.region || '' : '',
           voiceAutoRead: false,
         };
       }
     } catch {
       // ignore
     }
-    if (onboarded.name || onboarded.dob) {
+    if (onboarded.dob) {
       return {
         ...DEFAULT_PROFILE,
-        signedIn: Boolean(onboarded.name),
-        name: onboarded.name,
-        nickname: onboarded.name,
+        signedIn: false,
+        name: '',
+        nickname: '',
         dob: onboarded.dob,
         gender: onboarded.gender,
+        region: '',
         voiceAutoRead: false,
       };
     }
@@ -339,14 +348,23 @@ export function App() {
   });
 
   const [birdKind, setBirdKind] = useState<LivingBirdKind>(() => {
-    if (typeof window === 'undefined') return 'robin';
+    if (typeof window === 'undefined') return 'raven';
     try {
       const saved = window.localStorage.getItem(STORAGE_BIRD_KEY) as LivingBirdKind | null;
-      if (saved === 'robin' || saved === 'mystic_bird' || saved === 'none') return saved;
+      if (
+        saved === 'raven' ||
+        saved === 'crow' ||
+        saved === 'owl' ||
+        saved === 'robin' ||
+        saved === 'mystic_bird' ||
+        saved === 'none'
+      ) {
+        return saved;
+      }
     } catch {
       // ignore
     }
-    return 'robin';
+    return 'raven';
   });
 
   const [hasVisitorCompanionOverride, setHasVisitorCompanionOverride] = useState<boolean>(() => {
@@ -840,9 +858,9 @@ export function App() {
       markWelcomeVideoSeen();
       persistProfileUpdate((prev) => ({
         ...prev,
-        signedIn: true,
-        name: payload.name,
-        nickname: payload.name,
+        signedIn: prev.signedIn && Boolean(prev.email),
+        name: prev.signedIn && prev.email ? payload.name : prev.name,
+        nickname: prev.signedIn && prev.email ? payload.name : prev.nickname,
         dob: payload.dob,
         gender: payload.gender || prev.gender || 'unspecified',
         preferredLang: lang,
@@ -1372,12 +1390,19 @@ export function App() {
     portal === 'wisdom';
 
   const activeAtmosphere = CHAMBER_ATMOSPHERE[portal];
-  const headerDisplayName = (
-    profile.nickname ||
-    profile.name ||
-    googleUser?.displayName ||
-    copy.profile
-  ).trim();
+  const isVerifiedSignedIn = Boolean(googleUser || (profile.signedIn && profile.email));
+  const headerDisplayName = isVerifiedSignedIn
+    ? (googleUser?.displayName || profile.nickname || profile.name || copy.profile).trim()
+    : t(lang, {
+        th: 'ผู้เยี่ยมชม',
+        ja: 'ゲスト',
+        ko: '게스트',
+        zh: '訪客',
+        vi: 'Khách',
+        hi: 'अतिथि',
+        es: 'Invitado',
+        en: 'Guest',
+      });
   void readingStageActive;
   void isLockedStagePortal;
 
@@ -1423,6 +1448,33 @@ export function App() {
       {/* FLOATING LIQUID GLASS TOP ISLAND */}
       <header className="relative overflow-visible shrink-0 z-40 h-14 w-full rounded-[24px] liquid-glass-island px-3.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <ThemeAtmosphereLayer slot="top-bar" />
+        {/* Subtle dismissible Thai locale prompt when browser language is Thai */}
+        {showThaiSuggest && lang !== 'th' && (
+          <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 z-[65] inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-glass-sheet text-[11px] font-medium text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)] whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => {
+                dismissThaiLocaleSuggestion();
+                setShowThaiSuggest(false);
+                handleSelectLanguage('th');
+              }}
+              className="hover:text-[#F3DFB6] transition-colors cursor-pointer"
+            >
+              Switch to ภาษาไทย?
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss language suggestion"
+              onClick={() => {
+                dismissThaiLocaleSuggestion();
+                setShowThaiSuggest(false);
+              }}
+              className="inline-flex items-center justify-center w-4 h-4 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
         {/* LEFT: Mobile Nav Trigger + Karmakura Logo */}
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -2169,7 +2221,7 @@ export function App() {
             onUpdateProfileDetails={({ name, dob, gender }) => {
               persistProfileUpdate((prev) => ({
                 ...prev,
-                signedIn: prev.signedIn || Boolean(name),
+                signedIn: prev.signedIn && Boolean(prev.email),
                 name: name || prev.name,
                 nickname: name || prev.nickname,
                 dob,

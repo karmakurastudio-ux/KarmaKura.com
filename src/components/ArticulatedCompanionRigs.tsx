@@ -11,7 +11,7 @@ export type ArticulatedAnimalSpecies =
   | 'turtle'
   | 'snail';
 
-export type ArticulatedBirdSpecies = 'robin' | 'mystic_bird';
+export type ArticulatedBirdSpecies = 'raven' | 'crow' | 'owl' | 'robin' | 'mystic_bird';
 
 export type CompanionGaitMode = 'roam' | 'sniff' | 'sit' | 'sleep' | 'stretch' | 'crouch';
 
@@ -187,18 +187,36 @@ const ArticulatedCanidSvg: React.FC<{
   const blAngle = isStretch ? 12 : diagB;
   const brAngle = isStretch ? 16 : diagA;
 
+  const gradId = `canid-coat-${species}`;
+  const bellyGradId = `canid-belly-${species}`;
   return (
     <svg viewBox="0 0 120 84" className="w-full h-full overflow-visible" aria-hidden="true">
-      {/* Grounded soft contact shadow */}
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={pal.body} />
+          <stop offset="55%" stopColor={pal.body} />
+          <stop offset="100%" stopColor={pal.accent} />
+        </linearGradient>
+        <linearGradient id={bellyGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={pal.belly} />
+          <stop offset="100%" stopColor={pal.body} stopOpacity="0.65" />
+        </linearGradient>
+        <radialGradient id={`canid-shadow-${species}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(8,6,12,0.55)" />
+          <stop offset="100%" stopColor="rgba(8,6,12,0)" />
+        </radialGradient>
+      </defs>
+
+      {/* Soft layered atmospheric contact shadow */}
       <ellipse
         cx="60"
         cy="77"
-        rx={isSleep ? 37 : isSit ? 27 : 33 - Math.abs(trotBounce) * 0.6}
-        ry="4.2"
-        fill="rgba(20, 16, 12, 0.24)"
+        rx={isSleep ? 39 : isSit ? 29 : 35 - Math.abs(trotBounce) * 0.6}
+        ry="5.5"
+        fill={`url(#canid-shadow-${species})`}
       />
 
-      <g transform={`translate(0, ${bodyY.toFixed(2)})`}>
+      <g transform={`translate(0, ${bodyY.toFixed(2)})`} style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.32))' }}>
         {/* Far-side legs (hidden into clean tucked resting paws while sleeping) */}
         {!isSleep && !isSit && (
           <g transform={`translate(39, 51) rotate(${blAngle.toFixed(1)}) translate(0, ${(-liftB).toFixed(1)})`}>
@@ -219,46 +237,57 @@ const ArticulatedCanidSvg: React.FC<{
           </g>
         )}
 
-        {/* Articulated Tail */}
+        {/* Articulated Plumed Tail with atmospheric sheen */}
         <g transform={`translate(${isSleep ? 31 : 32}, ${isSleep ? 48 : 43}) rotate(${tailBaseAngle.toFixed(1)})`}>
           <path
-            d="M0,2 C-10,-4 -18,-13 -22,-20 C-17,-22 -10,-16 -4,-9 C-1,-5 2,-2 3,2 Z"
-            fill={pal.body}
+            d="M2,2 C-8,-2 -19,-11 -24,-21 C-16,-24 -7,-17 -2,-8 C0,-4 2,-1 3,2 Z"
+            fill={`url(#${gradId})`}
+            stroke="rgba(255,245,225,0.22)"
+            strokeWidth="0.6"
             transform={`scale(${pal.tailFluff.toFixed(2)}, 1)`}
           />
           <path
-            d="M-15,-14 C-19,-18 -21,-20 -22,-20 C-18,-22 -14,-19 -11,-15 Z"
+            d="M-15,-14 C-19,-18 -23,-20 -24,-21 C-19,-23 -13,-19 -9,-14 C-11,-12 -13,-12 -15,-14 Z"
             fill={pal.tailTip}
             transform={`scale(${pal.tailFluff.toFixed(2)}, 1)`}
           />
         </g>
 
-        {/* Torso + Chest */}
+        {/* Torso + Layered Fur Chest */}
         <g transform={`translate(58, 46) rotate(${bodyPitch.toFixed(1)}) translate(-58, -46)`}>
           <path
             d={
               isSleep
-                ? 'M29,48 C30,36 45,33 61,34 C76,35 86,41 86,50 C86,56 76,58 58,58 C40,58 29,56 29,48 Z'
-                : 'M32,44 C32,33 46,31 62,32 C76,33 85,37 86,46 C87,54 78,58 62,57 C45,56 32,54 32,44 Z'
+                ? 'M29,48 C30,36 45,32 61,33 C76,34 86,41 86,50 C86,56 76,59 58,59 C40,59 29,56 29,48 Z'
+                : 'M32,44 C32,33 46,30 62,31 C76,32 85,37 86,46 C87,54 78,58 62,57 C45,56 32,54 32,44 Z'
             }
-            fill={pal.body}
+            fill={`url(#${gradId})`}
+            stroke="rgba(255,240,210,0.24)"
+            strokeWidth="0.65"
           />
-          {/* Soft upper coat sheen */}
+          {/* Subtle moonlight dorsal rim highlight */}
           <path
-            d="M40,36 C52,33 69,34 80,39 C72,37 54,36 40,39 Z"
+            d="M39,35 C52,31.5 69,32.5 81,38.5 C71,35.8 53,35 39,38 Z"
             fill="#FFF7E8"
-            opacity="0.22"
+            opacity="0.34"
           />
-          {/* Soft chest & belly fur */}
+          {/* Layered chest & belly fur ruff */}
           <path
-            d="M44,54 C54,57 73,57 82,51 C80,46 72,46 60,48 C50,49 45,51 44,54 Z"
-            fill={pal.belly}
+            d="M44,54 C54,57.5 73,57.5 83,50.5 C81,45.5 72,45.5 60,47.5 C50,49 45,51 44,54 Z"
+            fill={`url(#${bellyGradId})`}
           />
-          {/* Subtle shoulder ruff */}
           <path
-            d="M72,34 C78,34 84,38 86,44 C82,46 77,45 73,41 Z"
+            d="M71,33.5 C78,33.5 84.5,38 86.5,44.5 C82,47 76.5,45.5 72.5,41 Z"
             fill={pal.belly}
-            opacity="0.72"
+            opacity="0.82"
+          />
+          {/* Subtle fur stroke details */}
+          <path
+            d="M52,41 Q57,43 62,41 M66,43 Q71,45 75,42"
+            fill="none"
+            stroke="rgba(255,248,232,0.22)"
+            strokeWidth="0.8"
+            strokeLinecap="round"
           />
 
           {/* Articulated Head & Neck */}
@@ -806,11 +835,55 @@ export const ArticulatedBirdRig: React.FC<{
   pose: BirdRigPose;
 }> = ({ species, pose }) => {
   const isMystic = species === 'mystic_bird';
-  const bodyColor = isMystic ? '#2E4369' : '#6A5B4E';
-  const breastColor = isMystic ? '#E3B963' : '#D9663B';
-  const wingPrimary = isMystic ? '#1F2E4D' : '#52443A';
-  const wingSecondary = isMystic ? '#C99E4C' : '#857364';
-  const beakColor = isMystic ? '#F0CE7E' : '#3A2E26';
+  const isRaven = species === 'raven';
+  const isCrow = species === 'crow';
+  const isOwl = species === 'owl';
+  const bodyColor = isRaven
+    ? '#16161E'
+    : isCrow
+      ? '#1E222B'
+      : isOwl
+        ? '#5C4A3D'
+        : isMystic
+          ? '#2E4369'
+          : '#6A5B4E';
+  const breastColor = isRaven
+    ? '#2C2A3B'
+    : isCrow
+      ? '#343A4A'
+      : isOwl
+        ? '#CFC1AD'
+        : isMystic
+          ? '#E3B963'
+          : '#D9663B';
+  const wingPrimary = isRaven
+    ? '#0E0E14'
+    : isCrow
+      ? '#161922'
+      : isOwl
+        ? '#3E3127'
+        : isMystic
+          ? '#1F2E4D'
+          : '#52443A';
+  const wingSecondary = isRaven
+    ? '#3D3B56'
+    : isCrow
+      ? '#49526A'
+      : isOwl
+        ? '#8D7A67'
+        : isMystic
+          ? '#C99E4C'
+          : '#857364';
+  const beakColor = isRaven
+    ? '#32303D'
+    : isCrow
+      ? '#3E424F'
+      : isOwl
+        ? '#D99E43'
+        : isMystic
+          ? '#F0CE7E'
+          : '#3A2E26';
+  const eyeColor = isOwl ? '#F5B942' : isRaven ? '#D8DCE6' : '#17120F';
 
   const t = safeNum(pose.timeSec);
   const wPhase = safeNum(pose.wingPhase);
@@ -893,15 +966,26 @@ export const ArticulatedBirdRig: React.FC<{
 
         {/* Articulated Head, Crest & Beak */}
         <g transform={`translate(50, 24) rotate(${headTilt.toFixed(1)})`}>
-          <circle cx="0" cy="0" r="7.4" fill={bodyColor} />
+          <circle cx="0" cy="0" r={isOwl ? 8.6 : 7.4} fill={bodyColor} />
           {isMystic && (
             <path d="M-3,-6 L-10,-12 L-1,-8 L-6,-14 L2,-7 Z" fill={breastColor} />
           )}
+          {isOwl && (
+            <>
+              <path d="M-6,-5 L-9,-12 L-2,-7 Z" fill={wingPrimary} />
+              <path d="M3,-6 L6,-12 L7,-4 Z" fill={wingPrimary} />
+              <ellipse cx="1.8" cy="-0.6" rx="4.4" ry="4.2" fill={breastColor} opacity="0.55" />
+            </>
+          )}
           {/* Beak */}
-          <polygon points="6.4,-1.8 14.5,0.4 6.4,2.8" fill={beakColor} />
+          <polygon
+            points={isRaven ? '6.2,-2.2 17.5,0.6 6.2,3.4' : isOwl ? '5.6,-1.2 11.4,1.2 5.4,2.8' : '6.4,-1.8 14.5,0.4 6.4,2.8'}
+            fill={beakColor}
+          />
           {/* Blinking eye */}
           <g transform={`translate(2.6, -1.2) scale(1, ${eyeScaleY.toFixed(2)})`}>
-            <circle cx="0" cy="0" r="1.75" fill="#17120F" />
+            <circle cx="0" cy="0" r={isOwl ? 2.25 : 1.75} fill={eyeColor} />
+            <circle cx="0" cy="0" r={isOwl ? 1.05 : 0.85} fill="#110E12" />
             <circle cx="0.5" cy="-0.5" r="0.55" fill="#FFFDF8" />
           </g>
         </g>

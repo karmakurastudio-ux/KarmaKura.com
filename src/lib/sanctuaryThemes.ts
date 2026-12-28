@@ -3,11 +3,12 @@ import { Language, LocalizedText } from '../types';
 
 export type SanctuaryThemeId =
   | 'obsidian_blood'
+  | 'cloister_veil'
+  | 'enigma_room'
   | 'harvest_midnight'
   | 'ghostline_96'
   | 'manor_cellar'
   | 'static_well'
-  | 'cloister_veil'
   | 'stitched_toybox'
   | 'camp_fog'
   | 'suburban_shadow';
@@ -56,25 +57,26 @@ export interface SanctuaryThemeConfig {
     monochromeShadow: boolean;
     amberGraveGlow: boolean;
     crimsonCandleGlow: boolean;
+    enigmaRunes?: boolean;
   };
 }
 
 export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = {
   obsidian_blood: {
     id: 'obsidian_blood',
-    name: 'Obsidian Blood',
+    name: 'Mystic Sanctuary',
     tagline: {
-      th: 'ธีมวิหารดั้งเดิม · แสงเทียนทับทิมและทองคำโบราณ',
-      ja: '標準テーマ · 深紅の燭光とアンティークゴールド',
-      ko: '기본 테마 · 깊은 진홍빛 촛불과 고전 금빛',
-      zh: '預設主題 · 緋紅燭光與古金聖殿',
-      vi: 'Mặc định · Nến đỏ thẫm & vàng cổ điển',
-      hi: 'डिफ़ॉल्ट · गहरा रक्त-लाल व प्राचीन स्वर्ण',
-      es: 'Predeterminado · Carmesí y oro antiguo',
-      en: 'Default · Velvet obsidian & antique gold',
+      th: 'ธีมวิหารดั้งเดิม · ทองคำอุ่น กระจกออบซิเดียน และดวงดาว',
+      ja: '標準 · 温かな黄金と黒曜石ガラス、星界の静寂',
+      ko: '기본 · 따뜻한 금빛, 흑요석 유리와 천상의 분위기',
+      zh: '預設 · 暖金微光、黑曜石玻璃與星辰聖殿',
+      vi: 'Mặc định · Vàng ấm, kính obsidian & ánh sao',
+      hi: 'डिफ़ॉल्ट · गर्म स्वर्ण, ऑब्सीडियन कांच और नक्षत्र',
+      es: 'Predeterminado · Oro cálido, cristal obsidiana y estrellas',
+      en: 'Default · Warm gold, obsidian glass & celestial aura',
     },
     isHorror: false,
-    swatch: 'linear-gradient(135deg, #090406 0%, #9E0B22 58%, #D4AF6A 100%)',
+    swatch: 'linear-gradient(135deg, #090406 0%, #3E1228 52%, #D4AF6A 100%)',
     ambientOverlay: '',
     accentHex: '#C91834',
     secondaryHex: '#D4AF6A',
@@ -276,19 +278,19 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
 
   cloister_veil: {
     id: 'cloister_veil',
-    name: 'Cloister Veil',
+    name: 'Gothic Horror',
     tagline: {
-      th: 'มุมกระจกสีมหาวิหาร อีกาเกาะยอด ศิลากอธิก และแสงเทียนแดงเข้ม',
-      ja: '大聖堂ステンドグラスの隅、佇む大鴉、ゴシック墓標と深紅の燭光',
-      ko: '대성당 스테인드글라스, 앉은 까마귀, 고딕 묘비와 진홍 촛불',
-      zh: '大教堂彩繪玻璃隅角、渡鴉、哥德墓碑與深紅燭火',
-      vi: 'Kính màu nhà thờ, quạ đậu, bia đá gothic & ánh nến đỏ thẫm',
-      hi: 'गिरजाघर के रंगीन काँच, काला कौआ और गहरा लाल दीप',
-      es: 'Vitrales de catedral, cuervos, lápidas góticas y velas carmesí',
-      en: 'Cathedral stained-glass corners, perched ravens & crimson glow',
+      th: 'บ้านผีสิงพลัมเลือด ศิลาเทา เหล็กดัด ใยแมงมุม อีกา และแสงเทียนไหว',
+      ja: '血濡れたプラム、石造り、鉄柵、蜘蛛の巣、大鴉と揺れる燭光',
+      ko: '짙은 자두빛과 석조, 연철, 거미줄, 까마귀와 흔들리는 촛불',
+      zh: '深血梅紫、石造古宅、鐵柵、蛛網、渡鴉與搖曳燭影',
+      vi: 'Nhà cổ mận huyết, đá xám, sắt rèn, mạng nhện, quạ & ánh nến',
+      hi: 'गहरा बेरी-लाल, पत्थर, लोहे की बाड़, जाले, कौआ और टिमटिमाती मोमबत्ती',
+      es: 'Ciruela sangre, piedra, hierro forjado, telarañas, cuervos y velas',
+      en: 'Haunted house · Blood-plum, stone, wrought iron, ravens & candlelight',
     },
     isHorror: true,
-    swatch: 'linear-gradient(135deg, #0D0409 0%, #8A0E29 52%, #D4A459 100%)',
+    swatch: 'linear-gradient(135deg, #0C0508 0%, #5B0F26 52%, #C99652 100%)',
     ambientOverlay:
       'radial-gradient(ellipse 68% 50% at 18% 16%, rgba(168, 16, 44, 0.26) 0%, transparent 66%), radial-gradient(ellipse 52% 44% at 84% 22%, rgba(212, 164, 89, 0.14) 0%, transparent 64%), radial-gradient(ellipse 62% 44% at 50% 96%, rgba(154, 14, 38, 0.24) 0%, transparent 72%)',
     accentHex: '#D11E3F',
@@ -445,15 +447,59 @@ export const SANCTUARY_THEMES: Record<SanctuaryThemeId, SanctuaryThemeConfig> = 
       crimsonCandleGlow: false,
     },
   },
+  enigma_room: {
+    id: 'enigma_room',
+    name: 'Escape Room',
+    tagline: {
+      th: 'ปริศนาห้องปิดตาย · หินชนวนเย็น ทองเหลือง และอักษรรูนที่ซ่อนอยู่',
+      ja: '密室ミステリー · 冷たいスレート、真鍮の鍵穴、隠されたルーン',
+      ko: '밀실 스릴러 · 차가운 슬레이트, 황동 열쇠구멍과 숨겨진 룬',
+      zh: '密室驚悚 · 冷灰石板、黃銅鎖孔與隱藏在角落的符文線索',
+      vi: 'Phòng thoát hiểm · Đá phiến lạnh, đồng thau & cổ tự ẩn giấu',
+      hi: 'एस्केप रूम · ठंडा स्लेट, पीतल की कुंजी और छिपे हुए प्रतीक',
+      es: 'Sala de escape · Pizarra fría, latón y runas ocultas en las esquinas',
+      en: 'Enigma thriller · Cold slate, brass keyhole & hidden corner runes',
+    },
+    isHorror: true,
+    swatch: 'linear-gradient(135deg, #0A1016 0%, #243647 56%, #C6A05A 100%)',
+    ambientOverlay:
+      'radial-gradient(ellipse 64% 48% at 14% 16%, rgba(86, 128, 158, 0.20) 0%, transparent 66%), radial-gradient(ellipse 56% 42% at 86% 84%, rgba(198, 160, 90, 0.16) 0%, transparent 66%)',
+    accentHex: '#C6A05A',
+    secondaryHex: '#94B8CE',
+    silhouetteFill: '#05080C',
+    silhouetteStroke: 'rgba(198, 160, 90, 0.36)',
+    webStroke: 'rgba(164, 194, 212, 0.28)',
+    fogColorA: 'rgba(46, 74, 96, 0.20)',
+    fogColorB: 'rgba(198, 160, 90, 0.08)',
+    emberColor: '#DFB969',
+    ironworkTint: 'rgba(198, 160, 90, 0.48)',
+    props: {
+      webDensity: 'cracked',
+      hangingSpider: false,
+      heroBird: 'crow',
+      rightRailBird: 'watching_crow',
+      leftRailSerpent: false,
+      serpentSheen: 'rgba(148, 184, 206, 0.32)',
+      bottomScene: 'iron_railings',
+      scanlines: true,
+      stainedGlass: false,
+      coldShimmer: true,
+      monochromeShadow: false,
+      amberGraveGlow: false,
+      crimsonCandleGlow: false,
+      enigmaRunes: true,
+    },
+  },
 };
 
 export const SANCTUARY_THEME_ORDER: SanctuaryThemeId[] = [
   'obsidian_blood',
+  'cloister_veil',
+  'enigma_room',
   'harvest_midnight',
   'ghostline_96',
   'manor_cellar',
   'static_well',
-  'cloister_veil',
   'stitched_toybox',
   'camp_fog',
   'suburban_shadow',

@@ -17,6 +17,8 @@ import {
   Orbit,
   Palette,
   PawPrint,
+  Pause,
+  Play,
   Sparkles,
   Square,
   Trees,
@@ -50,6 +52,7 @@ import {
 import {
   getSpeechLocaleForLang,
   getVoicePersona,
+  previewVoicePersona,
   setVoicePersona,
   stopSpeaking,
   subscribeSpeechSync,
@@ -254,6 +257,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
   }, [openMenu]);
 
   const toggleMenu = (id: DockMenuId) => {
+    // Open DM / Inbox and Guide directly as seamless slide-over drawers — no jarring intermediate popup.
+    if (id === 'messages') {
+      setOpenMenu('none');
+      onOpenDm();
+      return;
+    }
+    if (id === 'guide') {
+      setOpenMenu('none');
+      onOpenGuide();
+      return;
+    }
     setOpenMenu((prev) => (prev === id ? 'none' : id));
   };
 
@@ -604,14 +618,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 <span className="text-xs font-semibold leading-snug">{labels.rest}</span>
               </button>
             </div>
-            <div className="pt-2.5 border-t border-white/[0.08] flex items-center justify-between gap-2">
+            <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6D9DC]">
                 <Bird className="w-3.5 h-3.5 text-[#D4AF6A]" />
-                <span>{labels.tabBird}</span>
+                <span>{t(lang, { th: 'นกและสัตว์บิน', ja: '飛翔する鳥', ko: '하늘의 새', zh: '飛翔靈鳥', vi: 'Loài chim trời', hi: 'उड़ने वाले पक्षी', es: 'Aves del cielo', en: 'Sky Birds' })}</span>
               </span>
-              <div className="flex items-center gap-1">
+              <div className="grid grid-cols-3 gap-1">
                 {(
                   [
+                    { id: 'raven', label: 'Raven' },
+                    { id: 'crow', label: 'Crow' },
+                    { id: 'owl', label: 'Owl' },
                     { id: 'robin', label: labels.robin },
                     { id: 'mystic_bird', label: labels.mysticBird },
                     { id: 'none', label: labels.off },
@@ -621,10 +638,10 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => onSelectBird(opt.id)}
-                    className={`px-2 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                    className={`px-2 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
                       birdKind === opt.id
                         ? 'bg-[#9E0B22]/40 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F5ECE6]'
-                        : 'text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.06]'
+                        : 'bg-white/[0.04] text-[#B8A3A8] hover:text-[#F5ECE6] hover:bg-white/[0.08]'
                     }`}
                   >
                     {opt.label}
@@ -736,54 +753,98 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
           AMBIENT_SOUNDSCAPES[0];
         return (
           <div className="space-y-3.5">
-            {/* Compact Frosted Soundboard Header + Play/Pause Waveform */}
-            <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/10">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  onClick={toggleRain}
-                  aria-label={audioState.asmrPlaying ? copy.soundOff : copy.soundOn}
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-all duration-200 ring-1 ring-inset ${
-                    audioState.asmrPlaying
-                      ? 'bg-[#9E0B22]/65 ring-[#D4AF6A]/75 text-[#F5ECE6] shadow-[0_0_16px_rgba(180,20,45,0.45)]'
-                      : 'bg-white/[0.08] ring-white/15 text-[#F5ECE6] hover:bg-[#9E0B22]/35'
-                  }`}
-                >
-                  {audioState.asmrPlaying ? (
-                    <Volume2 className="w-4 h-4" />
-                  ) : (
-                    <VolumeX className="w-4 h-4" />
-                  )}
-                </button>
+            {/* Audio Mini-Panel Header + Play / Pause / Stop / Master Mute */}
+            <div className="space-y-2.5 p-2.5 rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/10">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-normal text-white/60">
+                  <div className="text-[10px] uppercase tracking-wider font-semibold text-[#D4AF6A]/85">
                     {labels.audio}
                   </div>
                   <div className="text-xs font-semibold text-white truncate">
                     {activeTrackMeta.labels[lang] || activeTrackMeta.labels.en}
                   </div>
                 </div>
+                <div aria-hidden="true" className="flex items-end gap-[3px] h-4 px-1 shrink-0">
+                  {[0.45, 0.9, 0.65, 1, 0.55].map((h, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        height: audioState.asmrPlaying ? `${Math.round(h * 15)}px` : '3px',
+                        animationDelay: `${i * 110}ms`,
+                      }}
+                      className={`w-[2.5px] rounded-full transition-all duration-300 ${
+                        audioState.asmrPlaying
+                          ? 'bg-[#D4AF6A] animate-pulse shadow-[0_0_6px_rgba(212,175,106,0.75)]'
+                          : 'bg-white/25'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
 
-              {/* Crisp Animated Waveform Indicator */}
-              <div
-                aria-hidden="true"
-                className="flex items-end gap-[3px] h-5 px-1.5 shrink-0"
-              >
-                {[0.45, 0.9, 0.65, 1, 0.55].map((h, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      height: audioState.asmrPlaying ? `${Math.round(h * 18)}px` : '4px',
-                      animationDelay: `${i * 110}ms`,
-                    }}
-                    className={`w-[3px] rounded-full transition-all duration-300 ${
-                      audioState.asmrPlaying
-                        ? 'bg-[#D4AF6A] animate-pulse shadow-[0_0_6px_rgba(212,175,106,0.75)]'
-                        : 'bg-white/25'
-                    }`}
-                  />
-                ))}
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => jungleAudioEngine.setAsmrPlaying(!audioState.asmrPlaying, activePortal)}
+                  aria-label={audioState.asmrPlaying ? 'Pause' : 'Play'}
+                  className={`inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold ring-1 ring-inset transition-all ${
+                    audioState.asmrPlaying
+                      ? 'bg-[#D4AF6A]/22 ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                      : 'bg-white/[0.06] ring-white/12 text-white hover:bg-white/[0.12]'
+                  }`}
+                >
+                  {audioState.asmrPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{audioState.asmrPlaying ? 'Pause' : 'Play'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    jungleAudioEngine.selectSoundscape('mute', { isManual: true });
+                    stopSpeaking();
+                  }}
+                  aria-label="Stop all audio"
+                  className="inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold bg-white/[0.06] hover:bg-[#9E0B22]/35 ring-1 ring-inset ring-white/12 text-white/90 transition-colors"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>Stop</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleRain}
+                  aria-label={audioState.asmrPlaying ? copy.soundOff : copy.soundOn}
+                  className={`inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold ring-1 ring-inset transition-colors ${
+                    !audioState.asmrPlaying
+                      ? 'bg-[#9E0B22]/45 ring-[#C91834]/70 text-[#FFD8DF]'
+                      : 'bg-white/[0.06] ring-white/12 text-white/85 hover:bg-white/[0.12]'
+                  }`}
+                >
+                  {audioState.asmrPlaying ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  <span>{audioState.asmrPlaying ? 'Mute' : 'Muted'}</span>
+                </button>
+              </div>
+
+              {/* Compact Ambience / Track Selector */}
+              <div className="grid grid-cols-4 gap-1 pt-0.5">
+                {AMBIENT_SOUNDSCAPES.filter((s) => s.id !== 'mute').map((scene) => {
+                  const isActive = audioState.activeSoundscape === scene.id;
+                  const label = scene.labels[lang] || scene.labels.en;
+                  return (
+                    <button
+                      key={scene.id}
+                      type="button"
+                      title={label}
+                      aria-label={label}
+                      onClick={() => jungleAudioEngine.selectSoundscape(scene.id, { isManual: true })}
+                      className={`inline-flex items-center justify-center h-7 rounded-lg transition-colors ${
+                        isActive
+                          ? 'bg-[#D4AF6A]/25 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                          : 'bg-white/[0.04] hover:bg-white/[0.1] text-white/70 hover:text-white'
+                      }`}
+                    >
+                      <SoundscapeIcon id={scene.id} className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -872,44 +933,57 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
         return (
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs font-semibold text-[#F3DFB6]">
-              <span>{labels.voice}</span>
+              <span className="inline-flex items-center gap-2">
+                <span>{labels.voice}</span>
+                {speechActive && (
+                  <span
+                    aria-label="Speaking"
+                    className="w-2.5 h-2.5 rounded-full bg-[#D4AF6A] shadow-[0_0_12px_rgba(212,175,106,0.95)] animate-ping"
+                  />
+                )}
+              </span>
               <span className="font-mono-tabular text-[10px] text-[#B8A3A8]">
                 {getSpeechLocaleForLang(lang)}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  { id: 'woman', label: 'Warm' },
-                  { id: 'man', label: 'Calm' },
-                  { id: 'wizard', label: 'Sage' },
+                  { id: 'wizard', label: 'Deep Wizard' },
+                  { id: 'oracle', label: 'Calm Oracle' },
+                  { id: 'ghost', label: 'Whispering Ghost' },
+                  { id: 'off', label: 'Off' },
                 ] as { id: VoicePersona; label: string }[]
-              ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setVoicePersona(p.id)}
-                  className={`py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    voicePersona === p.id
-                      ? 'bg-[#9E0B22]/42 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
-                      : 'bg-white/[0.04] text-[#C8B4BA] hover:text-[#F5ECE6]'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
+              ).map((p) => {
+                const selected =
+                  voicePersona === p.id ||
+                  (p.id === 'oracle' && voicePersona === 'woman') ||
+                  (p.id === 'wizard' && voicePersona === 'man');
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setVoicePersona(p.id)}
+                    className={`py-2 px-2.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                      selected
+                        ? 'bg-[#9E0B22]/42 ring-1 ring-inset ring-[#D4AF6A]/65 text-[#F3DFB6]'
+                        : 'bg-white/[0.04] ring-1 ring-inset ring-white/[0.06] text-[#C8B4BA] hover:text-[#F5ECE6]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
-            <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.08]">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  onSelectPortal?.('dream');
-                  setOpenMenu('none');
-                }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-1 ring-inset ring-white/[0.08] text-xs font-semibold text-[#F5ECE6] transition-colors"
+                disabled={voicePersona === 'off'}
+                onClick={() => previewVoicePersona(voicePersona, lang)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#D4AF6A]/18 hover:bg-[#D4AF6A]/28 disabled:opacity-40 ring-1 ring-inset ring-[#D4AF6A]/50 text-xs font-semibold text-[#F3DFB6] transition-colors"
               >
-                <Mic className="w-3.5 h-3.5 text-[#D4AF6A]" />
-                <span>Voice Dream (STT)</span>
+                <Play className="w-3 h-3 fill-current" />
+                <span>Test Voice</span>
               </button>
               {speechActive && (
                 <button
@@ -922,6 +996,17 @@ export const SanctuarySubBar: React.FC<SanctuarySubBarProps> = ({
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPortal?.('dream');
+                setOpenMenu('none');
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.05] hover:bg-[#9E0B22]/26 ring-1 ring-inset ring-white/[0.08] text-xs font-semibold text-[#F5ECE6] transition-colors"
+            >
+              <Mic className={`w-3.5 h-3.5 text-[#D4AF6A] ${speechActive ? 'animate-pulse' : ''}`} />
+              <span>Voice Dream (STT)</span>
+            </button>
           </div>
         );
 

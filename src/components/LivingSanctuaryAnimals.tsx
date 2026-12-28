@@ -13,7 +13,7 @@ import {
 } from './ArticulatedCompanionRigs';
 
 export type LivingAnimalKind = ArticulatedAnimalSpecies | 'none';
-export type LivingBirdKind = 'robin' | 'mystic_bird' | 'none';
+export type LivingBirdKind = 'raven' | 'crow' | 'owl' | 'robin' | 'mystic_bird' | 'none';
 
 export interface LivingAnimalSpec {
   id: ArticulatedAnimalSpecies;
@@ -875,27 +875,20 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
 
   const launchBirdFlight = useCallback(
     (preferTabId?: string | null) => {
-      const tabs = Array.from(document.querySelectorAll('[data-nav-tab]')).filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 16 && r.height > 16 && r.left >= 4 && r.right <= window.innerWidth - 4;
-      });
-      if (tabs.length === 0) return;
-
+      void preferTabId;
+      const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 1024;
       const s = birdSimRef.current;
-      let chosen: Element | undefined;
-      if (preferTabId) {
-        chosen = tabs.find((el) => el.getAttribute('data-nav-tab') === preferTabId);
-      }
-      if (!chosen) {
-        const pool =
-          tabs.length > 1
-            ? tabs.filter((el) => el.getAttribute('data-nav-tab') !== s.targetTabId)
-            : tabs;
-        chosen = pool[Math.floor(Math.random() * pool.length)] || tabs[0];
-      }
-
-      const nextId = chosen.getAttribute('data-nav-tab');
-      const end = getTabPerchPoint(chosen);
+      // Upper sky corridor strictly along the top rim / outer margins — never blocks search bar, buttons, or nav labels
+      const skyStops = [
+        { id: 'sky-left-edge', x: Math.max(18, vw * 0.14), y: 2 },
+        { id: 'sky-mid-left', x: Math.max(18, vw * 0.25), y: 4 },
+        { id: 'sky-mid-right', x: Math.min(vw - 68, vw * 0.64), y: 4 },
+        { id: 'sky-right-edge', x: Math.min(vw - 68, vw * 0.94), y: 2 },
+      ];
+      const pool = skyStops.length > 1 ? skyStops.filter((st) => st.id !== s.targetTabId) : skyStops;
+      const chosenStop = pool[Math.floor(Math.random() * pool.length)] || skyStops[0];
+      const nextId = chosenStop.id;
+      const end = { x: chosenStop.x, y: chosenStop.y };
 
       if (!birdReadyRef.current || isReduced) {
         s.x = end.x;
@@ -1131,9 +1124,9 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
           <div
             ref={animalNodeRef}
             style={{ willChange: 'transform', transform: 'translate3d(20px, 0, 0)' }}
-            className={`fixed left-0 z-[45] pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
-              liftedAboveDock ? 'bottom-[70px]' : 'bottom-2'
-            }`}
+            className={`fixed left-0 z-[36] pointer-events-none select-none group/companion transition-[bottom] duration-200 ${
+              liftedAboveDock ? 'bottom-[74px]' : 'bottom-1.5'
+            } opacity-90 hover:opacity-100 scale-[0.82] sm:scale-[0.88] origin-bottom-left`}
           >
             {/* Compact localized hover/focus action strip (edge-clamped so it never clips off-screen) */}
             <div
@@ -1256,7 +1249,7 @@ export const LivingSanctuaryAnimals: React.FC<LivingSanctuaryAnimalsProps> = ({
               willChange: 'transform',
               transform: `translate3d(${Math.round(birdSimRef.current.x)}px, ${Math.round(birdSimRef.current.y)}px, 0)`,
             }}
-            className="fixed top-0 left-0 z-40 pointer-events-none select-none"
+            className="fixed top-0 left-0 z-[41] pointer-events-none select-none opacity-92"
           >
             <div
               style={{

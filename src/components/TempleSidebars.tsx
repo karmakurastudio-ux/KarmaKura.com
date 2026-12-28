@@ -382,9 +382,20 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
 
           <div className="space-y-0.5 min-w-0">
             <p className="text-[15px] font-semibold tracking-[-0.02em] text-white leading-snug">
-              {occasion.greetingPrimary}
+              {profile.signedIn && profile.email
+                ? occasion.greetingPrimary
+                : t(lang, {
+                    th: 'ยินดีต้อนรับ ผู้เยี่ยมชม',
+                    ja: 'ようこそ、ゲストさん',
+                    ko: '환영합니다, 게스트님',
+                    zh: '歡迎光臨，訪客',
+                    vi: 'Chào mừng, Khách',
+                    hi: 'स्वागत है, अतिथि',
+                    es: 'Bienvenido, Invitado',
+                    en: 'Welcome, Guest',
+                  })}
             </p>
-            {occasion.regionLabel && (
+            {profile.signedIn && profile.email && occasion.regionLabel && (
               <p className="text-xs font-normal text-white/60 leading-snug truncate">
                 {occasion.regionLabel}
               </p>
@@ -511,7 +522,6 @@ export const TempleRightSidebar: React.FC<TempleRightSidebarProps> = ({
           slotKey="right-rail-sponsored"
           adSlot={RIGHT_PANEL_AD_SLOT_ID}
           portal={activePortal}
-          alwaysShowFrame
         />
       </div>
 

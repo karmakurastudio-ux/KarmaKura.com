@@ -70,6 +70,3 @@ name = "RL_TTS"
 namespace_id = "1004"
 simple = { limit = 10, period = 60 }
 
-# Daily housekeeping: purge expired sessions and OTP codes.
-[triggers]
-crons = ["17 3 * * *"]

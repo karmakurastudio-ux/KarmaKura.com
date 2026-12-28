@@ -1400,3 +1400,104 @@ html[data-text-scale='large'] .sanctuary-prose {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ============================================================================
+   COHESIVE THEME PACKS (Mystic Sanctuary · Gothic Horror · Escape Room)
+   Transforms canvas mesh, frosted glass tints, bars, borders & wordmark tone.
+   ============================================================================ */
+
+@keyframes gothicCandleFlicker {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  23% {
+    opacity: 0.85;
+  }
+  47% {
+    opacity: 0.42;
+  }
+  71% {
+    opacity: 0.78;
+  }
+  89% {
+    opacity: 0.62;
+  }
+}
+
+.gothic-candle-flicker {
+  animation: gothicCandleFlicker 6.5s ease-in-out infinite;
+}
+
+/* Gothic Horror / Haunted House */
+html[data-sanctuary-theme='cloister_veil'] .gothic-velvet-canvas {
+  background-color: #090407;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 14% 12%, rgba(92, 14, 34, 0.42) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 52% at 86% 18%, rgba(44, 24, 34, 0.55) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 80% 90%, rgba(168, 98, 42, 0.18) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 18% 88%, rgba(112, 16, 38, 0.28) 0%, transparent 62%),
+    linear-gradient(160deg, #070306 0%, #140810 48%, #0c0609 100%);
+}
+
+html[data-sanctuary-theme='cloister_veil'] .liquid-glass-island,
+html[data-sanctuary-theme='cloister_veil'] .liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(64, 18, 32, 0.24) 0%,
+    rgba(16, 8, 12, 0.58) 100%
+  );
+  border-color: rgba(201, 150, 82, 0.24);
+  box-shadow:
+    inset 0 1px 0 0 rgba(232, 188, 122, 0.18),
+    0 22px 54px rgba(0, 0, 0, 0.62);
+}
+
+html[data-sanctuary-theme='cloister_veil'] .liquid-glass-sheet {
+  background: linear-gradient(
+    165deg,
+    rgba(52, 14, 26, 0.86) 0%,
+    rgba(14, 7, 11, 0.92) 100%
+  );
+  border-color: rgba(201, 150, 82, 0.30);
+}
+
+html[data-sanctuary-theme='cloister_veil'] .font-wordmark {
+  filter: drop-shadow(0 0 12px rgba(209, 30, 63, 0.45));
+}
+
+/* Escape Room / Enigma Thriller */
+html[data-sanctuary-theme='enigma_room'] .gothic-velvet-canvas {
+  background-color: #070c11;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 15% 12%, rgba(44, 78, 102, 0.36) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 52% at 88% 18%, rgba(28, 44, 58, 0.52) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 48% at 78% 88%, rgba(198, 160, 90, 0.16) 0%, transparent 60%),
+    linear-gradient(160deg, #060a0e 0%, #0d161f 52%, #080d12 100%);
+}
+
+html[data-sanctuary-theme='enigma_room'] .liquid-glass-island,
+html[data-sanctuary-theme='enigma_room'] .liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(30, 48, 64, 0.30) 0%,
+    rgba(10, 16, 22, 0.58) 100%
+  );
+  border-color: rgba(198, 160, 90, 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgba(198, 160, 90, 0.16),
+    0 20px 52px rgba(0, 0, 0, 0.58);
+}
+
+html[data-sanctuary-theme='enigma_room'] .liquid-glass-sheet {
+  background: linear-gradient(
+    165deg,
+    rgba(18, 30, 40, 0.90) 0%,
+    rgba(9, 14, 20, 0.94) 100%
+  );
+  border-color: rgba(198, 160, 90, 0.32);
+}
+
+html[data-sanctuary-theme='enigma_room'] .font-wordmark {
+  filter: drop-shadow(0 0 10px rgba(148, 184, 206, 0.42));
+}
+

@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { KeyRound, X } from 'lucide-react';
 import ravenPerchImg from '../assets/images/gothic_raven_perch_1798441578958.jpg';
 import mambaCoilImg from '../assets/images/gothic_mamba_coil_1798441579281.jpg';
 import spiderWebImg from '../assets/images/gothic_spider_web_1798441578830.jpg';
 import geckoClingImg from '../assets/images/gothic_gecko_cling_1798441581813.jpg';
 import graveyardFrameImg from '../assets/images/gothic_graveyard_frame_1798441581291.jpg';
+import { jungleAudioEngine } from '../lib/jungleAudioEngine';
 import {
   SANCTUARY_THEMES,
   SanctuaryThemeConfig,
@@ -11,6 +14,52 @@ import {
   useSanctuaryOverlayOpen,
   useSanctuaryTheme,
 } from '../lib/sanctuaryThemes';
+
+const STORAGE_ENIGMA_RUNES_KEY = 'karmakura.enigma.runes.v1';
+
+interface EnigmaRuneClue {
+  id: 'sigil_north' | 'sigil_east' | 'sigil_south';
+  glyph: string;
+  title: string;
+  clue: string;
+  positionClass: string;
+}
+
+const ENIGMA_RUNES: EnigmaRuneClue[] = [
+  {
+    id: 'sigil_north',
+    glyph: 'ᚦ',
+    title: 'Key I · The Silent Threshold',
+    clue: 'A brass pendulum pauses only at the exact second a question is spoken aloud without fear.',
+    positionClass: 'top-[76px] left-3 sm:left-4',
+  },
+  {
+    id: 'sigil_east',
+    glyph: 'ᛉ',
+    title: 'Key II · The Slate Cipher',
+    clue: 'Count the corners of the sanctuary frame: the number you notice first is rarely the one unlocking the vault.',
+    positionClass: 'top-[76px] right-3 sm:right-4',
+  },
+  {
+    id: 'sigil_south',
+    glyph: 'ᛟ',
+    title: 'Key III · The Heritage Lock',
+    clue: 'All three runes aligned: the quiet room remembers every lantern lit before midnight. Secret code: VII-IV-IX.',
+    positionClass: 'bottom-[78px] left-3 sm:left-4',
+  },
+];
+
+function readFoundRunes(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_ENIGMA_RUNES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export type AtmosphereSlot =
   | 'top-bar'
@@ -49,6 +98,8 @@ function getThemePhotoFilter(theme: SanctuaryThemeConfig): string {
       return 'hue-rotate(36deg) saturate(0.72) brightness(0.92) contrast(1.08)';
     case 'suburban_shadow':
       return 'grayscale(1) brightness(0.95) contrast(1.18)';
+    case 'enigma_room':
+      return 'saturate(0.45) hue-rotate(12deg) brightness(0.92) contrast(1.16)';
     default:
       return 'brightness(0.95) contrast(1.06)';
   }
@@ -130,8 +181,34 @@ export const ThemeAtmosphereLayer: React.FC<ThemeAtmosphereLayerProps> = ({
   const overlayOpen = useSanctuaryOverlayOpen();
   const activeId = explicitThemeId || storeThemeId;
   const theme = SANCTUARY_THEMES[activeId];
+  const [foundRunes, setFoundRunes] = useState<string[]>(() => readFoundRunes());
+  const [activeClue, setActiveClue] = useState<EnigmaRuneClue | null>(null);
 
-  // Switching back to Obsidian Blood immediately removes all horror decorations
+  useEffect(() => {
+    if (!activeClue) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveClue(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeClue]);
+
+  const handleDiscoverRune = (rune: EnigmaRuneClue) => {
+    jungleAudioEngine.playSfx('easter_egg', true);
+    setFoundRunes((prev) => {
+      if (prev.includes(rune.id)) return prev;
+      const next = [...prev, rune.id];
+      try {
+        window.localStorage.setItem(STORAGE_ENIGMA_RUNES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setActiveClue(rune);
+  };
+
+  // Switching back to Mystic Sanctuary immediately removes all horror/enigma decorations
   if (!theme || !theme.isHorror) return null;
 
   const photoFilter = getThemePhotoFilter(theme);
@@ -197,6 +274,17 @@ export const ThemeAtmosphereLayer: React.FC<ThemeAtmosphereLayerProps> = ({
             />
           )}
 
+          {theme.props.crimsonCandleGlow && (
+            <div
+              aria-hidden="true"
+              className="gothic-candle-flicker pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 46% 38% at 14% 92%, rgba(209, 98, 42, 0.16) 0%, transparent 70%), radial-gradient(ellipse 42% 36% at 86% 88%, rgba(168, 22, 54, 0.18) 0%, transparent 72%)',
+              }}
+            />
+          )}
+
           {/* Subtle glowing embers drifting up from the far corner fog */}
           <div
             className="absolute inset-x-0 bottom-0 h-48 overflow-hidden transition-opacity duration-300"
@@ -219,6 +307,76 @@ export const ThemeAtmosphereLayer: React.FC<ThemeAtmosphereLayerProps> = ({
               />
             ))}
           </div>
+
+          {/* Escape Room: 3 discreet clickable hidden rune symbols tucked in outer corners */}
+          {theme.props.enigmaRunes &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <>
+                {ENIGMA_RUNES.map((rune) => {
+                  const discovered = foundRunes.includes(rune.id);
+                  return (
+                    <button
+                      key={rune.id}
+                      type="button"
+                      onClick={() => handleDiscoverRune(rune)}
+                      title={`Hidden Rune (${foundRunes.length}/3)`}
+                      aria-label={`Inspect hidden rune ${rune.glyph}`}
+                      className={`fixed z-[36] ${rune.positionClass} w-7 h-7 rounded-full flex items-center justify-center font-serif text-sm transition-all duration-300 cursor-pointer pointer-events-auto ${
+                        discovered
+                          ? 'text-[#E8C574] bg-[#C6A05A]/18 border border-[#C6A05A]/55 shadow-[0_0_12px_rgba(198,160,90,0.45)] opacity-85 hover:opacity-100'
+                          : 'text-[#94B8CE]/45 hover:text-[#E8C574] bg-white/[0.03] hover:bg-[#C6A05A]/14 border border-transparent hover:border-[#C6A05A]/40 opacity-50 hover:opacity-100'
+                      }`}
+                    >
+                      {rune.glyph}
+                    </button>
+                  );
+                })}
+                {activeClue && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={activeClue.title}
+                    className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+                    onClick={() => setActiveClue(null)}
+                  >
+                    <div
+                      className="relative w-full max-w-sm rounded-3xl liquid-glass-sheet p-5 text-[#F4F7FA] space-y-3 border border-[#C6A05A]/35 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#E8C574]">
+                          <KeyRound className="w-4 h-4" />
+                          <span>Enigma Clue · {foundRunes.length}/{ENIGMA_RUNES.length}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveClue(null)}
+                          aria-label="Close clue"
+                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="w-11 h-11 rounded-2xl bg-[#C6A05A]/15 border border-[#C6A05A]/40 flex items-center justify-center font-serif text-2xl text-[#E8C574] shrink-0">
+                          {activeClue.glyph}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-white leading-snug">{activeClue.title}</h3>
+                          <p className="text-xs text-white/75 leading-relaxed mt-1">{activeClue.clue}</p>
+                        </div>
+                      </div>
+                      <div className="pt-1 flex items-center justify-between text-[11px] text-[#94B8CE]">
+                        <span>{foundRunes.length === 3 ? 'All hidden keys unlocked!' : 'Explore outer corners for remaining runes'}</span>
+                        <span className="font-mono-tabular font-semibold">{foundRunes.length}/3</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>,
+              document.body
+            )}
         </div>
       );
 

@@ -10,7 +10,7 @@
 import { VERIFIED_OPEN_CATALOG } from '../shared/animalCatalog';
 import { handleAi, handleSanctumAddon } from './ai';
 import { handleDiscover, requireAdmin } from './admin';
-import { handleAuthRoute, purgeExpired } from './auth';
+import { handleAuthRoute } from './auth';
 import { handleTts } from './tts';
 import { json, withApiHeaders } from './util';
 
@@ -52,9 +52,5 @@ export default {
       console.error(JSON.stringify({ msg: 'unhandled', path: pathname, error: String(err) }));
       return withApiHeaders(json({ error: 'Internal error.' }, 500));
     }
-  },
-
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(purgeExpired(env));
   },
 } satisfies ExportedHandler<Env>;

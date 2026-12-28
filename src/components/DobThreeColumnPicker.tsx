@@ -1,15 +1,16 @@
-import React, { useMemo } from 'react';
-import { ChevronDown } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Language } from '../types';
 import { t } from '../lib/i18n';
 
 const MIN_YEAR = 1920;
+const ITEM_HEIGHT = 38;
+const VISIBLE_RADIUS = 2; // 2 items above + 1 center + 2 items below = 5 rows
 
 const SHORT_MONTHS: Record<Language, readonly string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   th: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
   ja: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
-  ko: ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'],
+  ko: ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8月', '9月', '10月', '11月', '12月'],
   zh: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
   vi: ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'],
   hi: ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नवं', 'दिस'],
@@ -47,6 +48,330 @@ function formatDobIso(year: number, month: number, day: number): string {
   return `${year}-${mm}-${dd}`;
 }
 
+interface WheelColumnProps<T extends string | number> {
+  id: string;
+  label: string;
+  items: readonly T[];
+  selectedIndex: number;
+  onSelectIndex: (index: number) => void;
+  formatItem?: (item: T) => string;
+}
+
+/**
+ * True iOS-style 3D cylindrical drum/wheel picker column.
+ * Supports mouse wheel, click-drag, touch swipe momentum snap, keyboard arrows,
+ * tap-to-jump on neighboring rows, and smooth perspective rotation.
+ */
+function WheelColumn<T extends string | number>({
+  id,
+  label,
+  items,
+  selectedIndex,
+  onSelectIndex,
+  formatItem,
+}: WheelColumnProps<T>) {
+  const maxIndex = Math.max(0, items.length - 1);
+  const [floatIndex, setFloatIndex] = useState<number>(selectedIndex);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const floatRef = useRef<number>(selectedIndex);
+  const pointerRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startY: number;
+    startFloat: number;
+    lastY: number;
+    lastTime: number;
+    velocity: number;
+    moved: boolean;
+  }>({
+    active: false,
+    pointerId: -1,
+    startY: 0,
+    startFloat: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    moved: false,
+  });
+  const snapRafRef = useRef<number | null>(null);
+  const wheelAccumRef = useRef<number>(0);
+  const wheelTimerRef = useRef<number | null>(null);
+
+  const stopSnap = useCallback(() => {
+    if (snapRafRef.current !== null) {
+      window.cancelAnimationFrame(snapRafRef.current);
+      snapRafRef.current = null;
+    }
+  }, []);
+
+  const animateToIndex = useCallback(
+    (targetIdx: number) => {
+      stopSnap();
+      const clamped = Math.max(0, Math.min(maxIndex, targetIdx));
+      const start = floatRef.current;
+      const delta = clamped - start;
+      if (Math.abs(delta) < 0.004) {
+        floatRef.current = clamped;
+        setFloatIndex(clamped);
+        return;
+      }
+      const startTime = performance.now();
+      const duration = Math.min(240, Math.max(110, Math.abs(delta) * 55));
+
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const next = start + delta * eased;
+        floatRef.current = next;
+        setFloatIndex(next);
+        if (progress < 1) {
+          snapRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          snapRafRef.current = null;
+          floatRef.current = clamped;
+          setFloatIndex(clamped);
+        }
+      };
+      snapRafRef.current = window.requestAnimationFrame(step);
+    },
+    [maxIndex, stopSnap]
+  );
+
+  // Sync external value changes (e.g., leap-year day clamping or preset reset)
+  useEffect(() => {
+    if (!pointerRef.current.active && Math.abs(floatRef.current - selectedIndex) > 0.01) {
+      animateToIndex(selectedIndex);
+    }
+  }, [selectedIndex, animateToIndex]);
+
+  useEffect(() => {
+    return () => {
+      stopSnap();
+      if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
+    };
+  }, [stopSnap]);
+
+  const commitIndex = useCallback(
+    (rawIdx: number) => {
+      const clamped = Math.max(0, Math.min(maxIndex, Math.round(rawIdx)));
+      animateToIndex(clamped);
+      if (clamped !== selectedIndex) {
+        onSelectIndex(clamped);
+      }
+    },
+    [maxIndex, selectedIndex, onSelectIndex, animateToIndex]
+  );
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stopSnap();
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startFloat: floatRef.current,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      moved: false,
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = pointerRef.current;
+    if (!p.active || p.pointerId !== e.pointerId) return;
+    const dy = e.clientY - p.startY;
+    if (Math.abs(dy) > 4) p.moved = true;
+
+    const now = performance.now();
+    const dt = Math.max(8, now - p.lastTime);
+    p.velocity = (p.lastY - e.clientY) / dt; // rows-direction px/ms
+    p.lastY = e.clientY;
+    p.lastTime = now;
+
+    // Gentle rubber-band overscroll past ends
+    const rawNext = p.startFloat - dy / ITEM_HEIGHT;
+    const clamped =
+      rawNext < 0
+        ? rawNext * 0.25
+        : rawNext > maxIndex
+          ? maxIndex + (rawNext - maxIndex) * 0.25
+          : rawNext;
+    floatRef.current = clamped;
+    setFloatIndex(clamped);
+
+    const liveIdx = Math.max(0, Math.min(maxIndex, Math.round(clamped)));
+    if (liveIdx !== selectedIndex) {
+      onSelectIndex(liveIdx);
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = pointerRef.current;
+    if (!p.active || p.pointerId !== e.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    p.active = false;
+    setIsDragging(false);
+
+    if (!p.moved) {
+      // Tap directly on an upper or lower visible row to spin smoothly to it
+      const rect = e.currentTarget.getBoundingClientRect();
+      const offsetY = e.clientY - (rect.top + rect.height / 2);
+      const stepDelta = Math.round(offsetY / ITEM_HEIGHT);
+      if (stepDelta !== 0) {
+        commitIndex(selectedIndex + stepDelta);
+      }
+      return;
+    }
+
+    // Apply subtle iOS momentum coast before snapping to center detent
+    const momentumRows = Math.max(-5, Math.min(5, p.velocity * 4.2));
+    commitIndex(floatRef.current + momentumRows);
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    stopSnap();
+
+    wheelAccumRef.current += e.deltaY;
+    const threshold = 24;
+    if (Math.abs(wheelAccumRef.current) >= threshold) {
+      const steps = Math.trunc(wheelAccumRef.current / threshold);
+      wheelAccumRef.current -= steps * threshold;
+      const next = Math.max(0, Math.min(maxIndex, Math.round(floatRef.current) + steps));
+      floatRef.current = next;
+      setFloatIndex(next);
+      if (next !== selectedIndex) onSelectIndex(next);
+    } else {
+      const peek = Math.max(
+        -0.3,
+        Math.min(maxIndex + 0.3, floatRef.current + e.deltaY * 0.008)
+      );
+      floatRef.current = peek;
+      setFloatIndex(peek);
+    }
+
+    if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
+    wheelTimerRef.current = window.setTimeout(() => {
+      wheelAccumRef.current = 0;
+      commitIndex(floatRef.current);
+    }, 90);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      commitIndex(selectedIndex - 1);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      commitIndex(selectedIndex + 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      commitIndex(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      commitIndex(maxIndex);
+    }
+  };
+
+  // Render only visible window around current float index for silky 60fps
+  const center = Math.round(floatIndex);
+  const startIdx = Math.max(0, center - (VISIBLE_RADIUS + 2));
+  const endIdx = Math.min(maxIndex, center + (VISIBLE_RADIUS + 2));
+  const visibleRows: { index: number; item: T }[] = [];
+  for (let i = startIdx; i <= endIdx; i++) {
+    visibleRows.push({ index: i, item: items[i] });
+  }
+
+  const containerHeight = ITEM_HEIGHT * (VISIBLE_RADIUS * 2 + 1);
+
+  return (
+    <div className="min-w-0 flex flex-col">
+      <label
+        htmlFor={id}
+        className="block text-[11px] font-semibold tracking-wide text-center text-[#64687B] dark:text-[#C5BBA8] mb-1.5"
+      >
+        {label}
+      </label>
+      <div
+        id={id}
+        role="listbox"
+        tabIndex={0}
+        aria-label={label}
+        aria-activedescendant={`${id}-opt-${selectedIndex}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onWheel={handleWheel}
+        onKeyDown={handleKeyDown}
+        style={{
+          height: `${containerHeight}px`,
+          perspective: '420px',
+          touchAction: 'none',
+          WebkitMaskImage:
+            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 18%, #000 38%, #000 62%, rgba(0,0,0,0.45) 82%, transparent 100%)',
+          maskImage:
+            'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 18%, #000 38%, #000 62%, rgba(0,0,0,0.45) 82%, transparent 100%)',
+        }}
+        className={`relative w-full overflow-hidden rounded-2xl select-none outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF6A]/80 ${
+          isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
+      >
+        <div
+          className="relative w-full h-full"
+          style={{ transformStyle: 'preserve-3d' }}
+        >
+          {visibleRows.map(({ index, item }) => {
+            const rel = index - floatIndex; // 0 = center
+            const absRel = Math.abs(rel);
+            const rotateX = Math.max(-72, Math.min(72, -rel * 22));
+            const translateY = rel * (ITEM_HEIGHT - 2);
+            const translateZ = -absRel * absRel * 5.2;
+            const scale = Math.max(0.76, 1 - absRel * 0.085);
+            const opacity = Math.max(0.16, 1 - absRel * 0.28);
+            const isSelected = absRel < 0.45;
+            const text = formatItem ? formatItem(item) : String(item);
+
+            return (
+              <div
+                key={`${id}-${index}`}
+                id={`${id}-opt-${index}`}
+                role="option"
+                aria-selected={index === selectedIndex}
+                style={{
+                  height: `${ITEM_HEIGHT}px`,
+                  top: '50%',
+                  marginTop: `${-ITEM_HEIGHT / 2}px`,
+                  transform: `translateY(${translateY.toFixed(1)}px) translateZ(${translateZ.toFixed(1)}px) rotateX(${rotateX.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                  opacity: Number(opacity.toFixed(3)),
+                }}
+                className={`absolute inset-x-0 flex items-center justify-center font-mono-tabular whitespace-nowrap pointer-events-none transition-colors duration-100 ${
+                  isSelected
+                    ? 'text-[17px] sm:text-[18px] font-bold text-[#141210] dark:text-[#FFF8EC] tracking-[-0.01em]'
+                    : 'text-[14px] sm:text-[15px] font-medium text-[#5A5F72] dark:text-[#C5BBA8]'
+                }`}
+              >
+                {text}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface DobThreeColumnPickerProps {
   value: string;
   lang: Language;
@@ -75,17 +400,23 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
   const days = useMemo(() => Array.from({ length: maxDay }, (_, i) => i + 1), [maxDay]);
   const monthLabels = SHORT_MONTHS[lang] || SHORT_MONTHS.en;
 
-  const selectClass =
-    'appearance-none w-full min-w-0 h-11 sm:h-12 pl-2.5 pr-6 rounded-xl text-[13px] sm:text-sm font-semibold font-mono-tabular bg-[#FAF7F1] dark:bg-[#0B0E18] border border-black/15 dark:border-[#D4AF6A]/35 text-[#141210] dark:text-[#FAF6EE] focus:outline-none focus:border-[#B88A3B] dark:focus:border-[#D4AF6A] transition-colors cursor-pointer';
-
-  const labelClass = 'block text-[11px] font-medium text-[#64687B] dark:text-[#A39D90] mb-1 whitespace-normal leading-snug';
+  const yearIndex = Math.max(0, years.indexOf(year));
+  const monthIndex = Math.max(0, Math.min(11, month - 1));
+  const dayIndex = Math.max(0, Math.min(maxDay - 1, day - 1));
 
   return (
-    <div className="grid grid-cols-3 gap-2 w-full max-w-full min-w-0">
-      {/* Day (1–31, auto-adjusted for month & leap year) */}
-      <div className="min-w-0">
-        <label htmlFor={`${idPrefix}-day`} className={labelClass}>
-          {t(lang, {
+    <div className="relative rounded-2xl p-2 bg-[#FAF7F1]/85 dark:bg-white/[0.04] border border-black/10 dark:border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]">
+      {/* Shared frosted Liquid Glass center selection lens across all 3 drums */}
+      <div
+        aria-hidden="true"
+        style={{ height: `${ITEM_HEIGHT}px`, marginTop: `${11 - ITEM_HEIGHT / 2}px` }}
+        className="pointer-events-none absolute inset-x-2 top-1/2 rounded-xl bg-black/[0.055] dark:bg-white/[0.11] border border-[#B88A3B]/35 dark:border-[#D4AF6A]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.26),0_4px_16px_rgba(0,0,0,0.16)]"
+      />
+
+      <div className="relative z-10 grid grid-cols-3 gap-1.5 w-full max-w-full min-w-0">
+        <WheelColumn
+          id={`${idPrefix}-day`}
+          label={t(lang, {
             th: 'วัน',
             ja: '日',
             ko: '일',
@@ -95,31 +426,14 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
             es: 'Día',
             en: 'Day',
           })}
-        </label>
-        <div className="relative min-w-0">
-          <select
-            id={`${idPrefix}-day`}
-            value={day}
-            onChange={(e) => onChange(formatDobIso(year, month, Number(e.target.value)))}
-            className={selectClass}
-          >
-            {days.map((d) => (
-              <option key={d} value={d} className="bg-[#FAF7F1] dark:bg-[#0B0E18] text-[#141210] dark:text-[#FAF6EE]">
-                {d}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="w-3.5 h-3.5 text-[#8A6D3B] dark:text-[#D4AF6A] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-          />
-        </div>
-      </div>
+          items={days}
+          selectedIndex={dayIndex}
+          onSelectIndex={(idx) => onChange(formatDobIso(year, month, days[idx] ?? day))}
+        />
 
-      {/* Month (Jan–Dec) */}
-      <div className="min-w-0">
-        <label htmlFor={`${idPrefix}-month`} className={labelClass}>
-          {t(lang, {
+        <WheelColumn
+          id={`${idPrefix}-month`}
+          label={t(lang, {
             th: 'เดือน',
             ja: '月',
             ko: '월',
@@ -129,35 +443,14 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
             es: 'Mes',
             en: 'Month',
           })}
-        </label>
-        <div className="relative min-w-0">
-          <select
-            id={`${idPrefix}-month`}
-            value={month}
-            onChange={(e) => onChange(formatDobIso(year, Number(e.target.value), day))}
-            className={selectClass}
-          >
-            {monthLabels.map((label, idx) => (
-              <option
-                key={idx + 1}
-                value={idx + 1}
-                className="bg-[#FAF7F1] dark:bg-[#0B0E18] text-[#141210] dark:text-[#FAF6EE]"
-              >
-                {label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="w-3.5 h-3.5 text-[#8A6D3B] dark:text-[#D4AF6A] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-          />
-        </div>
-      </div>
+          items={monthLabels}
+          selectedIndex={monthIndex}
+          onSelectIndex={(idx) => onChange(formatDobIso(year, idx + 1, day))}
+        />
 
-      {/* Year (currentYear down to 1920, defaults to age 25) */}
-      <div className="min-w-0">
-        <label htmlFor={`${idPrefix}-year`} className={labelClass}>
-          {t(lang, {
+        <WheelColumn
+          id={`${idPrefix}-year`}
+          label={t(lang, {
             th: 'ปี (ค.ศ.)',
             ja: '年',
             ko: '년',
@@ -167,25 +460,10 @@ export const DobThreeColumnPicker: React.FC<DobThreeColumnPickerProps> = ({
             es: 'Año',
             en: 'Year',
           })}
-        </label>
-        <div className="relative min-w-0">
-          <select
-            id={`${idPrefix}-year`}
-            value={year}
-            onChange={(e) => onChange(formatDobIso(Number(e.target.value), month, day))}
-            className={selectClass}
-          >
-            {years.map((y) => (
-              <option key={y} value={y} className="bg-[#FAF7F1] dark:bg-[#0B0E18] text-[#141210] dark:text-[#FAF6EE]">
-                {y}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="w-3.5 h-3.5 text-[#8A6D3B] dark:text-[#D4AF6A] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-          />
-        </div>
+          items={years}
+          selectedIndex={yearIndex}
+          onSelectIndex={(idx) => onChange(formatDobIso(years[idx] ?? year, month, day))}
+        />
       </div>
     </div>
   );
